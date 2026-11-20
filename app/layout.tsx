@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { getServerDict } from "@/lib/i18n/server";
 import { I18nProvider } from "@/lib/i18n/useT";
+import { siteOrigin } from "@/lib/routing";
 import { LIGHT } from "@/lib/tokens";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Absolute canonicals, og:url and og:image on the site's one address, whichever host served the page.
+  metadataBase: new URL(siteOrigin()),
   title: "Molbhav · मोलभाव",
   description: "आप बोलिए। मोलभाव हम करेंगे। · You say it. We bargain.",
 };

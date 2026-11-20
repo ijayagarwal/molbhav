@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { convexAuthRewrites, convexSiteOrigin, publicLaunch } from "./lib/routing";
 
 const nextConfig: NextConfig = {
   // Cache Components stays off: Convex Auth reads its cookies in the product layout and
@@ -30,16 +31,21 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=(), payment=()" },
+          // Geolocation is allowed site-wide: /dealer's "दुकान की जगह जोड़िए" (R24) asks only on a tap, and a
+          // client-side link into /dealer keeps the policy of the page the visit started on.
+          { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=(self), payment=()" },
+          // Until launch no search engine may index anything (the page itself, its images). Unlike a robots.txt
+          // Disallow, this also keeps a URL that is linked from elsewhere out of the index, and link previews
+          // (app/robots.ts lets their bots in) still work.
+          ...(publicLaunch() ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
         ],
       },
-      {
-        // /dealer's optional "दुकान की जगह जोड़िए" (R24) needs geolocation on this page only. Listed after the
-        // catch-all, so this value wins for /dealer.
-        source: "/dealer",
-        headers: [{ key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=(self), payment=()" }],
-      },
     ];
+  },
+  async rewrites() {
+    // Google sign-in through our own domain (lib/routing.ts convexAuthRewrites). Before the file system, so no
+    // page can shadow them.
+    return { beforeFiles: convexAuthRewrites(convexSiteOrigin()), afterFiles: [], fallback: [] };
   },
   turbopack: {
     rules: {

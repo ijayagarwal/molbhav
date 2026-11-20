@@ -77,7 +77,7 @@ export default function DealerOtpStep({ applicationId, ticket, phoneE164 }: { ap
     return (
       <div className="flex flex-col gap-3">
         {phase === "fallback" ? <p className="text-label text-ink-2">{t("dealer.otpErrVerify")}</p> : null}
-        <FormDone title={t("dealer.doneTitle")} body={t("dealer.done")} />
+        <FormDone title={t("dealer.doneTitle")} body={t("dealer.doneNext")} />
       </div>
     );
   }
@@ -91,6 +91,8 @@ export default function DealerOtpStep({ applicationId, ticket, phoneE164 }: { ap
       </p>
       <h3 className="font-display text-title-2">{t("dealer.otpTitle")}</h3>
       <p className="text-body text-ink">{sent ? t("dealer.otpSent", { phone: spaced(phoneE164) }) : t("dealer.otpBody", { phone: spaced(phoneE164) })}</p>
+      {/* Who sends the code, said only here: this step appears only while the code step is on (dealerOtp.codeStepOn). */}
+      <p className="text-meta text-ink-2">{t("dealer.noticeOtp")}</p>
 
       {sent ? (
         <form onSubmit={confirm} noValidate className="flex flex-col gap-4">

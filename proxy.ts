@@ -1,12 +1,14 @@
 import { convexAuthNextjsMiddleware } from "@convex-dev/auth/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { DEFAULT_LANG, LANG_COOKIE, parseLang } from "./lib/i18n/lang";
-import { canonicalRedirect, withHomeRedirect } from "./lib/routing";
+import { canonicalRedirect, isConvexAuthHttpRoute, langParamRedirect, withHomeRedirect } from "./lib/routing";
 
 // Convex Auth handles /api/auth and keeps the session cookies fresh (DECISIONS B1). On top of it:
-// the `lang` cookie (F8), and `/` → `/app` for a returning device (F1, applied after the auth
-// middleware; see lib/routing.ts for why). `/?home` is never redirected (Phase 7 item 5): the presenter
-// opens the landing hero there, and /try links back to it (a sandbox visitor has a session too).
+// the `lang` cookie (F8; `?lang=en|hi` sets it), and `/` → `/app` for a returning contractor (F1, applied after
+// the auth middleware; see lib/routing.ts for why). `/?home` and `/?ref=` are never redirected (Phase 7 item 5):
+// the presenter opens the landing hero there, and /try links back to it (a sandbox visitor has a session too).
+// Convex Auth's OAuth endpoints (/api/auth/signin/*, /api/auth/callback/*, rewritten to the Convex site in
+// next.config.ts) pass straight through, untouched.
 
 const ONE_YEAR_S = 60 * 60 * 24 * 365;
 
@@ -25,9 +27,13 @@ const authProxy = convexAuthNextjsMiddleware(
 );
 
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
-  // First: every visitor on one address (CANONICAL_ORIGIN), so sign-in starts and ends on the same host.
+  // Before anything else: the OAuth endpoints belong to Convex (their `?code=` is not ours to exchange).
+  if (isConvexAuthHttpRoute(request.nextUrl.pathname)) return NextResponse.next();
+  // Every visitor on one address (CANONICAL_ORIGIN), so sign-in starts and ends on the same host.
   const canonical = canonicalRedirect(request, process.env.CANONICAL_ORIGIN);
   if (canonical !== null) return canonical;
+  const lang = langParamRedirect(request);
+  if (lang !== null) return lang;
   const response = (await authProxy(request, event)) ?? NextResponse.next();
   return withHomeRedirect(request, response);
 }

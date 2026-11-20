@@ -1,5 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { whatsappDigits, whatsappLink } from "./contact";
+import { contactEmail, PRIVACY_UPDATED_AT, whatsappDigits, whatsappLink } from "./contact";
+
+describe("the team's email (NEXT_PUBLIC_CONTACT_EMAIL)", () => {
+  test("unset or blank: none, so no email link renders", () => {
+    expect(contactEmail("")).toBeNull();
+    expect(contactEmail("   ")).toBeNull();
+  });
+
+  test("a plain address is used as given, trimmed", () => {
+    expect(contactEmail(" team@callagent.dev ")).toBe("team@callagent.dev");
+    expect(contactEmail("privacy+requests@mail.callagent.co.in")).toBe("privacy+requests@mail.callagent.co.in");
+  });
+
+  test("anything that could break or bend a mailto: link renders nothing", () => {
+    for (const bad of ["team", "team@", "@callagent.dev", "team@callagent", "a b@callagent.dev", "team@callagent.dev?cc=x@y.z", "team@callagent.dev&body=x", "javascript:alert(1)@x.io", `${"a".repeat(250)}@x.io`]) {
+      expect(contactEmail(bad), bad).toBeNull();
+    }
+  });
+});
+
+test("/privacy's date was moved with the 20 Nov 2026 edit (IST midnight)", () => {
+  expect(new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(PRIVACY_UPDATED_AT)).toBe("20 November 2026");
+});
 
 describe("WhatsApp click-to-chat", () => {
   test("no number, no link", () => {

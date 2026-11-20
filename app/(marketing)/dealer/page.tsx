@@ -12,15 +12,18 @@ import { googleClientId } from "@/lib/server/googleToken";
 // calls are AI and recorded, the 2-orders-a-day limit and the stop phrase. Pilot wording (G2): our team calls
 // today; AI calls are "जल्द". The form never makes a number callable: our team calls back first (S2).
 // R24: the form writes a dealer application for the founders' panel, and the shop location is an optional tap,
-// kept to ~100 m. R25: it then checks the number with the code Bolna texts (which also lets the trial call it),
-// and asks for Google sign-in first when GOOGLE_CLIENT_ID is set.
+// kept to ~100 m. R25: while the code step is on (DEALER_CODE_STEP, Convex) it then checks the number with the code
+// Bolna texts (which also lets the trial call it); otherwise it says the team will call. It asks for Google sign-in
+// first when GOOGLE_CLIENT_ID is set. Its og:image is the landing page's, declared again in ./opengraph-image.tsx:
+// a page's own openGraph replaces the inherited one, image included.
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getServerDict();
+  const { lang, t } = await getServerDict();
   return {
     title: t["meta.dealerTitle"],
     description: t["meta.dealerDescription"],
     alternates: { canonical: "/dealer" },
-    openGraph: { title: t["meta.dealerTitle"], description: t["meta.dealerDescription"], type: "website", siteName: t["brand.name"] },
+    openGraph: { title: t["meta.dealerTitle"], description: t["meta.dealerDescription"], url: "/dealer", type: "website", siteName: t["brand.name"], locale: lang === "hi" ? "hi_IN" : "en_IN" },
+    twitter: { card: "summary_large_image", title: t["meta.dealerTitle"], description: t["meta.dealerDescription"] },
   };
 }
 
