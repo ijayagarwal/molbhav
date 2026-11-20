@@ -27,7 +27,7 @@ function Loading() {
 
 const Onboarding = dynamic(() => import("./Onboarding").then((m) => m.Onboarding), { loading: Loading });
 const HomeBody = dynamic(() => import("./HomeBody").then((m) => m.HomeBody), { loading: Loading });
-const SignInScreen = dynamic(() => import("./AccessScreens").then((m) => m.SignInScreen), { loading: Loading });
+const SignInScreen = dynamic(() => import("./SignInScreen").then((m) => m.SignInScreen), { loading: Loading });
 const PendingScreen = dynamic(() => import("./AccessScreens").then((m) => m.PendingScreen), { loading: Loading });
 const BlockedScreen = dynamic(() => import("./AccessScreens").then((m) => m.BlockedScreen), { loading: Loading });
 
