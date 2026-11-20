@@ -117,6 +117,7 @@ export async function submitDealerApplication(input: DealerFormInput, deps: Appl
   }
   if (!result.ok) {
     deps.log({ at: "dealerSignup.apply", code: result.code });
+    if (result.code === "already_registered") return { status: "registered", shopName: result.shopName, registeredAs: result.registeredAs, seq };
     return result.code === "rate_limited" ? { status: "error", code: "rate_limited", seq } : { status: "invalid", fields: result.fields, seq };
   }
   deps.track(ipHash);

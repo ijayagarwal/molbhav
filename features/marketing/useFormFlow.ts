@@ -14,6 +14,9 @@ export function useFormFlow(action: (prev: FormState, form: FormData) => Promise
   useEffect(() => {
     if (state.status === "invalid" && state.fields.length > 0) {
       formRef.current?.querySelector<HTMLElement>(`[data-field="${state.fields[0]}"]`)?.focus();
+    } else if (state.status === "registered") {
+      // /dealer: the number is already registered; its message sits under the number field.
+      formRef.current?.querySelector<HTMLElement>(`[data-field="phone"]`)?.focus();
     } else if (state.status === "error") {
       alertRef.current?.focus();
     }

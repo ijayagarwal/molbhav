@@ -108,13 +108,13 @@ describe("dealerOtp.send", () => {
     expect(seen).toEqual([]);
   });
 
-  test("a new application step gives a new ticket; the old one stops working", async () => {
+  test("applying again with the same number changes nothing: no new ticket, and the first one still works", async () => {
     const { t } = await setup();
     const id = await apply(t);
-    expect(await apply(t, { otpTicket: "b".repeat(64) })).toBe(id);
-    expect(await send(t, id)).toEqual({ ok: false, code: "failed" });
+    await expect(apply(t, { otpTicket: "b".repeat(64) })).rejects.toThrow(/already_registered/);
+    expect(await send(t, id, { ticket: "b".repeat(64) })).toEqual({ ok: false, code: "failed" });
     replies.push({ status: 200, body: { request_id: "r" } });
-    expect(await send(t, id, { ticket: "b".repeat(64) })).toEqual({ ok: true });
+    expect(await send(t, id)).toEqual({ ok: true });
   });
 
   test("30 s between sends, and at most 3 quick sends per number", async () => {

@@ -13,11 +13,20 @@ import { serverMutation } from "./lib/functions";
 import { hashGoogleSub, hashPhone, sha256Hex } from "./lib/hash";
 import { rateLimiter } from "./limits";
 
+/** How far an existing application has got, as /dealer may say it (never "restricted": that reads as "registered"). */
+export type RegisteredAs = "pending" | "approved" | "registered";
+
 export type ApplyResult =
   /** codeStep: whether /dealer should offer the Bolna code step next (dealerOtp.codeStepOn). */
   | { ok: true; applicationId: Id<"dealerApplications">; codeStep: boolean }
   | { ok: false; code: "rate_limited"; retryAfterMs: number }
-  | { ok: false; code: "invalid"; fields: WaitlistField[] };
+  | { ok: false; code: "invalid"; fields: WaitlistField[] }
+  /** One shop per number: this number already has an application, which stays exactly as it is. */
+  | { ok: false; code: "already_registered"; shopName: string; registeredAs: RegisteredAs };
+
+export function registeredAs(status: "pending" | "approved_test" | "approved_live" | "restricted"): RegisteredAs {
+  return status === "pending" ? "pending" : status === "restricted" ? "registered" : "approved";
+}
 
 const IP_HASH = /^[0-9a-f]{64}$/;
 /** The one-time ticket for the code step: 32 random bytes as hex, made by the Next.js server (node:crypto). */
@@ -26,9 +35,10 @@ const TICKET = /^[0-9a-f]{64}$/;
 export const OTP_TICKET_MS = 30 * 60 * 1000;
 
 /**
- * A new application, or an update of this number's pending one (one row per number; the answer is the same
- * either way, so it says nothing about whether the number had applied before). An application that a founder
- * already approved or restricted is left exactly as it is. Every attempt counts towards the rate limit.
+ * A new application. One shop per number: when this number already has an application, nothing is written and
+ * the answer says so, with the shop name it is registered under (the founders asked for this on 20 Nov 2026: a
+ * dealer re-registering under another name saw "done" while nothing changed). Every attempt counts towards the
+ * rate limit, which also slows anyone trying numbers to see which are registered.
  */
 export const apply = serverMutation({
   args: {
@@ -85,11 +95,10 @@ export const apply = serverMutation({
       ipHash,
     };
     if (existing !== null) {
-      // Same number, so a phone verified earlier stays verified. A reviewed application keeps its fields, but
-      // the new ticket lets this visitor do the code step (dealerOtp.send refuses a restricted one).
-      if (existing.status === "pending") await ctx.db.patch(existing._id, { ...fields, ...ticket, ...signedIn });
-      else await ctx.db.patch(existing._id, { ...ticket, ...signedIn });
-      return { ok: true, applicationId: existing._id, codeStep: codeStepOn() };
+      // Nothing changes: the first application keeps its shop name, details and review. The log names the row,
+      // never the number, so the founders can see a second shop tried this number.
+      console.log(JSON.stringify({ at: "dealerSignup", evt: "already_registered", applicationId: existing._id, status: existing.status }));
+      return { ok: false, code: "already_registered", shopName: existing.shopName, registeredAs: registeredAs(existing.status) };
     }
     const applicationId = await ctx.db.insert("dealerApplications", {
       ...fields,

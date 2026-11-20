@@ -105,6 +105,7 @@ export function DealerForm({ googleClientId }: { googleClientId: string | null }
   const [area, setArea] = useState("");
   const [materials, setMaterials] = useState<string[]>([]);
   const [consent, setConsent] = useState(false);
+  const [submittedPhone, setSubmittedPhone] = useState("");
 
   if (state.status === "done") {
     const phoneE164 = normaliseIndianMobile(phone);
@@ -114,15 +115,30 @@ export function DealerForm({ googleClientId }: { googleClientId: string | null }
     return <FormDone title={t("dealer.doneTitle")} body={t("dealer.done")} />;
   }
 
-  const err = (field: WaitlistField) => (invalid(field) ? t(ERRORS[field]) : null);
-  const described = (field: WaitlistField) => (invalid(field) ? `${id}-${field}-err` : undefined);
+  // One shop per number: the number typed already has an application, which stays as it is. The message goes
+  // away as soon as the number is changed.
+  const registered =
+    state.status === "registered" && normaliseIndianMobile(phone) === normaliseIndianMobile(submittedPhone)
+      ? `${t("dealer.registered", { shop: state.shopName })} ${t(state.registeredAs === "pending" ? "dealer.registeredPending" : state.registeredAs === "approved" ? "dealer.registeredApproved" : "dealer.registeredOther")}`
+      : null;
+  const err = (field: WaitlistField) => (invalid(field) ? t(ERRORS[field]) : field === "phone" ? registered : null);
+  const described = (field: WaitlistField) => (invalid(field) || (field === "phone" && registered !== null) ? `${id}-${field}-err` : undefined);
   const googleMissing = state.status === "error" && state.code === "google";
   const notice = [t("dealer.notice"), t("dealer.noticeGeo"), t("dealer.noticeOtp"), googleClientId !== null ? t("dealer.noticeGoogle") : null]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <form ref={formRef} action={dispatch} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      ref={formRef}
+      action={dispatch}
+      onSubmit={(e) => {
+        setSubmittedPhone(phone);
+        onSubmit(e);
+      }}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       <Field id={`${id}-name`} label={t("dealer.shop")} error={err("name")}>
         <input
           id={`${id}-name`}
@@ -187,7 +203,7 @@ export function DealerForm({ googleClientId }: { googleClientId: string | null }
           autoComplete="tel"
           maxLength={20}
           placeholder="98290 12345"
-          aria-invalid={invalid("phone") || undefined}
+          aria-invalid={invalid("phone") || registered !== null || undefined}
           aria-describedby={described("phone")}
           data-field="phone"
           className={`${inputClass} font-mono`}

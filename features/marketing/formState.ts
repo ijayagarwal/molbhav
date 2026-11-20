@@ -7,6 +7,8 @@ export type FormState =
   // applicationId and ticket: /dealer only, for its number check (R24, R25). The ticket is one-time and expires.
   | { status: "done"; seq: number; applicationId?: string; ticket?: string }
   | { status: "invalid"; fields: WaitlistField[]; seq: number }
+  // /dealer only: this number already has an application (one shop per number); nothing was saved.
+  | { status: "registered"; shopName: string; registeredAs: "pending" | "approved" | "registered"; seq: number }
   // google: /dealer's Google sign-in is on and didn't pass (R25).
   | { status: "error"; code: "rate_limited" | "server" | "google"; seq: number };
 

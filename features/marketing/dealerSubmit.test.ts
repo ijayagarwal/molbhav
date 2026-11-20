@@ -50,6 +50,13 @@ describe("the application (S2, S4)", () => {
     expect(d.track).toHaveBeenCalledWith(IP);
   });
 
+  test("a number that is already registered: the form says under which name; no dealer_optin, nothing personal logged", async () => {
+    const d = applyDeps({ apply: vi.fn(async () => ({ ok: false as const, code: "already_registered" as const, shopName: "Ganges Cements", registeredAs: "approved" as const })) });
+    expect(await submitDealerApplication(dealerApplicationFrom(GOOD), d)).toEqual({ status: "registered", shopName: "Ganges Cements", registeredAs: "approved", seq: 7 });
+    expect(d.track).not.toHaveBeenCalled();
+    expect(d.log).toHaveBeenCalledWith({ at: "dealerSignup.apply", code: "already_registered" });
+  });
+
   test("no location sends no geo; garbage coordinates are dropped", async () => {
     const d = applyDeps();
     const f = form([["name", "Agarwal Steels"], ["area", "mansarovar"], ["materials", "cement"], ["phone", "9829012345"], ["consent", "on"], ["lat", "x"], ["lng", "75"]]);

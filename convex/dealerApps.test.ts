@@ -120,15 +120,24 @@ describe("dealerSignup.apply (S2, S4)", () => {
     expect(await t.run(async (ctx) => ctx.db.query("dealerApplications").collect())).toEqual([]);
   });
 
-  test("one application per number: a pending one is updated, an approved one is left alone", async () => {
+  test("one shop per number: applying again says it is already registered, under which name, and changes nothing", async () => {
     const { t, asAdmin } = await setup();
     const first = await apply(t);
     await verify(t, first);
-    expect(await apply(t, { shopName: "Agarwal Steel & Cement", phone: "+91 98290 12345" })).toBe(first);
-    expect(await getApp(t, first)).toMatchObject({ shopName: "Agarwal Steel & Cement", verifyMethod: "bolna_otp" });
+    const before = await getApp(t, first);
+    // The same number written another way is still the same number.
+    expect(await t.mutation(api.dealerSignup.apply, { ...APPLY, shopName: "Jyoti Cements", phone: "+91 98290 12345" })).toEqual({
+      ok: false, code: "already_registered", shopName: "Agarwal Steels", registeredAs: "pending",
+    });
+    expect(await getApp(t, first)).toEqual(before);
     await asAdmin.mutation(api.dealerApps.approveForTest, { applicationId: first, note: "Friend's shop, OTP verified" });
-    expect(await apply(t, { shopName: "Someone Else" })).toBe(first);
-    expect(await getApp(t, first)).toMatchObject({ shopName: "Agarwal Steel & Cement", status: "approved_test" });
+    expect(await t.mutation(api.dealerSignup.apply, { ...APPLY, shopName: "Someone Else" })).toEqual({
+      ok: false, code: "already_registered", shopName: "Agarwal Steels", registeredAs: "approved",
+    });
+    expect(await getApp(t, first)).toMatchObject({ shopName: "Agarwal Steels", status: "approved_test" });
+    await asAdmin.mutation(api.dealerApps.restrict, { applicationId: first, note: "Asked us to pause calls" });
+    expect(await t.mutation(api.dealerSignup.apply, { ...APPLY })).toMatchObject({ code: "already_registered", registeredAs: "registered" });
+    expect(await t.run(async (ctx) => (await ctx.db.query("dealerApplications").collect()).length)).toBe(1);
   });
 
   test("5 an hour per IP hash", async () => {
