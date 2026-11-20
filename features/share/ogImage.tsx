@@ -8,6 +8,8 @@ import { LIGHT } from "@/lib/tokens";
 
 export interface OgFacts {
   headline: string;
+  /** A saving headline is hara (as on the page); anything else is ink. */
+  saving?: boolean;
   sub: string;
   dealer: string | null;
   total: string | null;
@@ -31,18 +33,21 @@ async function fonts() {
   ];
 }
 
-export async function parchiOgImage(f: OgFacts): Promise<ImageResponse> {
+/** `status` 404 for a link that no longer works: then there is nothing for the card, and the image has none. */
+export async function parchiOgImage(f: OgFacts, status = 200): Promise<ImageResponse> {
+  const hasCard = f.dealer !== null || f.total !== null || f.items.length > 0 || f.demoLabel !== null;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", background: LIGHT.paper, padding: 56, gap: 48, fontFamily: "Mukta" }}>
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 560 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: hasCard ? 560 : 1088 }}>
           <div style={{ display: "flex", fontFamily: "Anek", fontWeight: 700, fontSize: 44, color: LIGHT.ink }}>{f.brand}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", fontFamily: "Anek", fontWeight: 700, fontSize: 62, lineHeight: 1.15, color: LIGHT.hara }}>{f.headline}</div>
+            <div style={{ display: "flex", fontFamily: "Anek", fontWeight: 700, fontSize: 62, lineHeight: 1.15, color: f.saving ? LIGHT.hara : LIGHT.ink }}>{f.headline}</div>
             <div style={{ display: "flex", fontSize: 30, color: LIGHT["ink-2"] }}>{f.sub}</div>
           </div>
           <div style={{ display: "flex" }} />
         </div>
+        {hasCard ? (
         <div
           style={{
             display: "flex",
@@ -80,8 +85,9 @@ export async function parchiOgImage(f: OgFacts): Promise<ImageResponse> {
             ))}
           </div>
         </div>
+        ) : null}
       </div>
     ),
-    { ...OG_SIZE, fonts: await fonts() },
+    { ...OG_SIZE, fonts: await fonts(), status },
   );
 }

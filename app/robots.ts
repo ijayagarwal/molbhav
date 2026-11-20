@@ -1,24 +1,34 @@
 import type { MetadataRoute } from "next";
+import { publicLaunch, siteOrigin } from "@/lib/routing";
 
-// Phase 1C: the landing page, the dealer opt-in and the privacy notice are public; the app, the sandbox, shared
-// parchis (also noindex), the presenter view, the styleguide and the API are not. "/p/" keeps its slash so the
-// rule can't also match /privacy or /present by prefix. Checked in features/marketing/robots.test.ts.
+// Two groups, the same before and after launch. Checked in features/marketing/robots.test.ts.
+// - Link-preview bots may fetch any page people share and its image (the landing page, /try, /dealer and the
+//   shared parchis /p/<id>), so links pasted into X, LinkedIn, Facebook, Slack, Telegram, Discord or WhatsApp
+//   get a card. They read robots.txt but don't index anything.
+// - Every other crawler: the public pages (/, /dealer, /privacy, /try) are crawlable; the app, the sandbox's own
+//   demo orders (/try/<id>), shared parchis (also noindex), the presenter view, the styleguide and the API are
+//   not. "/p/" and "/try/" keep their slash so the rules can't also match /privacy, /present or /try itself.
 //
-// Search engines are let in only at launch (PUBLIC_LAUNCH=true on Vercel): PROMPTS 1C asks for a lawyer's read of
-// /privacy and the consent text before the landing link is shared publicly. Until then every crawler is kept out.
-export function launchRobots(): MetadataRoute.Robots {
+// Search engines may index the site only at launch (PUBLIC_LAUNCH=true on Vercel): PROMPTS 1C asks for a
+// lawyer's read of /privacy and the consent text first. Until then next.config.ts sends `X-Robots-Tag: noindex`
+// on every response, which (unlike a Disallow) also keeps a URL linked from elsewhere out of the index; the
+// sitemap is announced only at launch.
+export const PREVIEW_BOTS = ["Twitterbot", "LinkedInBot", "facebookexternalhit", "Slackbot-LinkExpanding", "TelegramBot", "Discordbot", "WhatsApp"];
+
+export function robotsFor(launched: boolean, origin: string): MetadataRoute.Robots {
   return {
     rules: [
+      { userAgent: PREVIEW_BOTS, allow: "/", disallow: "/api/" },
       {
         userAgent: "*",
-        allow: ["/", "/dealer", "/privacy"],
-        disallow: ["/app", "/try", "/p/", "/present", "/styleguide", "/api/"],
+        allow: ["/", "/dealer", "/privacy", "/try"],
+        disallow: ["/app", "/try/", "/p/", "/present", "/styleguide", "/api/"],
       },
     ],
+    ...(launched ? { sitemap: `${origin}/sitemap.xml` } : {}),
   };
 }
 
 export default function robots(): MetadataRoute.Robots {
-  if (process.env.PUBLIC_LAUNCH === "true") return launchRobots();
-  return { rules: [{ userAgent: "*", disallow: "/" }] };
+  return robotsFor(publicLaunch(), siteOrigin());
 }

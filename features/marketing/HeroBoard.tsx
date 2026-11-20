@@ -4,7 +4,9 @@
 // BestSoFarRibbon, Parchi and Tally, driven by the money-shot timeline (features/moneyShot/timeline.ts) on
 // fixtures the SERVER computed from the personas and lib/pricing.ts (no Convex, no network, no pricing code in
 // this bundle). It loops, stops while off-screen (IntersectionObserver) or paused (a 56 px button, WCAG 2.2.2),
-// and starts only after the page has loaded. With reduced motion it shows the finished result, still. This file
+// and starts only after the page has loaded. With reduced motion it shows the finished result, still. In the
+// result the saving takes the "best so far" ribbon's place at the top, so it is always inside the frame (at
+// 360 px the whole parchi doesn't fit under it; its bottom fades into the paper). This file
 // (and the motion library) is loaded by HeroBoardLazy after the page's load event, never in the first load.
 // Everything in it is labelled DEMO: fictional dealers, fixture prices.
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from "motion/react";
@@ -174,7 +176,24 @@ export function HeroBoard({ data }: { data: HeroBoardData }) {
             <div className="flex h-full flex-col">
               <div className="flex flex-col gap-3 p-4">
                 <HeroHead title={title} demo={t("badge.demo")} progress={t("sweep.progress", { done: snap.quotesIn, total: 4 })} pct={snap.quotesIn / 4} />
-                <BestSoFarRibbon label={t("sweep.best")} dealerName={best?.name ?? null} paise={best?.paise ?? null} />
+                {snap.parchi ? (
+                  <m.div
+                    key="saving"
+                    data-testid="hero-saving"
+                    className="flex min-h-[72px] flex-col justify-center gap-1"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.35 }}
+                  >
+                    <span className="flex items-baseline gap-2 text-hara">
+                      <Tally paise={data.savedPaise} run={snap.tally} className="text-title-1" />
+                      <span className="font-display text-title-2">{t("result.tallyLess")}</span>
+                    </span>
+                    <span className="text-meta text-ink-2">{t("result.vsFirst", { y: formatPaise(data.firstRatePaise).replace("₹", "") })}</span>
+                  </m.div>
+                ) : (
+                  <BestSoFarRibbon label={t("sweep.best")} dealerName={best?.name ?? null} paise={best?.paise ?? null} />
+                )}
               </div>
               <div className="relative min-h-0 flex-1">
                 <AnimatePresence initial={false} mode="wait">
@@ -190,11 +209,6 @@ export function HeroBoard({ data }: { data: HeroBoardData }) {
                         chips={data.parchi.chips}
                         watermark={t("demo.watermark")}
                       />
-                      <span className="flex items-baseline gap-2 text-hara">
-                        <Tally paise={data.savedPaise} run={snap.tally} className="text-title-1" />
-                        <span className="font-display text-title-2">{t("result.tallyLess")}</span>
-                      </span>
-                      <span className="text-meta text-ink-2">{t("result.vsFirst", { y: formatPaise(data.firstRatePaise).replace("₹", "") })}</span>
                     </m.div>
                   ) : (
                     <m.div key="rows" className="border-t border-rule" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>

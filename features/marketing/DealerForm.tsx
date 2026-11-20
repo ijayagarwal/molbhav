@@ -4,9 +4,12 @@
 // optional shop location and the required consent to contact and to AI quote calls. It writes a
 // dealerApplications row through the server action; it never makes the number callable (a founder reviews it
 // in /app/admin/dealers first, S2).
-// A saved application goes on to the number check (R25): Bolna texts a code to the number and the dealer types it
-// (DealerOtpStep). When the site has Google sign-in on (`googleClientId`, R25), the form also asks the dealer to
-// connect a Google account before it sends: free, instead of paid SMS.
+// A saved application goes on to the number check (R25) only while the code step is on (the apply answer's
+// `codeStep`, dealerOtp.codeStepOn): Bolna texts a code to the number and the dealer types it (DealerOtpStep,
+// which says who sends the code). Otherwise the form ends by saying what happens next: our team calls, and on
+// that call Bolna may text a code for the team to verify the number in Bolna's dashboard. When the site has
+// Google sign-in on (`googleClientId`, R25), the form also asks the dealer to connect a Google account before it
+// sends: free, instead of paid SMS.
 import Link from "next/link";
 import { useId, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
@@ -112,7 +115,7 @@ export function DealerForm({ googleClientId }: { googleClientId: string | null }
     if (state.applicationId !== undefined && state.ticket !== undefined && phoneE164 !== null) {
       return <DealerOtpStep applicationId={state.applicationId} ticket={state.ticket} phoneE164={phoneE164} />;
     }
-    return <FormDone title={t("dealer.doneTitle")} body={t("dealer.done")} />;
+    return <FormDone title={t("dealer.doneTitle")} body={t("dealer.doneNext")} />;
   }
 
   // One shop per number: the number typed already has an application, which stays as it is. The message goes
@@ -124,7 +127,7 @@ export function DealerForm({ googleClientId }: { googleClientId: string | null }
   const err = (field: WaitlistField) => (invalid(field) ? t(ERRORS[field]) : field === "phone" ? registered : null);
   const described = (field: WaitlistField) => (invalid(field) || (field === "phone" && registered !== null) ? `${id}-${field}-err` : undefined);
   const googleMissing = state.status === "error" && state.code === "google";
-  const notice = [t("dealer.notice"), t("dealer.noticeGeo"), t("dealer.noticeOtp"), googleClientId !== null ? t("dealer.noticeGoogle") : null]
+  const notice = [t("dealer.notice"), t("dealer.noticeGeo"), googleClientId !== null ? t("dealer.noticeGoogle") : null]
     .filter(Boolean)
     .join(" ");
 

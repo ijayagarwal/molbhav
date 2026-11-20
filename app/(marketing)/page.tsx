@@ -12,10 +12,12 @@ import { cleanRef } from "@/lib/waitlist";
 
 // The landing page (DESIGN §21.1, design/reference/Landing.html, LandingPhone.html), server-only (F2), in the
 // G1 order: hero → how it works → honest-bargaining rules → the sandbox → for dealers → waitlist. Pilot wording
-// (G2): our team calls dealers today; AI calling is "जल्द". The hero's live board is the one client island
-// (features/marketing/HeroBoardLazy.tsx: a still frame first, the live board loaded after the page): the real
-// sweep components on fixtures the server computes, no Convex and no network. The proof band waits for real spread-test figures and a consented recording (G1), so it isn't
-// rendered. WhatsApp click-to-chat appears only when the team number is set.
+// (G2): our team calls dealers today; AI calling is "जल्द", and so are call recordings. The hero CTA and the rules'
+// button open the demo (/try, which anyone can run); only the header's "App खोलिए" opens the app (sign-up, then
+// the founders' approval). The hero's live board is the one client island (features/marketing/HeroBoardLazy.tsx:
+// a still frame first, the live board loaded after the page): the real sweep components on fixtures the server
+// computes, no Convex and no network. The proof band waits for real spread-test figures and a consented
+// recording (G1), so it isn't rendered. WhatsApp click-to-chat appears only when the team number is set.
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang, t } = await getServerDict();
@@ -23,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t["meta.landingTitle"],
     description: t["meta.landingDescription"],
     alternates: { canonical: "/" },
-    openGraph: { title: t["meta.landingTitle"], description: t["meta.landingDescription"], type: "website", siteName: t["brand.name"], locale: lang === "hi" ? "hi_IN" : "en_IN" },
+    openGraph: { title: t["meta.landingTitle"], description: t["meta.landingDescription"], url: "/", type: "website", siteName: t["brand.name"], locale: lang === "hi" ? "hi_IN" : "en_IN" },
     twitter: { card: "summary_large_image", title: t["meta.landingTitle"], description: t["meta.landingDescription"] },
   };
 }
@@ -58,8 +60,9 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             <p className="max-w-[60ch] border-l-4 border-haldi pl-3 text-label">{t["landing.pilot"]}</p>
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                {/* The demo anyone can run, not the app's sign-up and approval wall (the mockup points it at #try). */}
                 <Link
-                  href="/app"
+                  href="/try"
                   className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-ink bg-haldi px-6 font-display text-title-2 shadow-paint lg:w-fit"
                 >
                   <MicBold className="size-6" />
@@ -102,8 +105,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 </li>
               ))}
             </ul>
-            <Link href="/app" className="inline-flex h-14 w-fit items-center rounded-card border-[1.5px] border-ink bg-card px-5 text-label">
-              {t["landing.openApp"]}
+            <Link href="/try" className="inline-flex h-14 w-fit items-center rounded-card border-[1.5px] border-ink bg-card px-5 text-label">
+              {t["landing.tryCta"]}
             </Link>
           </div>
         </section>

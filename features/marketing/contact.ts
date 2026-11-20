@@ -1,12 +1,11 @@
 // Contact details and facts the marketing pages state, kept in one place so the founders can fill them in.
-// Nothing here is secret. NEXT_PUBLIC_WHATSAPP_NUMBER is inlined at build time.
+// Nothing here is secret. NEXT_PUBLIC_WHATSAPP_NUMBER and NEXT_PUBLIC_CONTACT_EMAIL are inlined at build time, so
+// setting either on Vercel needs a redeploy. Never put a made-up number or address in either.
 
-/**
- * PLACEHOLDER (founders, before the landing link is shared): the email address for privacy, correction and
- * erasure requests (S4). While it is null, /privacy says the contact will be listed soon. Never put a made-up
- * address here.
- */
-export const PRIVACY_CONTACT_EMAIL: string | null = null;
+/** The team's contact, given by the founders on 21 Nov 2026 for the site footer: the professional address first. */
+export const TEAM_EMAIL = "jay@ganges.world";
+export const TEAM_EMAIL_ALT = "jayagarwal133@gmail.com";
+export const TEAM_PHONE_E164 = "+919509612425";
 
 /**
  * PLACEHOLDER (founders): set to true only once India data residency is turned on in Bolna's account settings
@@ -14,8 +13,18 @@ export const PRIVACY_CONTACT_EMAIL: string | null = null;
  */
 export const BOLNA_INDIA_RESIDENCY = false;
 
-/** The date /privacy shows as "Last updated" (IST midnight of 17 Nov 2026). Change it with every edit to the notice. */
-export const PRIVACY_UPDATED_AT = Date.UTC(2026, 10, 16, 18, 30);
+/** The date /privacy shows as "Last updated" (IST midnight of 20 Nov 2026). Change it with every edit to the notice. */
+export const PRIVACY_UPDATED_AT = Date.UTC(2026, 10, 19, 18, 30);
+
+/**
+ * The team's email for questions and for privacy, correction and erasure requests (S4): NEXT_PUBLIC_CONTACT_EMAIL
+ * when set, else TEAM_EMAIL; null when the address doesn't look plain, and then no email link renders.
+ */
+export function contactEmail(raw: string | undefined = process.env.NEXT_PUBLIC_CONTACT_EMAIL || TEAM_EMAIL): string | null {
+  const email = raw?.trim() ?? "";
+  if (email.length === 0 || email.length > 254) return null;
+  return /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(email) ? email : null;
+}
 
 /**
  * The team's WhatsApp number as wa.me wants it (country code and digits, no "+"), or null when
@@ -36,4 +45,16 @@ export function whatsappDigits(raw: string | undefined = process.env.NEXT_PUBLIC
 export function whatsappLink(text: string, raw?: string): string | null {
   const digits = whatsappDigits(raw ?? process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+}
+
+/** Every address the footer lists: the main one, then the other team address (each once, plain addresses only). */
+export function contactEmails(): string[] {
+  const all = [contactEmail(), contactEmail(TEAM_EMAIL_ALT)].filter((e): e is string => e !== null);
+  return [...new Set(all.map((e) => e.toLowerCase()))];
+}
+
+/** The team phone for a tel: link, and as people write it (+91 95096 12425). */
+export function contactPhone(e164: string = TEAM_PHONE_E164): { href: string; display: string } | null {
+  const m = /^\+91([6-9]\d{4})(\d{5})$/.exec(e164);
+  return m ? { href: `tel:${e164}`, display: `+91 ${m[1]} ${m[2]}` } : null;
 }
