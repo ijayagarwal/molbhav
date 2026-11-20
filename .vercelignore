@@ -1,0 +1,11 @@
+# Never uploaded by a CLI deploy (`npx vercel deploy`), which doesn't read .gitignore.
+# Local-only: agent worktrees, production backups (personal data), Python venv, build output, env files, test output.
+.claude
+.backups
+.venv
+.next
+.env*
+*.zip
+coverage
+test-results
+playwright-report
