@@ -3,7 +3,8 @@
 The rule for this demo (G7): **show what is real, label what is simulated, and say plainly what isn't live yet and why.** Judges trust a team that is precise about this.
 
 ## Setup
-- **Where:** run from `/present` on a laptop at 1440 × 900. The real app sits in an iframe on the left; the pipeline and event log are on the right. It runs on the **separate demo deployment** (Convex `demo`), signed in as the demo contractor.
+- **Where (today):** present from the app itself at https://www.callagent.dev/app on a laptop at 1440 × 900 (the Munshi desk view), signed in with an approved account, in Demo mode. `docs/SHOWCASE.md` has the checklist.
+- **Where (later, Phase 9):** `/present`, with the real app in an iframe on the left and the pipeline and event log on the right. It needs the **separate demo deployment** (Convex `demo`), signed in as the demo contractor; that deployment isn't set up yet, so don't use `/present` on production.
 - **Mode:** sim with `SIM_PACE=demo` (the sweep takes about 1 minute; undo 5 s). Every demo dealer carries the DEMO badge.
 - **Network:** your own phone hotspot, not the venue Wi-Fi.
 - **Real material to have ready:**
@@ -17,14 +18,14 @@ The rule for this demo (G7): **show what is real, label what is simulated, and s
 |---|---|---|
 | 0:00–0:20 | Landing hero, then `/present` | "Meet Ramesh, a composite of the contractors we interviewed. He runs three sites in Jaipur. Before every slab he phones dealers one by one, standing in the sun, and usually gives up after a few calls. The real price is never written down. It lives inside a phone call." |
 | 0:20–0:40 | Hold the mic, speak the order | (Speak) "Kal subah tak 2 ton 12mm sariya Fe500D aur 150 bori PPC cement, Mansarovar wali site pe, 15 din ka udhaar chahiye." |
-| 0:40–0:55 | Confirm: tier chip, read-back | "One sentence carries size, grade, quantity, site, deadline and credit. It asks one thing it can't guess, which kind of steel, so we compare like with like. It reads it back in Hindi; he says haan." |
+| 0:40–0:55 | Confirm: tier chip, read-back | "One sentence carries size, grade, quantity, site, deadline and credit. It asks one thing it can't guess, which kind of steel, so we compare like with like. It reads it back in Hindi; he taps 'हाँ, मोलभाव शुरू कीजिए'." |
 | 0:55–1:45 | Sweep: rows ring, checklist fills, totals stamp | "This is the simulator, marked DEMO. Each call opens by saying it's an AI and that it's recorded, then asks for the landed price: rate, GST, delivery, unloading, credit. One dealer doesn't pick up. One won't say whether GST is included, so he's flagged and can't win. Notice his regular dealer isn't cold-called: he's kept for the end." |
 | 1:45–2:15 | Haggle and match: strike-throughs | "Now the molbhav. The agent calls back the best two citing the exact best total, a real number, read back and confirmed, and never the other dealer's name. Then his own dealer gets a chance to match. He comes down ₹4,200." |
 | 2:15–2:35 | Result parchi, tally, then two real clips | "Cheapest comparable landed price, credit days and delivery, measured against his own dealer's first rate, not an inflated list price. Everything you just saw also runs on real phone calls. Here is our AI on a live call with a teammate playing a dealer" (play the haggle clip from Team test Run 2, 5–8 s) "and here is a real dealer from our hand-made spread test." (Play 5 s.) |
-| 2:35–2:50 | Says "अग्रवाल को confirm करो", undo, placed, share | "He confirms by voice. The confirm call only relays terms he approved. He shares a parchi with the site owner, which shows the saving but no site, date or phone numbers." |
+| 2:35–2:50 | Taps "अग्रवाल को confirm कीजिए", undo window, placed, share | "He confirms with one tap (voice commands on this screen come later). The confirm call only relays terms he approved. He shares a parchi with the site owner, which shows the saving but no site, date or phone numbers." |
 | 2:50–3:00 | Close | "Take voice away and there's no product. The price lives in a conversation, and so does the bargain. The AI calls are real and verified on our teammates' phones. What isn't live yet: AI calls to real dealers. That needs our own registered number and TRAI's A2P declaration, which we're doing now. Until then our team runs the Jaipur pilot by hand." |
 
-**If there's time and conditions allow:** in a second browser profile signed in to the demo deployment as a verified test contractor, start a live sweep to one teammate's `test_ok` phone, on speaker (trial mode, B9). Never from the `/present` iframe, which is sim only. Let the room hear the disclosure and the quote land. Never put it in the main path.
+**If there's time and conditions allow:** on production, signed in as the founders' account with real calls on, start a live sweep (असली कॉल) to teammates' `test_ok` phones that are on Bolna's verified list, on speaker (trial mode, B9). Let the room hear the disclosure and the quote land. Never put it in the main path. `docs/SHOWCASE.md` lists what must be true first (verified numbers, two complete quotes for a haggle, a linked regular dealer for the match, the 3-an-hour cap).
 
 ## If a judge asks
 - **"Is the bargaining real?"** Show the Team test run log ("N live AI calls; totals right in X of Y") and play the match-call clip. Play a human spread-test recording. Show that the agent can only cite a quote that was read back and confirmed (`lib/pricing.ts`, "citable").
