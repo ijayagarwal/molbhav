@@ -6,6 +6,8 @@
 export const TEAM_EMAIL = "jay@ganges.world";
 export const TEAM_EMAIL_ALT = "jayagarwal133@gmail.com";
 export const TEAM_PHONE_E164 = "+919509612425";
+/** The team, as the landing introduces it (founders, 24 Nov 2026). */
+export const TEAM_MEMBERS: readonly { name: string; note?: string }[] = [{ name: "Jay Agarwal", note: "IIT Madras" }, { name: "Jyoti Kumari" }];
 
 /**
  * PLACEHOLDER (founders): set to true only once India data residency is turned on in Bolna's account settings

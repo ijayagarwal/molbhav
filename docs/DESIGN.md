@@ -791,16 +791,22 @@ Breakpoints: base under 640 (phone) · `sm` 640 · `md` 768 (tablet) · `lg` 102
 **Desktop:** §19. **Both:** initial JS on `/app` under 200 KB gzipped; fonts ≤ 250 KB; a `size-limit` gate in CI.
 
 ## 21. Showcase built into the product
-1. **Landing (`/`), section order (G1):**
-   1. Hero: the SVG wordmark, "आप बोलिए। मोलभाव हम करेंगे।" / "You say it. We bargain.", a sub-line, the CTA "खुद बोलके देखिए", and a **live sweep board built from the real components on client-side fixtures**. Desktop: text left, board right. Phone: the board under the headline.
-   2. Proof (ink night band): spread-test figures with sample size, plus one real recording made with the dealer's consent. Not rendered until real spread-test figures and a consented recording exist (G1).
+1. **Landing (`/`), section order (G1, amended by R30):**
+   1. Hero: the SVG wordmark, "आप बोलिए। मोलभाव हम करेंगे।" / "You say it. We bargain.", a sub-line, an order to say ("ऐसे बोलिए: …", `home.exampleText`), the CTA "खुद बोलके देखिए" (→ `/try`), WhatsApp when the team number is set, "हमें कॉल कीजिए" on the desk width, and a **live sweep board built from the real components on client-side fixtures**. Desktop: text left, board right. Phone: the board under the headline.
+   2. What's live today (cement band, three cards): the demo for everyone; the team-run Jaipur pilot; AI calls in testing on the team's phones, with real dealers only after the registered number, the TRAI declaration and their consent.
    3. How it works: बोलिए → मोलभाव → पक्का.
-   4. Honest-bargaining rules, including "your dealer always gets a chance to match".
-   5. The sandbox.
-   6. For dealers (link to `/dealer`).
-   7. Waitlist.
+   4. Hear a call: a shortened quote call **recreated with AI voices** (our agent's Bulbul voice and a second voice for the fictional dealer, `features/marketing/callDemo.ts`, `public/audio/call-demo/`), played line by line with the transcript (Hindi; the English page adds a gloss) and the label "डेमो · AI आवाज़ों में बनाई गई छोटी कॉल · काल्पनिक dealer". Never presented as a real recording.
+   5. Landed price: "सबसे कम रेट मतलब सबसे सस्ता माल नहीं", two fictional dealers priced by `lib/pricing.ts` (`features/marketing/landedExample.ts`), the lower-rate one marked "कम रेट, फिर भी ₹X महँगा" in lal and the cheaper one in hara.
+   6. Honest-bargaining rules, including "your dealer always gets a chance to match", and "मोलभाव कभी नहीं करता" (pretends to be human, makes up or adds up a price, tells one dealer another's name, asks for money on a call).
+   7. The sandbox.
+   8. One engine, many markets: steel and cement now (haldi chip); PGs, flats on rent, shop stock, trucks, home services next.
+   9. For dealers: five concrete points (real orders; short calls in working hours; AI calls for at most 2 orders a day; "आगे कॉल मत करना" stops them; free registration) and the link to `/dealer`.
+   10. FAQ (native details, 56 px rows).
+   11. Team and contact (names, phone, emails).
+   12. Waitlist.
+   Phones also get a fixed bottom bar: "डेमो चलाइए" and "कॉल कीजिए". The proof band of G1 (real spread-test figures and one recording made with the dealer's consent) is still not rendered until that material exists.
 
-   Until AI calls to real dealers are live, the page says "जयपुर पायलट: हमारी टीम आपके लिए dealers को कॉल करती है" and never claims live AI calls (G2). `design/reference/Landing.html` and `LandingPhone.html` word "How it works" as if AI calls were live ("Molbhav calls nearby dealers at once…"); until Stage 2, write it as what the team does in the pilot, with the AI calling shown as "जल्द" (coming soon).
+   Until AI calls to real dealers are live, the page says the Jaipur pilot is run by our team and never claims live AI calls (G2). `design/reference/Landing.html` and `LandingPhone.html` word "How it works" as if AI calls were live ("Molbhav calls nearby dealers at once…"); until Stage 2, write it as what the team does in the pilot. The R30 strings (`landing.*`) need the native speaker's review.
 2. **Sandbox (`/try`, G3):**
    - Sample-order chips first; the mic sits behind a tap, with Vercel BotID checking the request; 15 s cap; the sweep runs on the simulator only.
    - The parchi is watermarked "DEMO · काल्पनिक dealers", with **no savings tally**.

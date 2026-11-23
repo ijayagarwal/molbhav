@@ -200,6 +200,11 @@ function lineMath(item: OrderItem, line: QuoteLine, useCreditRate: boolean): Lin
  * never disagree with the total. Only for a computed total: when the dealer's own all-in figure is the
  * total (totalSource "stated", R1), the per-item lines no longer add up to it and are not shown.
  */
+/** How much more the dearer of two landed totals costs, in paise (never negative). For "₹X dearer" lines. */
+export function extraCostPaise(dearer: number, cheaper: number): number {
+  return Math.max(0, dearer - cheaper);
+}
+
 export function lineBreakdown(items: OrderItem[], lines: QuoteLine[], wantsCredit: boolean) {
   return items.flatMap((item) => {
     const line = lines.find((l) => l.orderItemId === item.id);

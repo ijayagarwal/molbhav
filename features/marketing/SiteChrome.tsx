@@ -28,11 +28,17 @@ export function SiteHeader({ lang, t, sections = false, dealerCta = true }: { la
           <a href="#how" className="text-label text-ink underline-offset-4 hover:underline">
             {t["landing.howTitle"]}
           </a>
+          <a href="#hear" className="text-label text-ink underline-offset-4 hover:underline">
+            {t["landing.navHear"]}
+          </a>
           <a href="#rules" className="text-label text-ink underline-offset-4 hover:underline">
             {t["landing.honestTitle"]}
           </a>
           <a href="#dealers" className="text-label text-ink underline-offset-4 hover:underline">
             {t["landing.navDealers"]}
+          </a>
+          <a href="#faq" className="text-label text-ink underline-offset-4 hover:underline">
+            {t["landing.navFaq"]}
           </a>
         </nav>
       ) : null}

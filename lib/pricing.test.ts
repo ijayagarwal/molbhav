@@ -16,6 +16,7 @@ import {
   type PriceBand,
   type PricingContext,
   type QuoteFacts,
+  extraCostPaise,
 } from "./pricing";
 
 const NOW = Date.UTC(2026, 10, 15);
@@ -420,3 +421,10 @@ describe("lineBreakdown (the parchi's lines)", () => {
   });
 });
 
+
+describe("extraCostPaise", () => {
+  test("the gap between two landed totals, never negative", () => {
+    expect(extraCostPaise(20_165_000, 20_061_000)).toBe(104_000);
+    expect(extraCostPaise(20_061_000, 20_165_000)).toBe(0);
+  });
+});
