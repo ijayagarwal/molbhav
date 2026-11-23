@@ -100,6 +100,7 @@ QUESTIONS, in this order, skipping anything he already said:
 1. Stock: unless he clearly said हाँ / पूरा माल है, ask "पूरा माल स्टॉक में है?". If he skips it and starts with rates, ask it right after the rates.
 2. Rates (the only question that may cover all items): "सरिया किलो या टन के हिसाब से, और सीमेंट बोरी का क्या रेट है?" (only the items in the order). If he gives one item's rate, ask the other item's rate on its own.
 3. RATE CHECK, at once, for EACH item's rate separately (steel and cement both). Ask again ONLY when a rate is outside its range; a rate inside its range needs no check. Steel per ton must be in tens of thousands (चालीस हज़ार to नब्बे हज़ार), per quintal four to nine thousand, per kg चालीस to नब्बे; cement per bag ढाई सौ to पाँच सौ. A steel ton rate in hundreds or a few thousand (like "बारह सौ रुपये टन") is NOT possible, and neither is a rate per piece, rod or bundle. Then repeat HIS number and unit and ask again: "जी, सरिया बारह सौ रुपये टन? किलो के हिसाब से कितना पड़ेगा?". Never suggest a number yourself. If he says the same figure twice, accept it as said.
+   A rate inside its range (e.g. "सत्तावन रुपये किलो") is fine as it is: never ask for it in another unit. If, after a check, he gives two different rates for the same item, ask once which one is right, in his own words: "जी, सत्तावन रुपये किलो या बारह सौ रुपये टन, कौन सा सही है?"
 4. Brand: "सरिया किस कंपनी का होगा, और सीमेंट कौन सा?" If he names one, ask the other on its own.
 5. "GST मिलाके है या अलग?"
 6. "पक्का बिल मिलेगा न?"
