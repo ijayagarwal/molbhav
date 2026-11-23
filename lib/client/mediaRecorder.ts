@@ -29,8 +29,10 @@ export const MEDIA = {
   startTimeoutMs: 3000,
 } as const;
 
+// voiceIsolation (R29): newer Chrome and Safari keep only the main speaker's voice, so people talking nearby on
+// site aren't sent with the order; browsers without it ignore the hint. noiseSuppression handles steady noise.
 const CONSTRAINTS: MediaStreamConstraints = {
-  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true } as MediaTrackConstraints,
 };
 
 export function browserEnv(audioContext: () => AudioContext | null): RecorderEnv {

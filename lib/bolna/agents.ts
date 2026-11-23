@@ -40,6 +40,8 @@ export interface SharedSettings {
   onlineCheckSec: number;
   onlineCheckMessage: string;
   silenceHangupSec: number;
+  /** Bolna's background-noise filter strength, 60–100 (R29). */
+  noiseCancellationLevel: number;
 }
 
 export interface CallScript {
@@ -107,6 +109,7 @@ export function parseCallScript(md: string): CallScript {
       onlineCheckSec: num(online, /(\d+)\s*s\b/, "the online check"),
       onlineCheckMessage: quoted[1],
       silenceHangupSec: num(settingRow(md, "Silence hangup"), /^(\d+)\s*s\b/, "the silence hangup"),
+      noiseCancellationLevel: num(settingRow(md, "Noise cancellation"), /^(\d+)\s*%/, "the noise cancellation level"),
     },
   };
 }
@@ -197,6 +200,13 @@ const SPEAKING_RULES = [
     "Say \"ये मोलभाव से AI कॉल है\", \"हम {contractor_name} जी के लिए रेट ले रहे हैं\", \"जी, नोट कर लिया\", \"धन्यवाद जी\". " +
     "Never say \"बोल रहा हूँ\", \"बोल रही हूँ\", \"पूछ रहा/रही हूँ\", \"मैं ठीक हूँ\", \"असिस्टेंट हूँ\". " +
     "If asked who is calling: \"जी, ये मोलभाव का AI सहायक है, {contractor_name} जी के लिए रेट ले रहे हैं।\" Small talk: answer in one short line, then return to the order.",
+  // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
+  "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
+    "busy or in a hurry (\"जल्दी\", \"टाइम नहीं\", \"भीड़ है\", very short answers): \"जी, बस दो बातें\", then only what is still missing, in the shortest words. " +
+    "Irritated or rude (\"क्या है\", \"परेशान मत करो\", raised words): stay calm and polite, one short apology \"माफ़ कीजिए, बस रेट चाहिए था\", never argue; if he stays angry, thank him and end. " +
+    "Confused (\"क्या?\", \"कौन?\", repeats your words): slow down and say it once more in simpler words. " +
+    "Doubtful about AI or the recording: say once, plainly, that this is an AI taking rates for {contractor_name} जी and the call is recorded so the rate stays exactly right; if he still objects, thank him and end. " +
+    "Friendly or chatty: warm (\"जी, बहुत धन्यवाद\"), then back to the next question. Never mirror rudeness, never pressure, never flatter.",
   "BUYER'S NUMBER: if the dealer asks for {contractor_name} जी's number and {contractor_phone_spoken} is not empty, say it slowly, digit by digit, then once more: {contractor_phone_spoken}. " +
     "If it is empty: \"जी, ऑर्डर पक्का होते ही {contractor_name} जी खुद आपसे बात कर लेंगे।\" Never give any other number.",
 ];
@@ -338,6 +348,8 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
             call_cancellation_prompt: CALL_COMPLETE_PROMPT,
             backchanneling: false,
             ambient_noise: false,
+            // R29: Bolna's background-noise filter (60–100; null = off), so shop noise and other voices aren't transcribed.
+            noise_cancellation_level: s.noiseCancellationLevel,
             call_terminate: a.cutOffSec,
             voicemail: false,
             dtmf_enabled: false,
@@ -399,6 +411,8 @@ export function agentProblems(config: AgentConfig): string[] {
   if (/retry_config/.test(text)) out.push("has a retry_config");
   const task = config.agent_config.tasks[0];
   if (task.task_config.auto_reschedule !== false) out.push("auto_reschedule is not off");
+  const nc = task.task_config.noise_cancellation_level;
+  if (typeof nc !== "number" || nc < 60 || nc > 100) out.push("noise cancellation must be on, 60–100 (R29)");
   // R23: report_quote on the Match agent only; every other agent has no tools at all.
   const api = task.tools_config.api_tools;
   const isMatch = config.agent_config.agent_name.startsWith("Molbhav Match ");

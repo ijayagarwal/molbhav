@@ -15,6 +15,7 @@
     "measure": "tsx scripts/measure-app.ts",
     "eval:extract": "tsx --env-file-if-exists=.env.local scripts/eval-extract.ts",
     "eval:parse": "tsx --env-file-if-exists=.env.local scripts/eval-parse.ts",
+    "eval:calls": "tsx --env-file-if-exists=.env.local scripts/eval-calls.ts",
     "fonts": ".venv/bin/python scripts/fonts.py",
     "icons": "tsx scripts/icons.ts",
     "postinstall": "node scripts/og-wasm.mjs",

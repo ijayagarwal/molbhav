@@ -247,3 +247,9 @@ describe("formatRate (hard rule 9)", () => {
   });
 });
 
+
+test("speech-to-text spellings with a single consonant for a double one read the same number", () => {
+  expect(parseNumbers("सरिया ₹सतावन प्रति किलो").map((n) => n.value)).toEqual([57]);
+  expect(parseNumbers("पचीस बोरी").map((n) => n.value)).toEqual([25]);
+  expect(parseNumbers("सत्तावन रुपये, छप्पन रुपये").map((n) => n.value)).toEqual([57, 56]);
+});

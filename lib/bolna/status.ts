@@ -139,7 +139,7 @@ export function mapBolnaStatus(status: string, terminationReason?: string | null
 }
 
 /** How long each agent may talk before Bolna hangs up (`task_config.call_terminate`, CALL_SCRIPT cut-offs), seconds. */
-export const CALL_TERMINATE_SEC: Record<Round, number> = { quote: 150, haggle: 90, match: 90, confirm: 90 };
+export const CALL_TERMINATE_SEC: Record<Round, number> = { quote: 240, haggle: 120, match: 180, confirm: 90 };
 
 /** Grace after a status's own limit before the watchdog acts (B5: in progress = call_terminate + 30 s). */
 export const IN_PROGRESS_GRACE_MS = 30_000;

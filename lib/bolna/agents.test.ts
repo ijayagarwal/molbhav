@@ -33,9 +33,10 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
       onlineCheckSec: 8,
       onlineCheckMessage: "जी, आप लाइन पे हैं?",
       silenceHangupSec: 20,
+      noiseCancellationLevel: 85,
     });
     const task = built.quote.agent_config.tasks[0];
-    expect(task.task_config).toMatchObject({ welcome_message_delay: 700, number_of_words_for_interruption: 3, trigger_user_online_message_after: 8, hangup_after_silence: 20 });
+    expect(task.task_config).toMatchObject({ welcome_message_delay: 700, number_of_words_for_interruption: 3, trigger_user_online_message_after: 8, hangup_after_silence: 20, noise_cancellation_level: 85 });
   });
 
   test("each agent's cut-off is the doc's, and the watchdog uses the same numbers", () => {

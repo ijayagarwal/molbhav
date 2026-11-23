@@ -142,7 +142,10 @@ export function hiKey(word: string): string {
     .replace(/ी/g, "ि")
     .replace(/ू/g, "ु")
     .replace(/ई/g, "इ")
-    .replace(/ऊ/g, "उ");
+    .replace(/ऊ/g, "उ")
+    // A doubled consonant is often written single by speech-to-text ("सतावन" for सत्तावन, "पचीस" for पच्चीस):
+    // collapse doubles so both spellings meet. Only spellings of the same number share a key this way.
+    .replace(/(.)\1+/gu, "$1");
 }
 
 /** Normalises Roman Hindi: lowercase, w→v, doubled letters collapsed. */
