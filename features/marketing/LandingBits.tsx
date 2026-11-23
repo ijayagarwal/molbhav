@@ -37,3 +37,25 @@ export function Waveform({ live = true, bars = 5, className }: { live?: boolean;
 export function LiveDot({ className }: { className?: string }) {
   return <span aria-hidden="true" className={`mb-pulse inline-block size-2.5 shrink-0 rounded-full bg-hara text-hara ${className ?? ""}`} />;
 }
+
+/** Three soft glows drifting behind a night band (R31). */
+export function Aurora() {
+  return (
+    <span aria-hidden="true" className="mb-aurora">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+/** Rings pulsing out from behind the product stage, like a voice. */
+export function Ripples() {
+  return (
+    <span aria-hidden="true" className="mb-ripples">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}

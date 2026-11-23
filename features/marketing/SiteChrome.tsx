@@ -21,6 +21,7 @@ export function SiteHeader({ lang, t, sections = false, dealerCta = true }: { la
     <>
     {/* The bar stays at the top while scrolling, frosted over the page (R31); the phones' dealer strip scrolls away. */}
     <header className="sticky top-0 z-30 border-b border-rule/70 bg-paper/85 backdrop-blur-md">
+      <span aria-hidden="true" className="mb-progress pointer-events-none absolute inset-x-0 -bottom-px h-[3px] bg-haldi" />
     <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 lg:h-20 lg:px-8">
       <Link href={LANDING_HOME} aria-label={t["privacy.home"]} className="flex min-h-14 min-w-0 items-center">
         <Wordmark label={t["brand.name"]} height={28} />

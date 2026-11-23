@@ -6,7 +6,7 @@ import { CALL_DEMO, callDemoSrc } from "@/features/marketing/callDemo";
 import { landedExample } from "@/features/marketing/landedExample";
 import { HeroBoardLazy } from "@/features/marketing/HeroBoardLazy";
 import { heroBoardData } from "@/features/marketing/heroData";
-import { LiveDot, SectionHead, Waveform } from "@/features/marketing/LandingBits";
+import { Aurora, LiveDot, Ripples, SectionHead, Waveform } from "@/features/marketing/LandingBits";
 import { SiteFooter, SiteHeader } from "@/features/marketing/SiteChrome";
 import { WaitlistForm } from "@/features/marketing/WaitlistForm";
 import { WhatsAppLink } from "@/features/marketing/WhatsAppLink";
@@ -17,7 +17,7 @@ import { getServerDict } from "@/lib/i18n/server";
 import { cleanRef } from "@/lib/waitlist";
 
 // The landing page (DESIGN §21.1, R30, R31; design/reference/Landing.html, LandingPhone.html), server-only (F2).
-// A night hero (ink, a soft haldi glow and grid; the live board on a light stage) with measured stats, then day
+// A night hero (ink with drifting haldi and neel glows; the live board on a light stage with voice ripples and floating checklist chips) with measured stats, then day
 // sections: what's live today → how it works → hear a call (a night band; a DEMO recreated with AI voices; the
 // consented real-recording proof band of G1 still waits) → landed price priced by lib/pricing.ts → trust: rules and
 // what Molbhav never does → one engine, many markets → for dealers → FAQ → a night band to try the demo, talk to
@@ -52,6 +52,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
   const rupees = (r: number) => (r === 0 ? t["parchi.free"] : formatPaise(r * 100));
   const faq = ([1, 2, 3, 4, 5, 6, 7] as const).map((n) => ({ q: t[`landing.faq${n}q`], a: t[`landing.faq${n}a`] }));
   const later = [t["landing.catPg"], t["landing.catFlats"], t["landing.catShops"], t["landing.catTransport"], t["landing.catServices"]];
+  const parts = [1, 2, 3, 4, 5, 6, 7, 8] as const;
   const stats = ([1, 2, 3, 4] as const).map((n) => ({ value: t[`landing.stat${n}Value`], label: t[`landing.stat${n}Label`] }));
   const steps = [
     { icon: MicBold, title: t["landing.step1Title"], body: t["landing.step1"] },
@@ -66,7 +67,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <main>
         {/* ── Night hero ─────────────────────────────────────────────────────────────── */}
         <section className="mb-night relative isolate overflow-hidden">
-          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <Aurora />
           <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-12 pb-14 pt-10 lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:pb-20 lg:pt-16`}>
             <div className="flex flex-col gap-6">
               <span className="inline-flex w-fit items-center gap-2 rounded-full border border-paper/20 bg-paper/5 px-3 py-1.5 text-label text-paper/85">
@@ -76,7 +77,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               <h1 className="font-display text-[clamp(2.75rem,7.4vw,5.25rem)] leading-[1.05] tracking-tight">
                 {t["landing.heroLine1"]}
                 <br />
-                <span className="mb-highlight">{t["landing.heroLine2"]}</span>
+                <span className="mb-shine">{t["landing.heroLine2"]}</span>
               </h1>
               <p className="max-w-[56ch] text-body-lg text-paper/80">{t["landing.sub"]}</p>
               <p className="flex max-w-[60ch] items-start gap-3 rounded-card border border-paper/15 bg-paper/5 px-4 py-3 text-body text-paper/90">
@@ -114,6 +115,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
             {/* The live board on a light stage, glowing; a floating "AI call" chip with a moving waveform. */}
             <div className="relative">
+              <Ripples />
               <div className="rounded-sheet bg-paper p-4 text-ink shadow-glow ring-1 ring-paper/20 sm:p-6">
                 <HeroBoardLazy data={board} />
               </div>
@@ -122,6 +124,23 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 {t["landing.callPill"]}
                 <Waveform className="text-haldi" />
               </span>
+              {/* The checklist a call fills, floating by the stage (decoration; the board itself shows the real flow). */}
+              {(
+                [
+                  [t["landing.part2"], "mb-float inline-flex right-2 top-[30%] sm:-right-6"],
+                  [t["landing.part3"], "mb-float-late hidden -left-3 top-[55%] sm:inline-flex sm:-left-8"],
+                  [t["landing.part4"], "mb-float inline-flex -bottom-4 right-6 sm:right-12"],
+                ] as const
+              ).map(([label, pos]) => (
+                <span
+                  key={label}
+                  aria-hidden="true"
+                  className={`absolute items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-label text-paper ring-1 ring-paper/20 ${pos}`}
+                >
+                  <CheckBold className="size-4 text-haldi" />
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -130,7 +149,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             <div className={`${WRAP} py-8`}>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
                 {stats.map((s) => (
-                  <div key={s.label} className="flex flex-col gap-1">
+                  <div key={s.label} className="mb-reveal flex flex-col gap-1">
                     <dt className="order-2 text-meta text-paper/70">{s.label}</dt>
                     <dd className="order-1 whitespace-nowrap font-display text-[clamp(1.9rem,3.4vw,2.6rem)] leading-none text-paper">{s.value}</dd>
                   </div>
@@ -138,6 +157,23 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               </dl>
               <p className="mt-5 text-meta text-paper/50">{t["landing.statsNote"]}</p>
             </div>
+          </div>
+        </section>
+
+        {/* ── The 8 parts of a quote, as an endless haldi ticker ─────────────────────── */}
+        <section aria-label={t["landing.partsLabel"]} className="overflow-hidden border-y-2 border-ink bg-haldi py-4">
+          <p className="sr-only">{`${t["landing.partsLabel"]} ${parts.map((n) => t[`landing.part${n}`]).join(", ")}`}</p>
+          <div aria-hidden="true" className="mb-marquee">
+            {[0, 1].map((copy) => (
+              <span key={copy} className="flex shrink-0 items-center">
+                {parts.map((n) => (
+                  <span key={n} className="flex items-center gap-5 pr-5 font-display text-title-2 text-ink">
+                    {t[`landing.part${n}`]}
+                    <span className="size-2.5 rounded-full bg-ink" />
+                  </span>
+                ))}
+              </span>
+            ))}
           </div>
         </section>
 
@@ -153,7 +189,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                   ["landing.live3Title", "landing.live3", "testing"],
                 ] as const
               ).map(([title, body, state]) => (
-                <li key={title} className="flex gap-3 rounded-card bg-card p-5 ring-1 ring-rule">
+                <li key={title} className="mb-reveal mb-lift flex gap-3 rounded-card bg-card p-5 ring-1 ring-rule">
                   <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${state === "live" ? "bg-hara" : "bg-haldi"}`} />
                   <span className="flex flex-col gap-1">
                     <span className="text-label">{t[title]}</span>
@@ -171,7 +207,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             <SectionHead id="how-title" eyebrow={t["landing.eyebrowHow"]} title={t["landing.howTitle"]} />
             <ol className="grid gap-4 lg:grid-cols-3">
               {steps.map((s, i) => (
-                <li key={s.title} className="relative flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
+                <li key={s.title} className="mb-reveal mb-lift relative flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
                   <span className="flex items-center justify-between">
                     <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-card bg-ink text-haldi">
                       <s.icon className="size-6" />
@@ -190,7 +226,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
         {/* ── Hear a call (night band) ───────────────────────────────────────────────── */}
         <section id="hear" aria-labelledby="hear-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
-          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <Aurora />
           <div className={`${WRAP} mb-reveal grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14 lg:py-20`}>
             <div className="flex flex-col gap-5">
               <SectionHead id="hear-title" tone="night" eyebrow={t["landing.eyebrowHear"]} title={t["landing.hearTitle"]} body={t["landing.hearBody"]} />
@@ -215,7 +251,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                   [t["landing.landedB"], landed.best, "best"],
                 ] as const
               ).map(([name, c, kind]) => (
-                <div key={kind} className={`flex flex-col gap-3 rounded-sheet bg-card p-6 ${kind === "best" ? "ring-2 ring-hara" : "ring-1 ring-rule"}`}>
+                <div key={kind} className={`mb-reveal mb-lift flex flex-col gap-3 rounded-sheet bg-card p-6 ${kind === "best" ? "ring-2 ring-hara" : "ring-1 ring-rule"}`}>
                   <span className="flex items-center justify-between gap-3">
                     <span className="font-display text-title-2">{name}</span>
                     {kind === "best" ? (
@@ -261,7 +297,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 ))}
               </ul>
             </div>
-            <div className="flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
+            <div className="mb-reveal mb-lift flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
               <h3 className="font-display text-title-2">{t["landing.neverTitle"]}</h3>
               <ul className="flex flex-col gap-3">
                 {[t["landing.never1"], t["landing.never2"], t["landing.never3"], t["landing.never4"]].map((n) => (
@@ -338,7 +374,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
         {/* ── Night band: try it, talk to us, join ───────────────────────────────────── */}
         <section id="waitlist" aria-labelledby="final-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
-          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <Aurora />
           <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start lg:gap-14 lg:py-20`}>
             <div className="flex flex-col gap-6">
               <h2 id="final-title" className="font-display text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.1] tracking-tight">
