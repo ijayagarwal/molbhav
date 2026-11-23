@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 20 Nov 2026
+**Last updated:** 24 Nov 2026
 
 ---
 
@@ -100,6 +100,16 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 (Phase 9).
 
 ## 4. Session log (what happened, newest first)
+
+### 24 Nov 2026: one-call quotes, mood and noise (R29), a fuller landing page (R30)
+- **Calls collect the whole quote in one call (R29).** The Quote agent works from a per-item checklist (stock, rate with unit, brand, GST; pakka bill, भाड़ा, उतराई, time, credit, weighing, best price), asks one thing per turn, treats a bare "हाँ" to a how-much question as no answer and asks again (up to three times), re-checks an impossible rate (e.g. "बारह सौ रुपये टन" for steel) without suggesting a number, and reads back and ends only when complete. Cut-offs: Quote 240 s, Haggle 120 s, Match 180 s. Synced to Bolna (dev and prod) and verified on the stored agents.
+- **Rehearsal before any live call:** `pnpm eval:calls` runs the Quote agent's exact prompt (gpt-4.1-mini, as on Bolna) against six awkward dealer personas and scores the transcript with our extraction and pricing. Old script: 2 of 6 complete one-call quotes; new: 9 of 12 and 7 of 11 across runs, 3 of 3 on the "wrong unit" dealer after the last fix. The misses left are mostly the simulated dealer contradicting itself, which the price checks catch.
+- **Mood:** every agent's prompt now reads the dealer's mood from his words (busy, irritated, confused, doubtful about AI, friendly) and adapts. The agents still hear words, not tone: hearing tone needs a speech-to-speech model (Bolna offers Gemini Live and GPT realtime), a separate test.
+- **Noise:** Bolna's background-noise filter is on for every agent (`noise_cancellation_level` 85). The app's microphone now also asks for voice isolation (keeps only the main speaker on newer Chrome/Safari) on top of noise suppression; Sarvam's speech-to-text already gets our keyterms.
+- **Numbers:** speech-to-text spellings with one consonant for a double one ("सतावन") now read as the same number (57).
+- **Landing (R30), from research on established products:** an order to say and a call button in the hero; "what's live today"; "hear a call" (a shortened call recreated with AI voices, labelled DEMO, line-by-line player with transcript); the landed-price example priced by `lib/pricing.ts` (the lower rate costs ₹1,040 more delivered); what Molbhav never does; one engine, many markets; concrete dealer points; FAQ; team and contact; a demo/call bar on phones. Deployed to www.callagent.dev; 1,227 unit and 12 end-to-end tests pass.
+- **Dealer OTP inside the platform: still blocked.** Bolna's dashboard verifies numbers with the founders' dashboard login, not the API key our server holds; our server's `verify-otp` call gets 404 every time. Testing the dashboard's own request headers from our server was refused as unauthorized access, so it isn't used. Ways forward: Bolna enables number verification for API keys (support@bolna.ai), or the account leaves the trial (paid accounts call any number, so no verification list is needed; our own consent and approval stay).
+
 
 ### 20 Nov 2026: follow-up calls for missing information (R28)
 - **Built:** Result lists, per quote, what the dealer hasn't said or confirmed ("बाकी जानकारी": GST, भाड़ा, उतराई, a missing
