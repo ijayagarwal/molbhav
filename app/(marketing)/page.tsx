@@ -6,6 +6,7 @@ import { CALL_DEMO, callDemoSrc } from "@/features/marketing/callDemo";
 import { landedExample } from "@/features/marketing/landedExample";
 import { HeroBoardLazy } from "@/features/marketing/HeroBoardLazy";
 import { heroBoardData } from "@/features/marketing/heroData";
+import { LiveDot, SectionHead, Waveform } from "@/features/marketing/LandingBits";
 import { SiteFooter, SiteHeader } from "@/features/marketing/SiteChrome";
 import { WaitlistForm } from "@/features/marketing/WaitlistForm";
 import { WhatsAppLink } from "@/features/marketing/WhatsAppLink";
@@ -15,13 +16,15 @@ import { formatPaise, formatRate } from "@/lib/numbers";
 import { getServerDict } from "@/lib/i18n/server";
 import { cleanRef } from "@/lib/waitlist";
 
-// The landing page (DESIGN §21.1, R30; design/reference/Landing.html, LandingPhone.html), server-only (F2):
-// hero (with an order to say and a call button) → what's live today → how it works → hear a call (a DEMO
-// recreated with AI voices; the consented real-recording proof band of G1 still waits) → landed price, priced by
-// lib/pricing.ts → honest rules and what Molbhav never does → the sandbox → one engine, many markets → for
-// dealers → FAQ → team and contact → waitlist, plus a call/demo bar on phones. Pilot wording (G2): our team calls
-// dealers today and AI calls are in testing on the team's phones; nothing claims live AI calls to real dealers.
-// The hero's live board and the call player are the only client islands; no Convex, no network.
+// The landing page (DESIGN §21.1, R30, R31; design/reference/Landing.html, LandingPhone.html), server-only (F2).
+// A night hero (ink, a soft haldi glow and grid; the live board on a light stage) with measured stats, then day
+// sections: what's live today → how it works → hear a call (a night band; a DEMO recreated with AI voices; the
+// consented real-recording proof band of G1 still waits) → landed price priced by lib/pricing.ts → trust: rules and
+// what Molbhav never does → one engine, many markets → for dealers → FAQ → a night band to try the demo, talk to
+// the team and join the waitlist; plus a demo/call bar on phones. Pilot wording (G2): our team calls dealers
+// today and AI calls are in testing on the team's phones; nothing claims live AI calls to real dealers. Only
+// existing colour tokens; motion is CSS and stops with prefers-reduced-motion. The hero board and the call player
+// are the only client islands; no Convex, no network.
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang, t } = await getServerDict();
@@ -33,6 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: "summary_large_image", title: t["meta.landingTitle"], description: t["meta.landingDescription"] },
   };
 }
+
+const WRAP = "mx-auto w-full max-w-[1200px] px-4 lg:px-8";
 
 export default async function LandingPage({ searchParams }: PageProps<"/">) {
   const { lang, t } = await getServerDict();
@@ -47,11 +52,11 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
   const rupees = (r: number) => (r === 0 ? t["parchi.free"] : formatPaise(r * 100));
   const faq = ([1, 2, 3, 4, 5, 6, 7] as const).map((n) => ({ q: t[`landing.faq${n}q`], a: t[`landing.faq${n}a`] }));
   const later = [t["landing.catPg"], t["landing.catFlats"], t["landing.catShops"], t["landing.catTransport"], t["landing.catServices"]];
-
+  const stats = ([1, 2, 3, 4] as const).map((n) => ({ value: t[`landing.stat${n}Value`], label: t[`landing.stat${n}Label`] }));
   const steps = [
-    { n: 1, title: t["landing.step1Title"], body: t["landing.step1"] },
-    { n: 2, title: t["landing.step2Title"], body: t["landing.step2"] },
-    { n: 3, title: t["landing.step3Title"], body: t["landing.step3"] },
+    { icon: MicBold, title: t["landing.step1Title"], body: t["landing.step1"] },
+    { icon: PhoneBold, title: t["landing.step2Title"], body: t["landing.step2"] },
+    { icon: CheckBold, title: t["landing.step3Title"], body: t["landing.step3"] },
   ];
 
   return (
@@ -59,59 +64,97 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <SiteHeader lang={lang} t={t} sections />
 
       <main>
-        <section className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-10 px-4 pb-14 pt-6 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center lg:px-8 lg:pt-12">
-          <div className="flex flex-col gap-5">
-            <span className="w-fit rounded-card bg-cement px-3 py-1 text-label text-ink-2">{t["landing.eyebrow"]}</span>
-            <h1 className="font-display text-[clamp(2.5rem,7vw,4.5rem)] leading-[1.1]">
-              {t["landing.heroLine1"]}
-              <br />
-              {t["landing.heroLine2"]}
-            </h1>
-            <p className="max-w-[60ch] text-body-lg text-ink-2">{t["landing.sub"]}</p>
-            <p className="max-w-[60ch] rounded-card border border-rule bg-card px-4 py-3 text-body">
-              <span className="text-label text-ink-2">{t["landing.sayLike"]}: </span>
-              {t["home.exampleText"]}
-            </p>
-            <div className="flex flex-col gap-2">
+        {/* ── Night hero ─────────────────────────────────────────────────────────────── */}
+        <section className="mb-night relative isolate overflow-hidden">
+          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-12 pb-14 pt-10 lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:pb-20 lg:pt-16`}>
+            <div className="flex flex-col gap-6">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-paper/20 bg-paper/5 px-3 py-1.5 text-label text-paper/85">
+                <LiveDot />
+                {t["landing.eyebrowLive"]}
+              </span>
+              <h1 className="font-display text-[clamp(2.75rem,7.4vw,5.25rem)] leading-[1.05] tracking-tight">
+                {t["landing.heroLine1"]}
+                <br />
+                <span className="mb-highlight">{t["landing.heroLine2"]}</span>
+              </h1>
+              <p className="max-w-[56ch] text-body-lg text-paper/80">{t["landing.sub"]}</p>
+              <p className="flex max-w-[60ch] items-start gap-3 rounded-card border border-paper/15 bg-paper/5 px-4 py-3 text-body text-paper/90">
+                <MicBold aria-hidden="true" className="mt-1 size-5 shrink-0 text-haldi" />
+                <span>
+                  <span className="text-label text-paper/60">{t["landing.sayLike"]}: </span>
+                  {t["home.exampleText"]}
+                </span>
+              </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                {/* The demo anyone can run, not the app's sign-up and approval wall (the mockup points it at #try). */}
+                {/* The demo anyone can run, not the app's sign-up and approval wall. */}
                 <Link
                   href="/try"
-                  className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-ink bg-haldi px-6 font-display text-title-2 shadow-paint lg:w-fit"
+                  className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink shadow-glow"
                 >
                   <MicBold className="size-6" />
                   {t["landing.cta"]}
                 </Link>
-                <WhatsAppLink text={t["landing.whatsappText"]} label={t["landing.whatsapp"]} variant="secondary" />
-                {phone !== null ? (
-                  // Desk only: on phones the bottom bar already has the call button.
-                  <a href={phone.href} className="hidden h-16 items-center justify-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-5 text-label lg:inline-flex lg:w-fit">
-                    <PhoneBold aria-hidden="true" className="size-5" />
-                    {t["landing.callUs"]}
-                  </a>
-                ) : null}
+                <a href="#hear" className="inline-flex h-16 items-center justify-center gap-3 rounded-card border-[1.5px] border-paper/30 bg-paper/5 px-5 text-label text-paper">
+                  <Waveform live={false} className="text-haldi" />
+                  {t["landing.navHear"]}
+                </a>
+                <WhatsAppLink text={t["landing.whatsappText"]} label={t["landing.whatsapp"]} variant="onInk" />
               </div>
-              <span className="text-meta text-ink-2">{t["landing.demoNote"]}</span>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                {[t["landing.trust1"], t["landing.trust2"], t["landing.trust3"]].map((x) => (
+                  <li key={x} className="flex items-center gap-2 text-label text-paper/80">
+                    <CheckBold aria-hidden="true" className="size-4 shrink-0 text-haldi" />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+              <span className="text-meta text-paper/60">{t["landing.demoNote"]}</span>
+            </div>
+
+            {/* The live board on a light stage, glowing; a floating "AI call" chip with a moving waveform. */}
+            <div className="relative">
+              <div className="rounded-sheet bg-paper p-4 text-ink shadow-glow ring-1 ring-paper/20 sm:p-6">
+                <HeroBoardLazy data={board} />
+              </div>
+              <span aria-hidden="true" className="absolute -top-4 left-4 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink px-3 py-1.5 text-label text-paper sm:left-8">
+                <LiveDot />
+                {t["landing.callPill"]}
+                <Waveform className="text-haldi" />
+              </span>
             </div>
           </div>
-          <HeroBoardLazy data={board} />
+
+          {/* Measured, not promised (R31): our own tests on 20 Nov 2026. */}
+          <div className="border-t border-paper/10">
+            <div className={`${WRAP} py-8`}>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
+                {stats.map((s) => (
+                  <div key={s.label} className="flex flex-col gap-1">
+                    <dt className="order-2 text-meta text-paper/70">{s.label}</dt>
+                    <dd className="order-1 whitespace-nowrap font-display text-[clamp(1.9rem,3.4vw,2.6rem)] leading-none text-paper">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-5 text-meta text-paper/50">{t["landing.statsNote"]}</p>
+            </div>
+          </div>
         </section>
 
-        <section id="live" aria-labelledby="live-title" className="scroll-mt-4 border-t border-rule bg-cement">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-10 lg:px-8">
-            <h2 id="live-title" className="font-display text-title-2">
-              {t["landing.liveTitle"]}
-            </h2>
+        {/* ── What's live today ──────────────────────────────────────────────────────── */}
+        <section id="live" aria-labelledby="live-title" className="scroll-mt-24 bg-cement">
+          <div className={`${WRAP} mb-reveal flex flex-col gap-5 py-12`}>
+            <SectionHead id="live-title" eyebrow={t["landing.eyebrowToday"]} title={t["landing.liveTitle"]} />
             <ul className="grid gap-3 lg:grid-cols-3">
               {(
                 [
-                  ["landing.live1Title", "landing.live1", "hara"],
-                  ["landing.live2Title", "landing.live2", "hara"],
-                  ["landing.live3Title", "landing.live3", "haldi"],
+                  ["landing.live1Title", "landing.live1", "live"],
+                  ["landing.live2Title", "landing.live2", "live"],
+                  ["landing.live3Title", "landing.live3", "testing"],
                 ] as const
-              ).map(([title, body, tone]) => (
-                <li key={title} className="flex gap-3 rounded-card border border-rule bg-card p-4">
-                  <span aria-hidden="true" className={`mt-1 size-3 shrink-0 rounded-full ${tone === "hara" ? "bg-hara" : "bg-haldi"}`} />
+              ).map(([title, body, state]) => (
+                <li key={title} className="flex gap-3 rounded-card bg-card p-5 ring-1 ring-rule">
+                  <span aria-hidden="true" className={`mt-1.5 size-3 shrink-0 rounded-full ${state === "live" ? "bg-hara" : "bg-haldi"}`} />
                   <span className="flex flex-col gap-1">
                     <span className="text-label">{t[title]}</span>
                     <span className="text-body text-ink-2">{t[body]}</span>
@@ -122,33 +165,37 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           </div>
         </section>
 
-        <section id="how" className="scroll-mt-4 border-t border-rule bg-card">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-12 lg:px-8">
-            <h2 className="font-display text-title-1">{t["landing.howTitle"]}</h2>
-            <ol className="grid gap-6 lg:grid-cols-3">
-              {steps.map((s) => (
-                <li key={s.n} className="flex gap-4">
-                  <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-haldi font-display text-title-2">
-                    {s.n}
+        {/* ── How it works ───────────────────────────────────────────────────────────── */}
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-24">
+          <div className={`${WRAP} mb-reveal flex flex-col gap-8 py-16`}>
+            <SectionHead id="how-title" eyebrow={t["landing.eyebrowHow"]} title={t["landing.howTitle"]} />
+            <ol className="grid gap-4 lg:grid-cols-3">
+              {steps.map((s, i) => (
+                <li key={s.title} className="relative flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
+                  <span className="flex items-center justify-between">
+                    <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-card bg-ink text-haldi">
+                      <s.icon className="size-6" />
+                    </span>
+                    <span aria-hidden="true" className="font-display text-title-1 text-ink-3">
+                      {`0${i + 1}`}
+                    </span>
                   </span>
-                  <span className="flex flex-col gap-1">
-                    <span className="font-display text-title-2">{s.title}</span>
-                    <span className="text-body text-ink-2">{s.body}</span>
-                  </span>
+                  <span className="font-display text-title-2">{s.title}</span>
+                  <span className="text-body text-ink-2">{s.body}</span>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        <section id="hear" aria-labelledby="hear-title" className="scroll-mt-4 border-t border-rule">
-          <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-8 px-4 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:px-8">
-            <div className="flex flex-col gap-3">
-              <h2 id="hear-title" className="font-display text-title-1">
-                {t["landing.hearTitle"]}
-              </h2>
-              <p className="text-body-lg text-ink-2">{t["landing.hearBody"]}</p>
-              <p className="w-fit rounded-card bg-cement px-3 py-1 text-meta text-ink-2">{t["landing.hearLabel"]}</p>
+        {/* ── Hear a call (night band) ───────────────────────────────────────────────── */}
+        <section id="hear" aria-labelledby="hear-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
+          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <div className={`${WRAP} mb-reveal grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14 lg:py-20`}>
+            <div className="flex flex-col gap-5">
+              <SectionHead id="hear-title" tone="night" eyebrow={t["landing.eyebrowHear"]} title={t["landing.hearTitle"]} body={t["landing.hearBody"]} />
+              <Waveform bars={8} className="h-10 text-haldi" />
+              <p className="w-fit rounded-full border border-paper/20 bg-paper/5 px-3 py-1 text-meta text-paper/70">{t["landing.hearLabel"]}</p>
             </div>
             <CallDemoPlayer
               lines={CALL_DEMO.map((l, i) => ({ who: l.who, hi: l.hi, gloss: lang === "en" ? l.en : undefined, src: callDemoSrc(i) }))}
@@ -157,15 +204,10 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           </div>
         </section>
 
-        <section id="landed" aria-labelledby="landed-title" className="scroll-mt-4 border-t border-rule bg-card">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-12 lg:px-8">
-            <div className="flex max-w-[60ch] flex-col gap-3">
-              <h2 id="landed-title" className="font-display text-title-1">
-                {t["landing.landedTitle"]}
-              </h2>
-              <p className="text-body-lg text-ink-2">{t["landing.landedBody"]}</p>
-              <p className="w-fit rounded-card bg-cement px-3 py-1 text-meta text-ink-2">{t["landing.landedLabel"]}</p>
-            </div>
+        {/* ── Landed price ───────────────────────────────────────────────────────────── */}
+        <section id="landed" aria-labelledby="landed-title" className="scroll-mt-24">
+          <div className={`${WRAP} mb-reveal flex flex-col gap-8 py-16`}>
+            <SectionHead id="landed-title" eyebrow={t["landing.eyebrowLanded"]} title={t["landing.landedTitle"]} body={t["landing.landedBody"]} />
             <div className="grid gap-4 sm:grid-cols-2">
               {(
                 [
@@ -173,17 +215,17 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                   [t["landing.landedB"], landed.best, "best"],
                 ] as const
               ).map(([name, c, kind]) => (
-                <div key={kind} className={`flex flex-col gap-3 rounded-card border-2 bg-paper p-5 ${kind === "best" ? "border-hara" : "border-rule"}`}>
+                <div key={kind} className={`flex flex-col gap-3 rounded-sheet bg-card p-6 ${kind === "best" ? "ring-2 ring-hara" : "ring-1 ring-rule"}`}>
                   <span className="flex items-center justify-between gap-3">
                     <span className="font-display text-title-2">{name}</span>
                     {kind === "best" ? (
-                      <span className="inline-flex items-center gap-1 text-label text-hara">
-                        <CheckBold aria-hidden="true" className="size-5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-hara px-3 py-1 text-label text-paper">
+                        <CheckBold aria-hidden="true" className="size-4" />
                         {t["landing.landedCheapest"]}
                       </span>
                     ) : null}
                   </span>
-                  <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-body">
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-body">
                     <dt className="text-ink-2">{t["landing.landedSteel"]}</dt>
                     <dd className="whitespace-nowrap text-right font-mono">{`${formatRate(c.steelRate)}/${rateUnit("kg")}`}</dd>
                     <dt className="text-ink-2">{t["landing.landedCement"]}</dt>
@@ -201,68 +243,51 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 </div>
               ))}
             </div>
+            <p className="text-meta text-ink-2">{t["landing.landedLabel"]}</p>
           </div>
         </section>
 
-        <section id="rules" className="scroll-mt-4 bg-cement">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-12 lg:px-8">
-            <h2 className="font-display text-title-1">{t["landing.honestTitle"]}</h2>
-            <ul className="grid gap-3 lg:grid-cols-3">
-              {[t["landing.rule1"], t["landing.rule2"], t["landing.rule3"]].map((r) => (
-                <li key={r} className="rounded-card border border-rule bg-card p-4 text-body">
-                  {r}
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-col gap-3 rounded-card border border-rule bg-card p-4">
-              <h3 className="text-label">{t["landing.neverTitle"]}</h3>
-              <ul className="grid gap-2 sm:grid-cols-2">
+        {/* ── Trust: honest rules and what Molbhav never does ────────────────────────── */}
+        <section id="rules" aria-labelledby="rules-title" className="scroll-mt-24 bg-cement">
+          <div className={`${WRAP} mb-reveal grid grid-cols-[minmax(0,1fr)] gap-8 py-16 lg:grid-cols-2 lg:gap-12`}>
+            <div className="flex flex-col gap-6">
+              <SectionHead id="rules-title" eyebrow={t["landing.eyebrowTrust"]} title={t["landing.honestTitle"]} />
+              <ul className="flex flex-col gap-3">
+                {[t["landing.rule1"], t["landing.rule2"], t["landing.rule3"]].map((r) => (
+                  <li key={r} className="flex items-start gap-3 text-body-lg">
+                    <CheckBold aria-hidden="true" className="mt-1 size-5 shrink-0 text-hara" />
+                    {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex flex-col gap-4 rounded-sheet bg-card p-6 ring-1 ring-rule">
+              <h3 className="font-display text-title-2">{t["landing.neverTitle"]}</h3>
+              <ul className="flex flex-col gap-3">
                 {[t["landing.never1"], t["landing.never2"], t["landing.never3"], t["landing.never4"]].map((n) => (
-                  <li key={n} className="flex items-center gap-2 text-body">
-                    <XBold aria-hidden="true" className="size-5 shrink-0 text-lal" />
+                  <li key={n} className="flex items-center gap-3 text-body">
+                    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-lal text-on-lal">
+                      <XBold className="size-4" />
+                    </span>
                     {n}
                   </li>
                 ))}
               </ul>
             </div>
-            <Link href="/try" className="inline-flex h-14 w-fit items-center rounded-card border-[1.5px] border-ink bg-card px-5 text-label">
-              {t["landing.tryCta"]}
-            </Link>
           </div>
         </section>
 
-        <section id="try" aria-labelledby="try-title" className="scroll-mt-4 border-b border-rule">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-8">
-            <div className="flex max-w-[60ch] flex-col gap-3">
-              <h2 id="try-title" className="font-display text-title-1">
-                {t["landing.tryTitle"]}
-              </h2>
-              <p className="text-body-lg text-ink-2">{t["landing.tryBody"]}</p>
-            </div>
-            <Link
-              href="/try"
-              className="press-paint inline-flex min-h-16 w-full shrink-0 items-center justify-center gap-3 rounded-card border-2 border-ink bg-haldi px-6 font-display text-title-2 shadow-paint sm:w-fit"
-            >
-              <MicBold aria-hidden="true" className="size-6" />
-              {t["landing.tryCta"]}
-            </Link>
-          </div>
-        </section>
-
-        <section id="next" aria-labelledby="next-title" className="scroll-mt-4 border-b border-rule bg-card">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-12 lg:px-8">
-            <h2 id="next-title" className="font-display text-title-1">
-              {t["landing.nextTitle"]}
-            </h2>
-            <p className="max-w-[60ch] text-body-lg text-ink-2">{t["landing.nextBody"]}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-label text-ink-2">{t["landing.nextNow"]}:</span>
-              <span className="rounded-card border-2 border-ink bg-haldi px-3 py-1.5 text-label">{t["landing.catConstruction"]}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-label text-ink-2">{t["landing.nextLater"]}:</span>
+        {/* ── One engine, many markets ───────────────────────────────────────────────── */}
+        <section id="next" aria-labelledby="next-title" className="scroll-mt-24">
+          <div className={`${WRAP} mb-reveal flex flex-col gap-6 py-16`}>
+            <SectionHead id="next-title" eyebrow={t["landing.eyebrowNext"]} title={t["landing.nextTitle"]} body={t["landing.nextBody"]} />
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-label text-paper">
+                <LiveDot />
+                {t["landing.nextNow"]}: {t["landing.catConstruction"]}
+              </span>
               {later.map((c) => (
-                <span key={c} className="rounded-card border border-rule bg-paper px-3 py-1.5 text-label text-ink-2">
+                <span key={c} className="rounded-full px-4 py-2 text-label text-ink-2 ring-1 ring-rule">
                   {c}
                 </span>
               ))}
@@ -270,97 +295,104 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           </div>
         </section>
 
-        <section id="dealers" className="scroll-mt-4">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-12 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-8">
-            <div className="flex max-w-[60ch] flex-col gap-3">
-              <h2 className="font-display text-title-1">{t["landing.dealersTitle"]}</h2>
-              <p className="text-body-lg text-ink-2">{t["landing.dealersBody"]}</p>
-              <ul className="flex flex-col gap-2">
-                {([1, 2, 3, 4, 5] as const).map((n) => (
-                  <li key={n} className="flex items-start gap-2 text-body">
-                    <CheckBold aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-hara" />
-                    {t[`landing.dealerPoint${n}`]}
-                  </li>
-                ))}
-              </ul>
+        {/* ── For dealers ────────────────────────────────────────────────────────────── */}
+        <section id="dealers" aria-labelledby="dealers-title" className="scroll-mt-24">
+          <div className={`${WRAP} mb-reveal pb-16`}>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-8 rounded-sheet bg-card p-6 ring-1 ring-rule sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+              <div className="flex flex-col gap-5">
+                <SectionHead id="dealers-title" eyebrow={t["landing.eyebrowDealers"]} title={t["landing.dealersTitle"]} body={t["landing.dealersBody"]} />
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {([1, 2, 3, 4, 5] as const).map((n) => (
+                    <li key={n} className="flex items-start gap-2 text-body">
+                      <CheckBold aria-hidden="true" className="mt-1 size-5 shrink-0 text-hara" />
+                      {t[`landing.dealerPoint${n}`]}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <a href="/dealer" className="press-paint inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-6 font-display text-title-2 shadow-paint sm:w-fit">
+                {t["landing.dealersCta"]}
+                <NextBold aria-hidden="true" className="size-5" />
+              </a>
             </div>
-            <Link href="/dealer" className="inline-flex min-h-14 w-fit shrink-0 items-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-5 text-label">
-              {t["landing.dealersCta"]}
-              <NextBold aria-hidden="true" className="size-5" />
-            </Link>
           </div>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-4 border-t border-rule bg-card">
-          <div className="mx-auto flex max-w-[900px] flex-col gap-4 px-4 py-12 lg:px-8">
-            <h2 id="faq-title" className="font-display text-title-1">
-              {t["landing.faqTitle"]}
-            </h2>
-            <div className="flex flex-col gap-2">
+        {/* ── FAQ ────────────────────────────────────────────────────────────────────── */}
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 border-t border-rule bg-card">
+          <div className="mb-reveal mx-auto flex w-full max-w-[900px] flex-col gap-6 px-4 py-16 lg:px-8">
+            <SectionHead id="faq-title" eyebrow={t["landing.eyebrowFaq"]} title={t["landing.faqTitle"]} />
+            <div className="flex flex-col divide-y divide-rule rounded-sheet bg-paper ring-1 ring-rule">
               {faq.map((f) => (
-                <details key={f.q} className="group rounded-card border border-rule bg-paper">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-label [&::-webkit-details-marker]:hidden">
+                <details key={f.q} className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-label [&::-webkit-details-marker]:hidden">
                     {f.q}
                     <NextBold aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
                   </summary>
-                  <p className="px-4 pb-4 text-body text-ink-2">{f.a}</p>
+                  <p className="px-5 pb-5 text-body text-ink-2">{f.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="team" aria-labelledby="team-title" className="scroll-mt-4 border-t border-rule">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 py-12 lg:px-8">
-            <h2 id="team-title" className="font-display text-title-1">
-              {t["landing.teamTitle"]}
-            </h2>
-            <p className="max-w-[60ch] text-body-lg text-ink-2">{t["landing.teamBody"]}</p>
-            <ul className="flex flex-wrap gap-3">
-              {TEAM_MEMBERS.map((m) => (
-                <li key={m.name} className="rounded-card border border-rule bg-card px-4 py-3">
-                  <span className="block text-label">{m.name}</span>
-                  {m.note ? <span className="block text-meta text-ink-2">{m.note}</span> : null}
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap gap-3">
-              {phone !== null ? (
-                <a href={phone.href} className="inline-flex min-h-14 items-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-4 font-mono text-label">
-                  <PhoneBold aria-hidden="true" className="size-5" />
-                  {phone.display}
-                </a>
-              ) : null}
-              {emails.map((e) => (
-                <a key={e} href={`mailto:${e}`} className="inline-flex min-h-14 items-center break-all rounded-card border-[1.5px] border-ink bg-card px-4 text-label">
-                  {e}
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="waitlist" aria-labelledby="waitlist-title" className="scroll-mt-4 bg-ink text-paper">
-          <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start lg:gap-12 lg:px-8 lg:py-16">
-            <div className="flex flex-col gap-4">
-              <h2 id="waitlist-title" className="font-display text-title-1">
-                {t["waitlist.title"]}
+        {/* ── Night band: try it, talk to us, join ───────────────────────────────────── */}
+        <section id="waitlist" aria-labelledby="final-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
+          <div aria-hidden="true" className="mb-grid pointer-events-none absolute inset-0 -z-10" />
+          <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start lg:gap-14 lg:py-20`}>
+            <div className="flex flex-col gap-6">
+              <h2 id="final-title" className="font-display text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.1] tracking-tight">
+                {t["landing.finalTitle"]}
               </h2>
-              <p className="max-w-[48ch] text-body-lg">{t["waitlist.body"]}</p>
+              <p className="max-w-[48ch] text-body-lg text-paper/80">{t["landing.finalBody"]}</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Link href="/try" className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink shadow-glow">
+                  <MicBold aria-hidden="true" className="size-6" />
+                  {t["landing.tryCta"]}
+                </Link>
+                {phone !== null ? (
+                  <a href={phone.href} className="inline-flex h-16 items-center justify-center gap-2 rounded-card border-[1.5px] border-paper/30 bg-paper/5 px-5 text-label text-paper">
+                    <PhoneBold aria-hidden="true" className="size-5" />
+                    {t["landing.callUs"]}
+                  </a>
+                ) : null}
+              </div>
+
+              <div id="team" className="flex flex-col gap-3 border-t border-paper/15 pt-6">
+                <h3 className="font-display text-title-2">{t["landing.teamTitle"]}</h3>
+                <p className="max-w-[52ch] text-body text-paper/75">{t["landing.teamBody"]}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {TEAM_MEMBERS.map((m) => (
+                    <li key={m.name} className="rounded-card border border-paper/15 bg-paper/5 px-4 py-2">
+                      <span className="block text-label">{m.name}</span>
+                      {m.note ? <span className="block text-meta text-paper/60">{m.note}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-x-5 gap-y-1">
+                  {phone !== null ? (
+                    <a href={phone.href} className="inline-flex min-h-14 items-center gap-2 font-mono text-label text-paper underline underline-offset-4">
+                      {phone.display}
+                    </a>
+                  ) : null}
+                  {emails.map((e) => (
+                    <a key={e} href={`mailto:${e}`} className="inline-flex min-h-14 items-center break-all text-label text-paper underline underline-offset-4">
+                      {e}
+                    </a>
+                  ))}
+                </div>
+              </div>
+
               {hasWhatsApp ? (
                 <div className="flex flex-col gap-3">
-                  {/* The display classes sit on wrappers: the link's own inline-flex would override "hidden". */}
-                  <div className="lg:hidden">
-                    <WhatsAppLink text={t["landing.whatsappText"]} label={t["waitlist.whatsapp"]} variant="primary" />
-                  </div>
-                  <div className="hidden lg:block">
-                    <WhatsAppLink text={t["landing.whatsappText"]} label={t["waitlist.whatsapp"]} variant="onInk" />
-                  </div>
+                  <WhatsAppLink text={t["landing.whatsappText"]} label={t["waitlist.whatsapp"]} variant="onInk" />
                   <span className="text-label">{t["waitlist.orForm"]}</span>
                 </div>
               ) : null}
             </div>
-            <div className="rounded-card bg-paper p-4 text-ink sm:p-6">
+            <div className="flex flex-col gap-4 rounded-sheet bg-paper p-4 text-ink shadow-glow sm:p-6">
+              <h3 className="font-display text-title-2">{t["waitlist.title"]}</h3>
+              <p className="text-body text-ink-2">{t["waitlist.body"]}</p>
               <WaitlistForm refCode={refCode} />
             </div>
           </div>
@@ -370,7 +402,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <SiteFooter t={t} />
 
       {/* Phones: the demo and a call to the team stay one tap away while scrolling (R30). */}
-      <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+      <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper/90 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden">
         <Link href="/try" className="press-paint inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-3 text-label shadow-paint">
           <MicBold aria-hidden="true" className="size-5" />
           {t["landing.stickyDemo"]}

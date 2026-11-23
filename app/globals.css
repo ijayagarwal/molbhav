@@ -132,6 +132,8 @@
   --shadow-paint-sm: 2px 2px 0 var(--paint-shadow);
   --shadow-paint: 3px 3px 0 var(--paint-shadow);
   --shadow-paint-lg: 5px 5px 0 var(--paint-shadow);
+  /* Landing night bands only (R31): a soft haldi glow behind the product stage. */
+  --shadow-glow: 0 24px 90px -20px color-mix(in oklab, var(--haldi) 45%, transparent);
 
   /* Motion (§9). */
   --ease-base: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -227,5 +229,83 @@
   .press-paint:active {
     transform: translate(2px, 2px);
     box-shadow: none;
+  }
+}
+
+/* ── Landing night bands (DESIGN §21.1, R31): depth and motion from existing tokens only. ── */
+.mb-night {
+  background-color: var(--ink);
+  color: var(--paper);
+  background-image:
+    radial-gradient(55% 60% at 78% 18%, color-mix(in oklab, var(--haldi) 20%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 5% 95%, color-mix(in oklab, var(--neel) 45%, transparent), transparent 70%);
+}
+.mb-grid {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--paper) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--paper) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 80%);
+}
+.mb-highlight {
+  color: var(--haldi);
+}
+@keyframes mb-wave {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.mb-wave > span {
+  display: block;
+  width: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform-origin: center;
+  animation: mb-wave 1.05s var(--ease-base) infinite;
+}
+.mb-wave[data-still="true"] > span {
+  animation: none;
+  transform: scaleY(0.35);
+}
+@keyframes mb-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.mb-pulse {
+  animation: mb-pulse 1.8s ease-out infinite;
+}
+/* Sections fade up as they scroll in, where the browser supports scroll-driven animations. */
+@keyframes mb-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .mb-reveal {
+      animation: mb-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 22%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-wave > span,
+  .mb-pulse {
+    animation: none !important;
   }
 }

@@ -10,6 +10,10 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.goto(`/?home&lang=${lang}`);
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
 
+    // On phones the board sits under the hero text (R31) and only runs while on screen: scroll to it, as a visitor does.
+    // The still frame is swapped for the live board after load (same size, same place), so scroll the page itself.
+    await page.locator("figure").first().waitFor();
+    await page.evaluate(() => document.querySelector("figure")?.scrollIntoView({ block: "center" }));
     const saving = page.getByTestId("hero-saving");
     await expect(saving).toBeVisible({ timeout: reducedMotion === "reduce" ? 30_000 : 60_000 });
     // The frame is aria-hidden (a picture of the flow), so the tally is found by its role attribute, not by role.

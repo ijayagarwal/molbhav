@@ -791,7 +791,8 @@ Breakpoints: base under 640 (phone) · `sm` 640 · `md` 768 (tablet) · `lg` 102
 **Desktop:** §19. **Both:** initial JS on `/app` under 200 KB gzipped; fonts ≤ 250 KB; a `size-limit` gate in CI.
 
 ## 21. Showcase built into the product
-1. **Landing (`/`), section order (G1, amended by R30):**
+1. **Landing look (R31, the founders' request of 24 Nov 2026: "looks too old for an AI company"):** night bands on the landing only (`.mb-night`: ink with a soft haldi glow top-right and a faint neel glow bottom-left; `.mb-grid`: a faint paper grid faded at the edges) for the hero with its stats row, the "hear a call" band and the closing band; day sections in between. The hero headline's second line is haldi (`.mb-highlight`). The live board sits on a light stage (`rounded-sheet bg-paper`) with `--shadow-glow` (a blurred haldi glow, landing night bands only; the app keeps borders and the painted shadow). Section heads get a small eyebrow (neel on day, haldi on night). Decorative motion is CSS only: a voice waveform (`.mb-wave`), a live dot (`.mb-pulse`) and sections fading up as they scroll in (`.mb-reveal`, scroll-driven where supported); all of it stops with `prefers-reduced-motion`. The site header bar stays at the top, frosted (`bg-paper/85` + blur). No new colours or fonts: only the existing tokens with opacity.
+2. **Landing (`/`), section order (G1, amended by R30, R31):**
    1. Hero: the SVG wordmark, "आप बोलिए। मोलभाव हम करेंगे।" / "You say it. We bargain.", a sub-line, an order to say ("ऐसे बोलिए: …", `home.exampleText`), the CTA "खुद बोलके देखिए" (→ `/try`), WhatsApp when the team number is set, "हमें कॉल कीजिए" on the desk width, and a **live sweep board built from the real components on client-side fixtures**. Desktop: text left, board right. Phone: the board under the headline.
    2. What's live today (cement band, three cards): the demo for everyone; the team-run Jaipur pilot; AI calls in testing on the team's phones, with real dealers only after the registered number, the TRAI declaration and their consent.
    3. How it works: बोलिए → मोलभाव → पक्का.
@@ -804,7 +805,7 @@ Breakpoints: base under 640 (phone) · `sm` 640 · `md` 768 (tablet) · `lg` 102
    10. FAQ (native details, 56 px rows).
    11. Team and contact (names, phone, emails).
    12. Waitlist.
-   Phones also get a fixed bottom bar: "डेमो चलाइए" and "कॉल कीजिए". The proof band of G1 (real spread-test figures and one recording made with the dealer's consent) is still not rendered until that material exists.
+   R31 merges the sandbox, team and waitlist into one closing night band (try the demo, call us, the team, the waitlist form). Phones also get a fixed bottom bar: "डेमो चलाइए" and "कॉल कीजिए". The proof band of G1 (real spread-test figures and one recording made with the dealer's consent) is still not rendered until that material exists.
 
    Until AI calls to real dealers are live, the page says the Jaipur pilot is run by our team and never claims live AI calls (G2). `design/reference/Landing.html` and `LandingPhone.html` word "How it works" as if AI calls were live ("Molbhav calls nearby dealers at once…"); until Stage 2, write it as what the team does in the pilot. The R30 strings (`landing.*`) need the native speaker's review.
 2. **Sandbox (`/try`, G3):**

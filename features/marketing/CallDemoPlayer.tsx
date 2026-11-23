@@ -5,8 +5,7 @@
 // element, nothing preloaded until Play. The transcript is the call in Hindi; the English page adds a gloss.
 // Labelled as a demo recreated with AI voices: it is not a recording of a real call (G1).
 import { useEffect, useRef, useState } from "react";
-import { SecondaryButton } from "@/components/mb/Buttons";
-import { PauseBold, PlayBold } from "@/components/mb/icons";
+import { PauseBold, PhoneBold, PlayBold } from "@/components/mb/icons";
 
 export interface CallDemoPlayerProps {
   lines: { who: "ai" | "dealer"; hi: string; gloss?: string; src: string }[];
@@ -75,31 +74,55 @@ export function CallDemoPlayer({ lines, labels }: CallDemoPlayerProps) {
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <SecondaryButton onClick={toggle} aria-pressed={playing} icon={playing ? <PauseBold className="size-5" /> : <PlayBold className="size-5" />} className="w-full sm:w-fit">
-        {playing ? labels.pause : labels.play}
-      </SecondaryButton>
-      <ol ref={list} className="relative flex max-h-[520px] flex-col gap-2 overflow-y-auto rounded-card lg:max-h-[640px]" aria-live="off">
+    // A call window on the landing's night band (R31): a head with both sides and the play button, then the
+    // conversation as bubbles (the AI on the left, the dealer on the right); the line being spoken is ringed.
+    <div className="flex flex-col overflow-hidden rounded-sheet bg-paper/5 ring-1 ring-paper/15">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper/10 px-4 py-3">
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-haldi text-ink">
+            <PhoneBold className="size-5" />
+          </span>
+          <span className="flex flex-col">
+            <span className="text-label text-paper">{`${labels.ai} · ${labels.dealer}`}</span>
+            <span aria-hidden="true" className={`mb-wave inline-flex h-4 items-center gap-[3px] text-haldi`} data-still={playing ? undefined : "true"}>
+              {[8, 14, 10, 16, 9, 13].map((h, k) => (
+                <span key={k} style={{ height: h, animationDelay: `${(k * 0.12).toFixed(2)}s` }} />
+              ))}
+            </span>
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={playing}
+          className="press-paint inline-flex min-h-14 items-center justify-center gap-2 rounded-card border-2 border-haldi bg-haldi px-5 text-label text-ink"
+        >
+          {playing ? <PauseBold aria-hidden="true" className="size-5" /> : <PlayBold aria-hidden="true" className="size-5" />}
+          {playing ? labels.pause : labels.play}
+        </button>
+      </div>
+      <ol ref={list} className="relative flex max-h-[460px] flex-col gap-2.5 overflow-y-auto p-4 lg:max-h-[560px]" aria-live="off">
         {lines.map((l, i) => {
           const active = i === current;
+          const ai = l.who === "ai";
           return (
-            <li key={l.src}>
+            <li key={l.src} className={`flex ${ai ? "justify-start" : "justify-end"}`}>
               <button
                 type="button"
                 onClick={() => playLine(i)}
                 aria-current={active ? "true" : undefined}
-                className={`flex w-full min-h-14 flex-col items-start gap-0.5 rounded-card border px-3 py-2 text-left transition-colors ${
-                  active ? "border-ink bg-haldi/30" : "border-rule bg-card"
-                } ${l.who === "ai" ? "" : "sm:ml-10 sm:w-[calc(100%-2.5rem)]"}`}
+                className={`flex min-h-14 max-w-[88%] flex-col items-start gap-0.5 rounded-sheet px-4 py-2.5 text-left transition-colors ${
+                  ai ? "rounded-tl-parchi bg-paper/10" : "rounded-tr-parchi bg-haldi/15"
+                } ${active ? "ring-2 ring-haldi" : ""}`}
               >
-                <span className={`text-meta font-semibold ${l.who === "ai" ? "text-neel" : "text-ink-2"}`}>
+                <span className={`text-meta font-semibold ${ai ? "text-haldi" : "text-paper/70"}`}>
                   <span className="sr-only">{labels.fromHere}: </span>
-                  {l.who === "ai" ? labels.ai : labels.dealer}
+                  {ai ? labels.ai : labels.dealer}
                 </span>
-                <span className="text-body text-ink" lang="hi">
+                <span className="text-body text-paper" lang="hi">
                   {l.hi}
                 </span>
-                {l.gloss ? <span className="text-meta text-ink-2">{l.gloss}</span> : null}
+                {l.gloss ? <span className="text-meta text-paper/65">{l.gloss}</span> : null}
               </button>
             </li>
           );
