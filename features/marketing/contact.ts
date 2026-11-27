@@ -3,7 +3,7 @@
 // setting either on Vercel needs a redeploy. Never put a made-up number or address in either.
 
 /** The team's contact, given by the founders on 21 Nov 2026 for the site footer: the professional address first. */
-export const TEAM_EMAIL = "jay@ganges.world";
+export const TEAM_EMAIL = "jay@callagent.dev";
 export const TEAM_EMAIL_ALT = "jayagarwal133@gmail.com";
 export const TEAM_PHONE_E164 = "+919509612425";
 /** Who the landing names (founders, 24 Nov 2026; only Jay since 25 Nov). */

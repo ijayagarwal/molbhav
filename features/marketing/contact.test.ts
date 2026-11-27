@@ -50,7 +50,7 @@ describe("WhatsApp click-to-chat", () => {
 describe("the team contact in the footer", () => {
   test("the professional address first, then the other one; the phone as a tel: link", () => {
     expect(contactEmail(undefined)).toBe(TEAM_EMAIL);
-    expect(contactEmails()).toEqual(["jay@ganges.world", "jayagarwal133@gmail.com"]);
+    expect(contactEmails()).toEqual(["jay@callagent.dev", "jayagarwal133@gmail.com"]);
     expect(contactPhone()).toEqual({ href: "tel:+919509612425", display: "+91 95096 12425" });
   });
   test("a malformed phone renders nothing", () => {
