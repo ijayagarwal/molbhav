@@ -101,7 +101,8 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
-### 30 Nov 2026: plain backgrounds on the landing (R32); hackathon decks
+### 30 Nov 2026: a light landing (R33, after R32); freemium wording; hackathon decks
+- **R33, the founders' request ("the black colour just after opening it does not look good"):** the landing is light from the first screen. The hero is paper with "मोलभाव हम करेंगे।" stamped in a haldi box (ink border, painted shadow) and the live board on a white card; numbered section labels (§ 01 …); a light call window; a new **pick a deal** switcher (construction live; PG rent, shop stock, truck fare, home services next); where dealers come from (registered today, found on the web soon); FAQ: **freemium** (demo and first order free, then pay per call, or an optional success fee ≈10% of the saving, max ₹499) and a new "where do the dealers come from?"; a haldi closing band. Deployed to www.callagent.dev.
 - **R32, the founders' request:** the landing has no blurred colours any more. Night bands are plain ink (the radial glows and drifting aurora are gone), the haldi headline line has no light sweep, the voice ripples and the blurred haldi glow under the board and buttons are removed, cards lift with the painted shadow, and the header and the phones' bottom bar are solid paper (no frosted blur). DESIGN §21.1 updated.
 - **Decks (not in git):** `presentations_deck/` holds the Build with Google Gemini idea deck and the India Runs on Voice (Scaler × Wispr Flow) Round 2 deck, both with the new demo video link (youtu.be/ROVl68iUYEg).
 

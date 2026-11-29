@@ -74,17 +74,17 @@ export function CallDemoPlayer({ lines, labels }: CallDemoPlayerProps) {
   );
 
   return (
-    // A call window on the landing's night band (R31): a head with both sides and the play button, then the
-    // conversation as bubbles (the AI on the left, the dealer on the right); the line being spoken is ringed.
-    <div className="flex flex-col overflow-hidden rounded-sheet bg-paper/5 ring-1 ring-paper/15">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper/10 px-4 py-3">
+    // A call window on a light band (R33): a head with both sides and the play button, then the conversation as
+    // bubbles (the AI on the left, the dealer on the right); the line being spoken is ringed in ink.
+    <div className="flex flex-col overflow-hidden rounded-sheet border-2 border-ink bg-paper shadow-paint-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-card px-4 py-3">
         <span className="flex items-center gap-3">
-          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-haldi text-ink">
+          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full border-[1.5px] border-ink bg-haldi text-ink">
             <PhoneBold className="size-5" />
           </span>
           <span className="flex flex-col">
-            <span className="text-label text-paper">{`${labels.ai} · ${labels.dealer}`}</span>
-            <span aria-hidden="true" className={`mb-wave inline-flex h-4 items-center gap-[3px] text-haldi`} data-still={playing ? undefined : "true"}>
+            <span className="text-label text-ink">{`${labels.ai} · ${labels.dealer}`}</span>
+            <span aria-hidden="true" className={`mb-wave inline-flex h-4 items-center gap-[3px] text-ink`} data-still={playing ? undefined : "true"}>
               {[8, 14, 10, 16, 9, 13].map((h, k) => (
                 <span key={k} style={{ height: h, animationDelay: `${(k * 0.12).toFixed(2)}s` }} />
               ))}
@@ -95,7 +95,7 @@ export function CallDemoPlayer({ lines, labels }: CallDemoPlayerProps) {
           type="button"
           onClick={toggle}
           aria-pressed={playing}
-          className="press-paint inline-flex min-h-14 items-center justify-center gap-2 rounded-card border-2 border-haldi bg-haldi px-5 text-label text-ink"
+          className="press-paint inline-flex min-h-14 items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-5 text-label text-ink shadow-paint"
         >
           {playing ? <PauseBold aria-hidden="true" className="size-5" /> : <PlayBold aria-hidden="true" className="size-5" />}
           {playing ? labels.pause : labels.play}
@@ -112,17 +112,17 @@ export function CallDemoPlayer({ lines, labels }: CallDemoPlayerProps) {
                 onClick={() => playLine(i)}
                 aria-current={active ? "true" : undefined}
                 className={`flex min-h-14 max-w-[88%] flex-col items-start gap-0.5 rounded-sheet px-4 py-2.5 text-left transition-colors ${
-                  ai ? "rounded-tl-parchi bg-paper/10" : "rounded-tr-parchi bg-haldi/15"
-                } ${active ? "ring-2 ring-haldi" : ""}`}
+                  ai ? "rounded-tl-parchi bg-card" : "rounded-tr-parchi bg-haldi/30"
+                } ${active ? "ring-2 ring-ink" : ai ? "ring-1 ring-rule" : ""}`}
               >
-                <span className={`text-meta font-semibold ${ai ? "text-haldi" : "text-paper/70"}`}>
+                <span className={`text-meta font-semibold ${ai ? "text-neel" : "text-ink-2"}`}>
                   <span className="sr-only">{labels.fromHere}: </span>
                   {ai ? labels.ai : labels.dealer}
                 </span>
-                <span className="text-body text-paper" lang="hi">
+                <span className="text-body text-ink" lang="hi">
                   {l.hi}
                 </span>
-                {l.gloss ? <span className="text-meta text-paper/65">{l.gloss}</span> : null}
+                {l.gloss ? <span className="text-meta text-ink-2">{l.gloss}</span> : null}
               </button>
             </li>
           );

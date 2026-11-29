@@ -230,10 +230,20 @@
   }
 }
 
-/* ── Landing night bands (DESIGN §21.1, R32): plain ink, no gradients or glows; motion from existing tokens only. ── */
-.mb-night {
-  background-color: var(--ink);
-  color: var(--paper);
+/* ── Landing (DESIGN §21.1, R33): light from the first screen, no dark bands. A key phrase sits in a haldi box with
+   an ink border and the painted shadow, like a stamp on a parchi; it repeats per line when it wraps. ── */
+.mb-mark {
+  /* A fitted block: the display face's inline box is too tall for a tight stamp. Wraps inside on narrow screens. */
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 0.14em;
+  padding: 0.18em 0.2em 0.04em;
+  line-height: 1.08;
+  background-color: var(--haldi);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-parchi);
+  box-shadow: var(--shadow-paint-lg);
 }
 .mb-highlight {
   color: var(--haldi);
