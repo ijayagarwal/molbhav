@@ -101,6 +101,10 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 30 Nov 2026: plain backgrounds on the landing (R32); hackathon decks
+- **R32, the founders' request:** the landing has no blurred colours any more. Night bands are plain ink (the radial glows and drifting aurora are gone), the haldi headline line has no light sweep, the voice ripples and the blurred haldi glow under the board and buttons are removed, cards lift with the painted shadow, and the header and the phones' bottom bar are solid paper (no frosted blur). DESIGN §21.1 updated.
+- **Decks (not in git):** `presentations_deck/` holds the Build with Google Gemini idea deck and the India Runs on Voice (Scaler × Wispr Flow) Round 2 deck, both with the new demo video link (youtu.be/ROVl68iUYEg).
+
 ### 24 Nov 2026: one-call quotes, mood and noise (R29), a fuller landing page (R30)
 - **Calls collect the whole quote in one call (R29).** The Quote agent works from a per-item checklist (stock, rate with unit, brand, GST; pakka bill, भाड़ा, उतराई, time, credit, weighing, best price), asks one thing per turn, treats a bare "हाँ" to a how-much question as no answer and asks again (up to three times), re-checks an impossible rate (e.g. "बारह सौ रुपये टन" for steel) without suggesting a number, and reads back and ends only when complete. Cut-offs: Quote 240 s, Haggle 120 s, Match 180 s. Synced to Bolna (dev and prod) and verified on the stored agents.
 - **Rehearsal before any live call:** `pnpm eval:calls` runs the Quote agent's exact prompt (gpt-4.1-mini, as on Bolna) against six awkward dealer personas and scores the transcript with our extraction and pricing. Old script: 2 of 6 complete one-call quotes; new: 9 of 12 and 7 of 11 across runs, 3 of 3 on the "wrong unit" dealer after the last fix. The misses left are mostly the simulated dealer contradicting itself, which the price checks catch.

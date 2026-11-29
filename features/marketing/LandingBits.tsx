@@ -1,5 +1,5 @@
-// Small presentational pieces of the landing (DESIGN §21.1, R31): the eyebrow over a section title, the section
-// head, the decorative voice waveform and the live dot. Server components; decoration is aria-hidden.
+// Small presentational pieces of the landing (DESIGN §21.1, R31, R32): the eyebrow over a section title, the
+// section head, the decorative voice waveform and the live dot. Server components; decoration is aria-hidden.
 import type { ReactNode } from "react";
 
 export function Eyebrow({ children, tone = "day" }: { children: ReactNode; tone?: "day" | "night" }) {
@@ -36,26 +36,4 @@ export function Waveform({ live = true, bars = 5, className }: { live?: boolean;
 
 export function LiveDot({ className }: { className?: string }) {
   return <span aria-hidden="true" className={`mb-pulse inline-block size-2.5 shrink-0 rounded-full bg-hara text-hara ${className ?? ""}`} />;
-}
-
-/** Three soft glows drifting behind a night band (R31). */
-export function Aurora() {
-  return (
-    <span aria-hidden="true" className="mb-aurora">
-      <span />
-      <span />
-      <span />
-    </span>
-  );
-}
-
-/** Rings pulsing out from behind the product stage, like a voice. */
-export function Ripples() {
-  return (
-    <span aria-hidden="true" className="mb-ripples">
-      <span />
-      <span />
-      <span />
-    </span>
-  );
 }

@@ -6,7 +6,7 @@ import { CALL_DEMO, callDemoSrc } from "@/features/marketing/callDemo";
 import { landedExample } from "@/features/marketing/landedExample";
 import { HeroBoardLazy } from "@/features/marketing/HeroBoardLazy";
 import { heroBoardData } from "@/features/marketing/heroData";
-import { Aurora, LiveDot, Ripples, SectionHead, Waveform } from "@/features/marketing/LandingBits";
+import { LiveDot, SectionHead, Waveform } from "@/features/marketing/LandingBits";
 import { SiteFooter, SiteHeader } from "@/features/marketing/SiteChrome";
 import { WaitlistForm } from "@/features/marketing/WaitlistForm";
 import { WhatsAppLink } from "@/features/marketing/WhatsAppLink";
@@ -16,8 +16,8 @@ import { formatPaise, formatRate } from "@/lib/numbers";
 import { getServerDict } from "@/lib/i18n/server";
 import { cleanRef } from "@/lib/waitlist";
 
-// The landing page (DESIGN §21.1, R30, R31; design/reference/Landing.html, LandingPhone.html), server-only (F2).
-// A night hero (ink with drifting haldi and neel glows; the live board on a light stage with voice ripples and floating checklist chips) with measured stats, then day
+// The landing page (DESIGN §21.1, R30, R31, R32; design/reference/Landing.html, LandingPhone.html), server-only (F2).
+// A night hero (plain ink, no glows, R32; the live board on a light stage with floating checklist chips) with measured stats, then day
 // sections: what's live today → how it works → hear a call (a night band; a DEMO recreated with AI voices; the
 // consented real-recording proof band of G1 still waits) → landed price priced by lib/pricing.ts → trust: rules and
 // what Molbhav never does → one engine, many markets → for dealers → FAQ → a night band to try the demo, talk to
@@ -67,7 +67,6 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <main>
         {/* ── Night hero ─────────────────────────────────────────────────────────────── */}
         <section className="mb-night relative isolate overflow-hidden">
-          <Aurora />
           <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-12 pb-14 pt-10 lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:pb-20 lg:pt-16`}>
             <div className="flex flex-col gap-6">
               <span className="inline-flex w-fit items-center gap-2 rounded-full border border-paper/20 bg-paper/5 px-3 py-1.5 text-label text-paper/85">
@@ -77,7 +76,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               <h1 className="font-display text-[clamp(2.75rem,7.4vw,5.25rem)] leading-[1.05] tracking-tight">
                 {t["landing.heroLine1"]}
                 <br />
-                <span className="mb-shine">{t["landing.heroLine2"]}</span>
+                <span className="text-haldi">{t["landing.heroLine2"]}</span>
               </h1>
               <p className="max-w-[56ch] text-body-lg text-paper/80">{t["landing.sub"]}</p>
               <p className="flex max-w-[60ch] items-start gap-3 rounded-card border border-paper/15 bg-paper/5 px-4 py-3 text-body text-paper/90">
@@ -91,7 +90,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 {/* The demo anyone can run, not the app's sign-up and approval wall. */}
                 <Link
                   href="/try"
-                  className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink shadow-glow"
+                  className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink"
                 >
                   <MicBold className="size-6" />
                   {t["landing.cta"]}
@@ -113,10 +112,9 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               <span className="text-meta text-paper/60">{t["landing.demoNote"]}</span>
             </div>
 
-            {/* The live board on a light stage, glowing; a floating "AI call" chip with a moving waveform. */}
+            {/* The live board on a light stage; a floating "AI call" chip with a moving waveform. */}
             <div className="relative">
-              <Ripples />
-              <div className="rounded-sheet bg-paper p-4 text-ink shadow-glow ring-1 ring-paper/20 sm:p-6">
+              <div className="rounded-sheet bg-paper p-4 text-ink ring-1 ring-paper/20 sm:p-6">
                 <HeroBoardLazy data={board} />
               </div>
               <span aria-hidden="true" className="absolute -top-4 left-4 inline-flex items-center gap-2 rounded-full border border-paper/20 bg-ink px-3 py-1.5 text-label text-paper sm:left-8">
@@ -226,7 +224,6 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
         {/* ── Hear a call (night band) ───────────────────────────────────────────────── */}
         <section id="hear" aria-labelledby="hear-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
-          <Aurora />
           <div className={`${WRAP} mb-reveal grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14 lg:py-20`}>
             <div className="flex flex-col gap-5">
               <SectionHead id="hear-title" tone="night" eyebrow={t["landing.eyebrowHear"]} title={t["landing.hearTitle"]} body={t["landing.hearBody"]} />
@@ -374,7 +371,6 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
         {/* ── Night band: try it, talk to us, join ───────────────────────────────────── */}
         <section id="waitlist" aria-labelledby="final-title" className="mb-night relative isolate scroll-mt-24 overflow-hidden">
-          <Aurora />
           <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-10 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start lg:gap-14 lg:py-20`}>
             <div className="flex flex-col gap-6">
               <h2 id="final-title" className="font-display text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.1] tracking-tight">
@@ -382,7 +378,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               </h2>
               <p className="max-w-[48ch] text-body-lg text-paper/80">{t["landing.finalBody"]}</p>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Link href="/try" className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink shadow-glow">
+                <Link href="/try" className="press-paint inline-flex h-16 items-center justify-center gap-3 rounded-card border-2 border-haldi bg-haldi px-6 font-display text-title-2 text-ink">
                   <MicBold aria-hidden="true" className="size-6" />
                   {t["landing.tryCta"]}
                 </Link>
@@ -426,7 +422,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                 </div>
               ) : null}
             </div>
-            <div className="flex flex-col gap-4 rounded-sheet bg-paper p-4 text-ink shadow-glow sm:p-6">
+            <div className="flex flex-col gap-4 rounded-sheet bg-paper p-4 text-ink sm:p-6">
               <h3 className="font-display text-title-2">{t["waitlist.title"]}</h3>
               <p className="text-body text-ink-2">{t["waitlist.body"]}</p>
               <WaitlistForm refCode={refCode} />
@@ -438,7 +434,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <SiteFooter t={t} />
 
       {/* Phones: the demo and a call to the team stay one tap away while scrolling (R30). */}
-      <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper/90 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden">
+      <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         <Link href="/try" className="press-paint inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-3 text-label shadow-paint">
           <MicBold aria-hidden="true" className="size-5" />
           {t["landing.stickyDemo"]}

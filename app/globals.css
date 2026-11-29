@@ -132,8 +132,6 @@
   --shadow-paint-sm: 2px 2px 0 var(--paint-shadow);
   --shadow-paint: 3px 3px 0 var(--paint-shadow);
   --shadow-paint-lg: 5px 5px 0 var(--paint-shadow);
-  /* Landing night bands only (R31): a soft haldi glow behind the product stage. */
-  --shadow-glow: 0 24px 90px -20px color-mix(in oklab, var(--haldi) 45%, transparent);
 
   /* Motion (§9). */
   --ease-base: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -232,13 +230,10 @@
   }
 }
 
-/* ── Landing night bands (DESIGN §21.1, R31): depth and motion from existing tokens only. ── */
+/* ── Landing night bands (DESIGN §21.1, R32): plain ink, no gradients or glows; motion from existing tokens only. ── */
 .mb-night {
   background-color: var(--ink);
   color: var(--paper);
-  background-image:
-    radial-gradient(55% 60% at 78% 18%, color-mix(in oklab, var(--haldi) 20%, transparent), transparent 70%),
-    radial-gradient(45% 55% at 5% 95%, color-mix(in oklab, var(--neel) 45%, transparent), transparent 70%);
 }
 .mb-highlight {
   color: var(--haldi);
@@ -303,109 +298,6 @@
   }
 }
 
-/* Aurora (R31): three soft glows drifting behind the night bands; transform-only, so cheap on phones. */
-.mb-aurora {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.mb-aurora > span {
-  position: absolute;
-  width: 62vmax;
-  height: 62vmax;
-  border-radius: 9999px;
-  opacity: 0.55;
-  animation: mb-drift 22s ease-in-out infinite alternate;
-}
-.mb-aurora > span:nth-child(1) {
-  top: -30vmax;
-  right: -18vmax;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--haldi) 42%, transparent), transparent);
-}
-.mb-aurora > span:nth-child(2) {
-  bottom: -34vmax;
-  left: -22vmax;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--neel) 85%, transparent), transparent);
-  animation-duration: 27s;
-  animation-delay: -6s;
-}
-.mb-aurora > span:nth-child(3) {
-  top: 25%;
-  left: 35%;
-  width: 40vmax;
-  height: 40vmax;
-  opacity: 0.35;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--haldi) 30%, transparent), transparent);
-  animation-duration: 31s;
-  animation-delay: -12s;
-}
-@keyframes mb-drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-6vmax, 4vmax, 0) scale(1.12);
-  }
-  100% {
-    transform: translate3d(5vmax, -3vmax, 0) scale(0.94);
-  }
-}
-/* Voice ripples behind the product stage. */
-.mb-ripples {
-  position: absolute;
-  left: 50%;
-  top: 45%;
-  z-index: -1;
-  pointer-events: none;
-}
-.mb-ripples > span {
-  position: absolute;
-  left: -260px;
-  top: -260px;
-  width: 520px;
-  height: 520px;
-  border-radius: 9999px;
-  border: 1.5px solid color-mix(in oklab, var(--haldi) 45%, transparent);
-  opacity: 0;
-  animation: mb-ripple 4.8s ease-out infinite;
-}
-.mb-ripples > span:nth-child(2) {
-  animation-delay: 1.6s;
-}
-.mb-ripples > span:nth-child(3) {
-  animation-delay: 3.2s;
-}
-@keyframes mb-ripple {
-  0% {
-    transform: scale(0.55);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(1.45);
-    opacity: 0;
-  }
-}
-/* A light sweep across the haldi headline line. */
-.mb-shine {
-  background-image: linear-gradient(100deg, var(--haldi) 40%, color-mix(in oklab, var(--haldi) 30%, var(--paper)) 50%, var(--haldi) 60%);
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: mb-shine 6s ease-in-out infinite;
-}
-@keyframes mb-shine {
-  0%,
-  55% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -50% 0;
-  }
-}
 /* Chips that bob gently around the stage. */
 .mb-float {
   animation: mb-float 5s ease-in-out infinite;
@@ -461,23 +353,14 @@
 @media (hover: hover) {
   .mb-lift:hover {
     transform: translateY(-4px);
-    box-shadow: var(--shadow-glow);
+    box-shadow: var(--shadow-paint);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mb-aurora > span,
-  .mb-ripples > span,
-  .mb-shine,
   .mb-float,
   .mb-float-late,
   .mb-marquee {
     animation: none !important;
-  }
-  .mb-ripples > span {
-    opacity: 0.25;
-  }
-  .mb-shine {
-    background-position: 0 0;
   }
   .mb-lift:hover {
     transform: none;
