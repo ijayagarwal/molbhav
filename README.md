@@ -1,4 +1,36 @@
-# Molbhav build pack
+# Molbhav (मोलभाव): the AI that bargains for you
+
+You say one order in Hindi or Hinglish. Molbhav's AI phone agents call nearby sellers, collect the full delivered price,
+bargain using only real, confirmed quotes, and bring back the cheapest comparable deal, with call recordings as proof.
+It starts with building materials in Jaipur; the same engine works for any deal that is bargained over the phone.
+
+- **Live:** https://www.callagent.dev (try the demo at https://www.callagent.dev/try)
+- **Pitch video:** https://youtu.be/ROVl68iUYEg
+
+## Run it with Docker (no keys needed)
+```bash
+docker compose up --build
+# then open http://localhost:3000
+```
+- The app starts **without any keys or `.env` file**. The landing page (the main screen) works fully.
+- The app and demo screens (`/app`, `/try`) show **"Backend not set"** until the values in `.env.example` are provided
+  (the Convex backend address, plus the Sarvam, OpenAI and Bolna keys for voice and calls).
+- Every environment variable is listed in `.env.example` with placeholder values.
+
+## Run it without Docker
+```bash
+pnpm install
+pnpm build && pnpm start   # http://localhost:3000
+```
+
+## Stack
+Next.js 16 (TypeScript) · Convex (database, realtime, jobs, auth) · Sarvam Saaras (speech-to-text, code-mix) and Bulbul
+(Hindi voice) · OpenAI gpt-5.4-mini (strict-JSON order and quote extraction) · Bolna (phone agents) · Vercel (Mumbai).
+All money maths is plain TypeScript in integer paise (`lib/pricing.ts`); the AI never invents a price.
+
+---
+
+## Molbhav build pack (project docs)
 
 Everything you and Claude Code need to build Molbhav, the voice-first buying agent for small building contractors in India.
 

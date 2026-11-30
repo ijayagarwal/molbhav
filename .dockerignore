@@ -1,0 +1,17 @@
+# Keep the image small and never copy local secrets into it.
+node_modules
+.next
+.git
+.vercel
+.env
+.env.*
+!.env.example
+coverage
+test-results
+playwright-report
+presentations_deck
+.backups
+.venv
+.claude
+scripts/.font-cache
+*.zip

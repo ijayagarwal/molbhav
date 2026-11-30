@@ -1,0 +1,16 @@
+# Start Molbhav with one command:   docker compose up --build
+# Then open http://localhost:3000
+#
+# No keys are needed. The landing page (the main screen) works fully. The app and the demo screens show
+# "Backend not set" until NEXT_PUBLIC_CONVEX_URL and the other values in .env.example are provided.
+# Live version: https://www.callagent.dev
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_CONVEX_URL: ${NEXT_PUBLIC_CONVEX_URL:-}
+        NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
