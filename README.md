@@ -5,7 +5,7 @@ bargain using only real, confirmed quotes, and bring back the cheapest comparabl
 It starts with building materials in Jaipur; the same engine works for any deal that is bargained over the phone.
 
 - **Live:** https://www.callagent.dev (try the demo at https://www.callagent.dev/try)
-- **Pitch video:** https://youtu.be/ROVl68iUYEg
+- **Pitch video:** https://www.youtube.com/watch?v=NRreece3PSY
 
 ## Run it with Docker (no keys needed)
 ```bash
