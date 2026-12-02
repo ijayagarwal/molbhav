@@ -113,6 +113,11 @@ function DealerCard({ d, onAction }: { d: DirectoryDealer; onAction: (a: Action)
             {t("admin.dealerRestricted")}
           </Badge>
         ) : null}
+        {d.rudeCalls > 0 ? (
+          <Badge tone="lal" icon={<WarningBold aria-hidden="true" className="size-4" />}>
+            {t("adminDealers.rudeCalls", { n: d.rudeCalls })}
+          </Badge>
+        ) : null}
         {d.trialCallable ? (
           <Badge tone="hara" icon={<CheckBold aria-hidden="true" className="size-4" />}>
             {t("adminDealers.trialCallable")}

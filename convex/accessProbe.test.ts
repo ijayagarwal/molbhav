@@ -66,6 +66,7 @@ const publicFns: PublicFn[] = Object.entries(loaded).flatMap(([path, mod]) => {
 /** Functions whose arguments can't be filled from fixtures, with the reason they're still safe. */
 const NOT_PROBED: Record<string, string> = {
   "contractors:create": "acts only on the caller's own profile (ctx.userId); covered in access.test.ts",
+  "contractors:setSiteArea": "takes an area key, acts only on the caller's own sites (contractorMutation); covered in access.test.ts",
   "dealers:listForCity": "takes a city, returns publicDealer only; covered in access.test.ts and scanned below",
   "sweep:start": "takes a mode and an array of dealer ids; another user, a signed-out caller and dealers it may not call are refused in engine.test.ts",
   "orders:createDraft": "writes only the caller's own draft (ctx.contractor) and matches the site among the caller's own sites; signed-out, not onboarded and invalid items are refused in voice.test.ts",

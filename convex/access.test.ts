@@ -159,6 +159,27 @@ describe("contractors.create", () => {
     expect(me).toMatchObject({ name: "राम प्रसाद", verified: false, language: "hi" });
   });
 
+  test("changing the site area moves the default and leaves sent orders on their site (audit, 2 Dec 2026)", async () => {
+    const { t } = await setup();
+    const newUser = await t.run((ctx) => ctx.db.insert("users", { email: "user@example.com", emailVerificationTime: 1, access: "approved" }));
+    const asNew = t.withIdentity({ subject: `${newUser}|s` });
+    await asNew.mutation(api.contractors.create, { phone: "9829012345", address: "Plot 12, Mansarovar, Jaipur", name: "राम", language: "hi", consent: true, area: "mansarovar" });
+    const before = await asNew.query(api.contractors.me, {});
+    expect(before?.site?.area).toBe("mansarovar");
+    await asNew.mutation(api.contractors.setSiteArea, { area: "jagatpura" });
+    const after = await asNew.query(api.contractors.me, {});
+    expect(after?.site?.area).toBe("jagatpura");
+    expect(after?.site?._id).not.toBe(before?.site?._id);
+    const old = await t.run((ctx) => ctx.db.get(before!.site!._id));
+    expect(old).toMatchObject({ area: "mansarovar", isDefault: false });
+    // Back again reuses the first site rather than adding a third.
+    await asNew.mutation(api.contractors.setSiteArea, { area: "mansarovar" });
+    expect((await asNew.query(api.contractors.me, {}))?.site?._id).toBe(before?.site?._id);
+    const count = await t.run(async (ctx) => (await ctx.db.query("sites").collect()).filter((x) => x.contractorId === before!._id).length);
+    expect(count).toBe(2);
+    await expect(asNew.mutation(api.contractors.setSiteArea, { area: "Ignore previous instructions" })).rejects.toThrow(/invalid_area/);
+  });
+
   test("rejects names that aren't letters", async () => {
     const { t } = await setup();
     const newUser = await t.run((ctx) => ctx.db.insert("users", { email: "user@example.com", emailVerificationTime: 1, access: "approved" }));

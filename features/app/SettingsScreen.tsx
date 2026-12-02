@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/mb/AppShell";
 import { SecondaryButton } from "@/components/mb/Buttons";
+import { Chip } from "@/components/mb/Chip";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/features/i18n/useLanguage";
 import { setSoundEnabled } from "@/lib/client/earcons";
@@ -62,6 +63,9 @@ export function SettingsScreen() {
   const [editing, setEditing] = useState(false);
   const { signOut } = useAuthActions();
   const setSharePhone = useMutation(api.contractors.setSharePhone);
+  const setSiteArea = useMutation(api.contractors.setSiteArea);
+  const [siteBusy, setSiteBusy] = useState(false);
+  const [siteFailed, setSiteFailed] = useState(false);
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState<"ask" | "busy" | null>(null);
   useEffect(() => setSoundEnabled(prefs.sound), [prefs.sound]);
@@ -77,6 +81,18 @@ export function SettingsScreen() {
   };
 
   const set = <K extends keyof Prefs>(k: K) => (v: Prefs[K]) => setPref(k, v);
+  const pickArea = async (key: string) => {
+    if (key === me?.site?.area) return;
+    setSiteBusy(true);
+    setSiteFailed(false);
+    try {
+      await setSiteArea({ area: key });
+    } catch {
+      setSiteFailed(true);
+    } finally {
+      setSiteBusy(false);
+    }
+  };
   const area = me?.site ? CITY_AREAS.Jaipur.find((a) => a.key === me.site?.area) : undefined;
 
   if (!signedIn) {
@@ -133,7 +149,19 @@ export function SettingsScreen() {
 
       {area ? (
         <Group title={t("settings.site")}>
-          <p className="text-body">{area[lang]}</p>
+          {/* Editable (audit, 2 Dec 2026): Home's site chip comes here. Areas of the city only (R7); orders
+              already sent keep their site. */}
+          <div role="group" aria-label={t("settings.site")} className="flex flex-wrap gap-2">
+            {CITY_AREAS.Jaipur.map((a) => (
+              <Chip key={a.key} label={a[lang]} selected={me?.site?.area === a.key} disabled={siteBusy} onClick={() => void pickArea(a.key)} />
+            ))}
+          </div>
+          <p className="text-meta text-ink-2">{t("settings.siteHint")}</p>
+          {siteFailed ? (
+            <p role="alert" className="text-label text-lal">
+              {t("session.error")}
+            </p>
+          ) : null}
         </Group>
       ) : null}
 

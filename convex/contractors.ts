@@ -116,3 +116,29 @@ export const setSharePhone = contractorMutation({
     await ctx.db.patch(ctx.contractor._id, { sharePhoneWithDealers: share });
   },
 });
+
+/**
+ * Changes which area is the default site (audit, 2 Dec 2026: Home's site chip led to a Settings page that couldn't
+ * change it). An area from the city's CITY_AREAS only, never free text (R7). Orders point at a site document, so the
+ * old one is never edited: an existing site in that area becomes the default, or a new one is added. Orders already
+ * sent keep their site.
+ */
+export const setSiteArea = contractorMutation({
+  args: { area: v.string() },
+  handler: async (ctx, { area }) => {
+    const sites = await ctx.db
+      .query("sites")
+      .withIndex("by_contractor", (q) => q.eq("contractorId", ctx.contractor._id))
+      .collect();
+    const current = sites.find((s) => s.isDefault);
+    if (current === undefined) throw new ConvexError({ code: "no_site" });
+    const city = current.city as City;
+    const picked = CITY_AREAS[city]?.find((a) => a.key === area);
+    if (picked === undefined) throw new ConvexError({ code: "invalid_area" });
+    if (current.area === picked.key) return;
+    const existing = sites.find((s) => s.city === current.city && s.area === picked.key);
+    await ctx.db.patch(current._id, { isDefault: false });
+    if (existing !== undefined) await ctx.db.patch(existing._id, { isDefault: true });
+    else await ctx.db.insert("sites", { contractorId: ctx.contractor._id, name: picked.hi, city: current.city, area: picked.key, isDefault: true });
+  },
+});

@@ -94,6 +94,8 @@ async function card(ctx: Ctx, d: Doc<"dealers">, onTestList: boolean, trialCalla
     source: d.source,
     restricted: d.restricted === true,
     isDemo: d.isDemo,
+    /** R34: calls whose note found this dealer rude or abusive (a hint for restricting; the panel decides). */
+    rudeCalls: d.rudeCalls ?? 0,
     /** On the panel's trial test list (R24). */
     onTestList,
     /** A trial test call can reach this dealer now: our guards accept the number AND it is on Bolna's list. */
