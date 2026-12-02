@@ -136,15 +136,17 @@ export const SARVAM_VOICE: VoiceSpec = {
 
 /**
  * The ElevenLabs voice: "Abhay – Smart BFSI Customer Care Agent" (Indian, male), listed in Bolna's Hindi and
- * English catalogue for every ElevenLabs model, on Eleven Flash v2.5 (GA, Hindi, low latency, the standard TTS
- * socket; https://www.bolna.ai/docs/elevenlabs-voice). Not Eleven v4 Turbo (2 Dec 2026, from Bolna's logs): it is
+ * English catalogue for every ElevenLabs model, on Eleven Turbo v2.5 (Bolna's standard production model, Hindi, the
+ * standard TTS socket; https://www.bolna.ai/docs/elevenlabs-voice). Not Flash v2.5 (2 Dec 2026, the founders: the
+ * welcome's rhythm was off; measured on the demo welcome, Flash ran the last clause on and paused unevenly, Turbo v2.5
+ * paused at every comma and longest at the sentence end, for ~0.2 s more latency). Not Eleven v4 Turbo: it is
  * beta on Bolna, served over ElevenLabs' Text-to-Dialogue socket that closes after 20 s without a message, and
  * outside Bolna's flat-rate models; and "Raju" isn't in Bolna's Hindi catalogue at all. Overridable with
  * BOLNA_ELEVENLABS_VOICE_ID / BOLNA_ELEVENLABS_MODEL; the sync checks it against Bolna's catalogue.
  */
 export const ELEVENLABS_VOICE: VoiceSpec = {
   provider: "elevenlabs",
-  model: "eleven_flash_v2_5",
+  model: "eleven_turbo_v2_5",
   hi: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
   en: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
 };
@@ -367,16 +369,12 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
             input: { provider: telephony, format: "wav" },
             output: { provider: telephony, format: "wav" },
             api_tools: round === "match" ? reportQuoteTool() : null,
-            // R23: Hindi only. Auto-switching to English misfired on unclear Hindi in the first live tests.
-            multilingual_config: {
-              enabled: false,
-              active_language: "hi",
-              language_switch_trigger: "requested_or_auto_detected",
-              languages: {
-                hi: { synthesizer: synthesizer(voice, "hi"), system_prompt: prompt, handoff_message: "जी, हिंदी में बात करते हैं।" },
-                en: { transcriber: { language: "en" }, synthesizer: synthesizer(voice, "en"), system_prompt: prompt, handoff_message: "Sure, we can talk in English." },
-              },
-            },
+            // R23: Hindi only. Auto-switching to English misfired on unclear Hindi in the first live tests. And no
+            // multi-language block at all, not even a switched-off one (2 Dec 2026): with one, Bolna runs a voice
+            // pool that reads its voice socket only once (bolna-ai/bolna#1092), so after ElevenLabs drops an idle
+            // socket (the welcome comes from a saved clip, so the socket sits idle ~20 s) every reply is silent.
+            // A single-language agent reconnects and keeps reading. Sent as null so an update clears the old one.
+            multilingual_config: null,
           },
           task_config: {
             hangup_after_silence: s.silenceHangupSec,
@@ -429,13 +427,11 @@ export function fillPlaceholders(config: AgentConfig, values: { siteUrl: string;
   return JSON.parse(text) as AgentConfig;
 }
 
-/** Swaps every synthesizer (the base and each language's) for another voice. */
+/** Swaps the synthesizer for another voice (the agents are single-language, so there is one). */
 export function withVoice(config: AgentConfig, voice: VoiceSpec): AgentConfig {
   const c = JSON.parse(JSON.stringify(config)) as AgentConfig;
   const tools = c.agent_config.tasks[0].tools_config;
   tools.synthesizer = synthesizer(voice, "hi");
-  tools.multilingual_config.languages.hi.synthesizer = synthesizer(voice, "hi");
-  tools.multilingual_config.languages.en.synthesizer = synthesizer(voice, "en");
   return c;
 }
 

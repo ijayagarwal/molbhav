@@ -89,7 +89,8 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
   test("R23: Hindi only (no auto-switch to English) on a non-reasoning conversation model", () => {
     for (const r of ROUNDS) {
       const tools = built[r].agent_config.tasks[0].tools_config;
-      expect(tools.multilingual_config.enabled).toBe(false);
+      // No multi-language block at all (Bolna #1092: a voice pool goes mute after its socket reconnects).
+      expect(tools.multilingual_config).toBeNull();
       expect(tools.llm_agent.llm_config.model).toBe("gpt-4.1-mini");
     }
   });
@@ -100,11 +101,9 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
     const el = withVoice(built.quote, ELEVENLABS_VOICE).agent_config.tasks[0].tools_config;
     expect(el.synthesizer.provider).toBe("elevenlabs");
     expect(el.synthesizer.provider_config).not.toHaveProperty("language");
-    expect(el.multilingual_config.languages.en.synthesizer.provider).toBe("elevenlabs");
-    // 2 Dec 2026: the per-language copies carry every voice setting; null settings made ElevenLabs refuse each reply.
-    for (const s of [el.synthesizer, el.multilingual_config.languages.hi.synthesizer, el.multilingual_config.languages.en.synthesizer]) {
-      expect(s.provider_config).toMatchObject({ temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 });
-    }
+    expect(el.multilingual_config).toBeNull();
+    // 2 Dec 2026: every voice setting is spelled out (ElevenLabs refuses a turn with null settings).
+    expect(el.synthesizer.provider_config).toMatchObject({ temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 });
     expect(built.quote.agent_config.tasks[0].tools_config.transcriber).toMatchObject({ provider: "sarvam", model: "saaras:v4", language: "hi" });
   });
 
