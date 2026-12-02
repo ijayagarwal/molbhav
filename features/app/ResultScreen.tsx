@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
+import { CallNote } from "@/components/mb/CallNote";
 import { CheckBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
@@ -22,6 +23,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { earcons } from "@/lib/client/earcons";
 import { haptics } from "@/lib/client/haptics";
 import { usePrefs } from "@/lib/client/prefs";
+import { noteMood, noteStatus } from "@/lib/callSummary";
 import { DELIVER_BY } from "@/lib/config";
 import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
@@ -30,6 +32,7 @@ import { formatPaise, formatRate } from "@/lib/numbers";
 import { lineBreakdown } from "@/lib/pricing";
 import { resultSummaryText } from "@/lib/readback";
 import { buildResult, type ResultQuote } from "@/lib/result";
+import { parseTurns } from "@/lib/transcript";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppFrame } from "./AppFrame";
 import { FollowUpSection } from "./FollowUpSection";
@@ -154,12 +157,16 @@ export function ResultScreen({ orderId }: { orderId: string }) {
 
   // §12.7 item 5: every call of a comparable dealer that has a stored recording (live only: sim has none),
   // in the table's order, each dealer's calls oldest first. Confirm calls belong to Placed.
-  const recordings = view.ranked.flatMap((q) =>
-    data.calls
-      .filter((c) => c.dealerId === q.dealerId && c.mode === "live" && c.hasRecording && c.round !== "confirm")
-      .sort((a, b) => a._creationTime - b._creationTime)
-      .map((c) => ({ call: c, name: nameOf(q.dealerId) })),
-  );
+  // R34: every finished call, whatever came of it (a decline, a rude dealer, a dropped line), with its note,
+  // its recording and the conversation. Ranked dealers first, in their order; then everyone else.
+  const rankOf = (dealerId: string) => {
+    const i = view.ranked.findIndex((q) => q.dealerId === dealerId);
+    return i === -1 ? view.ranked.length : i;
+  };
+  const notes = data.calls
+    .map((c) => ({ call: c, status: noteStatus(c) }))
+    .filter((x) => x.status !== null)
+    .sort((a, b) => rankOf(a.call.dealerId) - rankOf(b.call.dealerId) || a.call._creationTime - b.call._creationTime);
 
   const confirmButton = winner ? (
     <PrimaryButton icon={<CheckBold className="size-6" />} onClick={() => go(winner._id)} disabled={placing !== null} aria-busy={placing === winner._id}>
@@ -279,22 +286,39 @@ export function ResultScreen({ orderId }: { orderId: string }) {
         nameOf={nameOf}
       />
 
-      {recordings.length > 0 ? (
-        <section className="flex flex-col" aria-labelledby="result-recordings">
-          <h2 id="result-recordings" className="font-display text-title-2">
-            {t("result.recordings")}
+      {notes.length > 0 ? (
+        <section className="flex flex-col gap-2" aria-labelledby="result-notes">
+          <h2 id="result-notes" className="font-display text-title-2">
+            {t("notes.title")}
           </h2>
-          <p className="pb-1 text-meta text-ink-2">{t("result.recordingsNote")}</p>
-          {recordings.map(({ call, name }) => (
-            <CallRecording
-              key={call._id}
-              callId={call._id}
-              variant="row"
-              durationS={call.durationSec}
-              title={name}
-              meta={[t(`round.${call.round}` as DictKey), call.durationSec ? mmss(call.durationSec) : null].filter(Boolean).join(" · ")}
-            />
-          ))}
+          <p className="text-meta text-ink-2">{t("notes.sub")}</p>
+          <ul className="flex flex-col gap-3">
+            {notes.map(({ call, status }) => {
+              const mood = call.summary ? noteMood(call.summary.mood) : null;
+              const live = call.mode === "live";
+              return (
+                <CallNote
+                  key={call._id}
+                  title={nameOf(call.dealerId)}
+                  meta={[t(`round.${call.round}` as DictKey), call.durationSec ? mmss(call.durationSec) : null].filter(Boolean).join(" · ")}
+                  status={status ? { label: t(`notes.st.${status.key}` as DictKey), tone: status.tone } : undefined}
+                  mood={mood ? { label: t(`notes.mood.${mood.key}` as DictKey), tone: mood.tone } : undefined}
+                  summary={call.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined}
+                  points={call.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
+                  placeholder={call.summaryState === "pending" ? t("notes.pending") : call.summaryState === "failed" ? t("notes.failed") : undefined}
+                  recording={
+                    live && call.hasRecording ? (
+                      <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
+                    ) : !live && call.status === "completed" ? (
+                      <p className="text-meta text-ink-3">{t("notes.demoNoRec")}</p>
+                    ) : undefined
+                  }
+                  transcript={call.transcript ? parseTurns(call.transcript).map((x) => ({ speaker: x.speaker, text: x.text })) : undefined}
+                  labels={{ showTalk: t("notes.showTalk"), agent: t("call.agent"), dealer: t("call.dealer") }}
+                />
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 

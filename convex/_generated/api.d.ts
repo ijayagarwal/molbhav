@@ -59,6 +59,7 @@ import type * as sim from "../sim.js";
 import type * as sim_groundTruth from "../sim/groundTruth.js";
 import type * as sim_personas from "../sim/personas.js";
 import type * as sim_script from "../sim/script.js";
+import type * as summary from "../summary.js";
 import type * as sweep from "../sweep.js";
 import type * as waitlist from "../waitlist.js";
 
@@ -120,6 +121,7 @@ declare const fullApi: ApiFromModules<{
   "sim/groundTruth": typeof sim_groundTruth;
   "sim/personas": typeof sim_personas;
   "sim/script": typeof sim_script;
+  summary: typeof summary;
   sweep: typeof sweep;
   waitlist: typeof waitlist;
 }>;

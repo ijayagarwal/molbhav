@@ -51,15 +51,19 @@ interface Props {
   labels: CallDetailLabels;
   /** Shown where the player goes when `player` is null: a live call's stored recording (Phase 8C). */
   recording?: ReactNode;
+  /** R34: how the call ended and the note of what was said (CallNoteBody), under the title. */
+  note?: ReactNode;
 }
 
-export function CallDetail({ meta, title, player, transcript, understood, readBackConfirmed, labels, recording }: Props) {
+export function CallDetail({ meta, title, player, transcript, understood, readBackConfirmed, labels, recording, note }: Props) {
   return (
     <section className="flex flex-col gap-4" aria-label={title}>
       <header className="flex flex-col gap-0.5">
         <span className="text-meta text-ink-2">{meta}</span>
         <h2 className="font-display text-title-2">{title}</h2>
       </header>
+
+      {note ?? null}
 
       {player ? (
         <PlayerBar

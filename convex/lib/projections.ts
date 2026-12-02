@@ -46,6 +46,9 @@ export function publicCall(c: Doc<"calls">) {
     slots: c.slots,
     callbackWhenText: c.callbackWhenText,
     hasRecording: c.recordingStorageId !== undefined,
+    /** R34: the call's note (no prices) and whether it is still being written. */
+    summary: c.summary,
+    summaryState: c.summaryState,
     /** Confirm calls: the offer being placed (the winner, or the one the contractor chose). */
     confirmQuoteId: c.confirmQuoteId,
     /** R28: a follow-up call, and the quote it follows up. */

@@ -3,17 +3,20 @@
 // call can move goes through the same rules:
 // - statuses only move up the rank table and final statuses never change;
 // - any final status frees the live slot, so the waiting dial jobs are kicked (R2);
-// - a completed call goes to the same extraction job as sim, while its round is open, and its recording is
-//   copied into Convex storage (Phase 8C), whether or not its round is still open;
+// - a completed call goes to the same extraction job as sim, while its round is open;
+// - every call that connected keeps its transcript and gets its recording copied (Phase 8C) and a short note
+//   written (R34), whatever its status and whether or not its round is still open, so the contractor can read
+//   what was said even when no quote came of it;
 // - an unanswered opening call gets one retry (3 minutes later) while its round is open (R3, R15).
 import { CALLS, RETENTION } from "../../lib/config";
-import { deadlineFor, isFinalStatus, mapBolnaStatus, type CallStatus } from "../../lib/bolna/status";
+import { BOLNA_TERMINAL, deadlineFor, isFinalStatus, mapBolnaStatus, type CallStatus } from "../../lib/bolna/status";
 import type { ExecutionSnapshot } from "../../lib/bolna/execution";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { afterCallSettled, EXTRACT_DEADLINE_MS, roundOpen } from "../engine";
 import { dialPool, llmPool, MEDIA_COPY_DELAY_MS, mediaPool } from "../pools";
+import { enqueueSummary } from "../summary";
 
 /** How many waiting live calls one kick looks at (the trial has 2 slots; a sweep has at most 8 dealers). */
 const KICK_LIMIT = 20;
@@ -80,11 +83,27 @@ export async function scheduleRetry(ctx: MutationCtx, order: Doc<"orders">, call
  * still its proof.
  */
 export async function enqueueRecordingCopy(ctx: MutationCtx, call: Doc<"calls">): Promise<void> {
-  if (call.mode !== "live") return;
+  if (call.mode !== "live" || !connected(call)) return;
   await mediaPool.enqueueAction(ctx, internal.media.copyRecording, { callId: call._id }, { runAfter: MEDIA_COPY_DELAY_MS });
 }
 
 type FinalPatch = Partial<Doc<"calls">> & { status: "completed" | "no_answer" | "busy" | "failed" | "cancelled" };
+
+/** The call reached a person: Bolna completed it, or it has talk time or a transcript (R34). */
+export function connected(call: Pick<Doc<"calls">, "status" | "transcript" | "durationSec">): boolean {
+  return call.status === "completed" || (call.transcript ?? "").trim().length > 0 || (call.durationSec ?? 0) > 0;
+}
+
+/**
+ * Whatever the final status: a call that connected keeps its transcript and recording for 30 days, gets its
+ * recording copied and a note written (R34). Idempotent: the copy and the note each happen once per call.
+ */
+async function keepWhatWasSaid(ctx: MutationCtx, call: Doc<"calls">, now: number): Promise<void> {
+  if (call.mode !== "live" || !connected(call)) return;
+  if (call.purgeAt === undefined) await ctx.db.patch(call._id, { purgeAt: (call.endedAt ?? now) + RETENTION.recordingMs });
+  if (call.recordingStorageId === undefined) await enqueueRecordingCopy(ctx, call);
+  await enqueueSummary(ctx, call);
+}
 
 /**
  * Closes a live call with a final status (rank 10, never changes again), then: callLog outcome, kick the
@@ -99,11 +118,10 @@ export async function finishLiveCall(ctx: MutationCtx, call: Doc<"calls">, patch
   await kickWaitingDials(ctx);
   const order = await ctx.db.get(call.orderId);
   const open = order !== null && roundOpen(order, call);
-  const done = { ...call, ...patch };
+  const done = { ...call, ...patch, endedAt: call.endedAt ?? now };
+  // The transcript (stored with this patch), the recording and the note go after 30 days (B6, §6.11, R34).
+  await keepWhatWasSaid(ctx, done, now);
   if (patch.status === "completed") {
-    // The transcript (stored with this patch) and the recording go after 30 days (B6, §6.11).
-    await ctx.db.patch(call._id, { purgeAt: (call.endedAt ?? now) + RETENTION.recordingMs });
-    await enqueueRecordingCopy(ctx, done);
     if (!open) {
       // Late: the round moved on (or the order is ready), so this call never changes the result (§6.3).
       await ctx.db.patch(call._id, { extract: "failed" });
@@ -148,8 +166,22 @@ export async function applyExecution(ctx: MutationCtx, callId: Id<"calls">, snap
     console.warn(JSON.stringify({ evt: "bolna_unknown_status", callId, status: snap.status }));
     return "unknown_status";
   }
-  if (isFinalStatus(call.status)) return "late";
   const now = Date.now();
+  if (isFinalStatus(call.status)) {
+    // Final statuses never change (§6.3). But when the watchdog closed the call while Bolna was still
+    // post-processing, what was said arrives now: keep it, its recording and its note (R34).
+    if (BOLNA_TERMINAL.has(snap.status) && (call.transcript ?? "") === "" && (snap.transcript ?? "").trim() !== "") {
+      const late = {
+        transcript: snap.transcript as string,
+        ...(call.durationSec === undefined && snap.durationSec !== undefined ? { durationSec: snap.durationSec } : {}),
+        ...(call.costUsdCents === undefined && snap.costUsdCents !== undefined ? { costUsdCents: snap.costUsdCents } : {}),
+      };
+      await ctx.db.patch(call._id, late);
+      await keepWhatWasSaid(ctx, { ...call, ...late }, now);
+      console.log(JSON.stringify({ evt: "bolna_late_transcript_kept", callId, status: call.status }));
+    }
+    return "late";
+  }
   if (m.kind === "rescheduled") {
     // Bolna-side retries and rescheduling are off (R2), so this should never happen: cancel, stop, alert.
     console.error(JSON.stringify({ evt: "bolna_rescheduled_alert", callId, executionId: snap.id }));
@@ -176,7 +208,8 @@ export async function applyExecution(ctx: MutationCtx, callId: Id<"calls">, snap
     ...(snap.terminationReason === undefined ? {} : { terminationReason: snap.terminationReason }),
     ...(snap.durationSec === undefined ? {} : { durationSec: snap.durationSec }),
     ...(snap.costUsdCents === undefined ? {} : { costUsdCents: snap.costUsdCents }),
-    ...(status === "completed" ? { transcript: snap.transcript ?? "" } : {}),
+    // Every final status keeps what was said (R34); a completed call always gets a transcript field.
+    ...((snap.transcript ?? "").trim() !== "" ? { transcript: snap.transcript } : status === "completed" ? { transcript: "" } : {}),
   });
   return "applied";
 }

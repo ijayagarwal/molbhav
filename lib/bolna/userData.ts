@@ -31,6 +31,13 @@ export const USER_DATA_KEYS = [
   "competing_lines_spoken",
   "final_summary_spoken",
   "contractor_phone_spoken",
+  // R35: the questions that depend on what was ordered, built here so a prompt never names a material that
+  // isn't in the order (a cement-only order is never asked about सरिया).
+  "items_list",
+  "rate_question",
+  "brand_question",
+  "weight_question",
+  "rate_ranges",
 ] as const;
 export type UserDataKey = (typeof USER_DATA_KEYS)[number];
 export type UserData = Record<UserDataKey, string>;
@@ -129,6 +136,48 @@ export function itemKeysSpoken(items: readonly OrderItem[]): string {
     .join(", ");
 }
 
+const joinHi = (parts: string[]) => (parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} और ${parts[parts.length - 1]}`);
+
+/** "बारह mm सरिया" / "सरिया"; "PPC सीमेंट" / "सीमेंट": how a question names one ordered item. */
+function itemNameSpoken(i: OrderItem): string {
+  return i.material === "tmt_steel"
+    ? join([i.diameterMm === undefined ? undefined : `${hindiNumberWords(i.diameterMm)} mm`, "सरिया"], " ")
+    : join([i.cementType, "सीमेंट"], " ");
+}
+
+/** The plausible-rate ranges the RATE CHECK uses, spoken, per ordered material (R29, R35). */
+const RATE_RANGE_SPOKEN: Record<Material, string> = {
+  tmt_steel: "सरिया: किलो में चालीस से नब्बे रुपये, क्विंटल में चार से नौ हज़ार, टन में चालीस हज़ार से नब्बे हज़ार",
+  cement: "सीमेंट: बोरी में ढाई सौ से पाँच सौ रुपये",
+};
+
+export interface OrderQuestions {
+  items_list: string;
+  rate_question: string;
+  brand_question: string;
+  weight_question: string;
+  rate_ranges: string;
+}
+
+/**
+ * The questions that depend on what was ordered (R35). Only the ordered materials are ever named: a cement-only
+ * order gets "PPC सीमेंट बोरी का क्या रेट है?", no steel question, no weighing question.
+ */
+export function orderQuestions(items: readonly OrderItem[]): OrderQuestions {
+  const steel = items.filter((i) => i.material === "tmt_steel");
+  const cement = items.filter((i) => i.material === "cement");
+  const both = steel.length > 0 && cement.length > 0;
+  const steelPart = steel.length > 0 ? `${joinHi(steel.map(itemNameSpoken))} किलो या टन के हिसाब से` : undefined;
+  const cementPart = cement.length > 0 ? `${joinHi(cement.map(itemNameSpoken))} बोरी का` : undefined;
+  return {
+    items_list: both ? "सरिया और सीमेंट" : steel.length > 0 ? "सिर्फ़ सरिया" : "सिर्फ़ सीमेंट",
+    rate_question: both ? `${steelPart}, और ${cementPart} क्या रेट है?` : `${steelPart ?? cementPart} क्या रेट है?`,
+    brand_question: both ? "सरिया किस कंपनी का होगा, और सीमेंट कौन सा?" : steel.length > 0 ? "सरिया किस कंपनी का होगा?" : "सीमेंट किस कंपनी का होगा?",
+    weight_question: steel.length > 0 ? "तौल कांटे की होगी?" : "",
+    rate_ranges: join([steel.length > 0 ? RATE_RANGE_SPOKEN.tmt_steel : undefined, cement.length > 0 ? RATE_RANGE_SPOKEN.cement : undefined], "; "),
+  };
+}
+
 /**
  * `quote_opening`: what the Quote agent's welcome says after the disclosure sentence, without the closing "?"
  * (the welcome template in CALL_SCRIPT.md adds it). A normal quote call names the site, the time and the order
@@ -163,8 +212,8 @@ export interface UserDataInput {
   followUp?: { gaps: readonly Gap[] };
 }
 
-/** Letters, marks, digits and a little punctuation; nothing that could carry an instruction or markup. */
-const SAFE_VALUE = /^[\p{L}\p{M}\p{N} ,.\-=:;()₹]*$/u;
+/** Letters, marks, digits and a little punctuation (a "?" ends the R35 questions); nothing that could carry markup. */
+const SAFE_VALUE = /^[\p{L}\p{M}\p{N} ,.\-=:;()₹?]*$/u;
 const MAX_VALUE = 500;
 
 export class UserDataError extends Error {}
@@ -202,6 +251,7 @@ export function buildUserData(i: UserDataInput): UserData {
     competing_lines_spoken: needsCite && i.cited !== undefined ? linesSpoken(i.cited.facts, i.items, i.cited.totalSource, wantsCredit) : "",
     final_summary_spoken: i.round === "confirm" && i.approved !== undefined ? finalSummarySpoken(i.approved.facts, i.approved.totalPaise, i.items, i.city) : "",
     contractor_phone_spoken: i.contractorPhoneE164 !== undefined ? phoneSpoken(i.contractorPhoneE164) : "",
+    ...orderQuestions(i.items),
   };
   for (const key of USER_DATA_KEYS) {
     const value = data[key];

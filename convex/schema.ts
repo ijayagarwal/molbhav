@@ -45,6 +45,19 @@ const cancelReason = v.union(
   v.literal("queue_timeout"), v.literal("round_closed"), v.literal("opted_out"), v.literal("stopped"),
   v.literal("bolna_rescheduled"), v.literal("dealer_restricted"),
 );
+/** R34: a call's note (lib/callSummary.ts). */
+export const callSummary = v.object({
+  hi: v.string(),
+  en: v.string(),
+  points: v.array(v.object({ hi: v.string(), en: v.string() })),
+  mood: v.union(v.literal("friendly"), v.literal("neutral"), v.literal("busy"), v.literal("irritated"), v.literal("rude"), v.literal("abusive")),
+  reason: v.union(
+    v.literal("none"), v.literal("no_stock"), v.literal("declined"), v.literal("busy"), v.literal("callback"), v.literal("opted_out"),
+    v.literal("rude"), v.literal("wrong_number"), v.literal("not_a_dealer"), v.literal("cut_off"), v.literal("other"),
+  ),
+  source: v.union(v.literal("llm"), v.literal("sim")),
+});
+
 export const consent = v.union(v.literal("test_ok"), v.literal("opted_in"), v.literal("unknown"), v.literal("opted_out"));
 
 export const orderItem = v.object({
@@ -129,6 +142,7 @@ export default defineSchema({
     simPersona: v.optional(v.string()),
     restricted: v.optional(v.boolean()),  // set in the founders' panel (R24): never listed, never dialled (claimDial guard)
     bolnaListedAt: v.optional(v.number()), // on Bolna's trial "Verified numbers" list (read every 10 min, dealerOtp.syncBolnaList)
+    rudeCalls: v.optional(v.number()),     // R34: calls whose note found the dealer rude or abusive (founders' panel shows it)
   }).index("by_city", ["city"]).index("by_phoneHash", ["phoneHash"]),
 
   dealerApplications: defineTable({      // /dealer self-onboarding (R24); never makes a number callable by itself (S2)
@@ -229,6 +243,10 @@ export default defineSchema({
     extractAttempts: v.number(),
     terminationReason: v.optional(v.string()),   // Bolna's, kept server-side
     cancelReason: v.optional(cancelReason),      // set with status "cancelled" (R18); safe to show
+    // R34: a short note on what was said (live: an LLM reads the transcript, no prices; sim: written in code).
+    // Deleted with the transcript at 30 days.
+    summary: v.optional(callSummary),
+    summaryState: v.optional(v.union(v.literal("pending"), v.literal("done"), v.literal("failed"))),
   }).index("by_order", ["orderId"]).index("by_execution", ["providerExecutionId"]).index("by_deadline", ["deadlineAt"])
     .index("by_mode_status", ["mode", "status"])    // claimDial counts active live calls (R2)
     .index("by_dealer_status", ["dealerId", "status"])    // opt-outs cancel a dealer's queued calls and recordings (R15)

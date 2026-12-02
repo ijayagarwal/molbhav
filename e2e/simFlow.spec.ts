@@ -46,6 +46,12 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expect(main).toContainText("2,04,300");
   await expectNoHorizontalScroll(page);
 
+  // R34: every call has a note: Gupta's unanswered call says so; a quote call's note is written in code in sim.
+  const notes = page.getByRole("region", { name: L("हर कॉल का हाल", "What happened on each call") });
+  await expect(notes).toContainText(L("फ़ोन नहीं उठाया", "Didn't pick up"));
+  await expect(notes).toContainText(L("मोलभाव किया", "We bargained by citing a real lower quote"));
+  if (process.env.E2E_SHOTS) await notes.screenshot({ path: `${process.env.E2E_SHOTS}/notes-${lang}.png` });
+
   // Place, then undo inside the window: no call is made and the order is back at Result.
   const confirmWinner = page.getByRole("button", { name: L("अग्रवाल स्टील्स को confirm कीजिए", "Confirm Agarwal Steels") }).last();
   await confirmWinner.click();

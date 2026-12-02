@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { citedTermsSpoken } from "../../convex/sim/script";
 import type { OrderItem } from "../domain";
 import type { QuoteFacts } from "../pricing";
-import { buildUserData, finalSummarySpoken, itemKeysSpoken, linesSpoken, phoneSpoken, termsSpoken, USER_DATA_KEYS, UserDataError, type UserDataInput } from "./userData";
+import { buildUserData, finalSummarySpoken, itemKeysSpoken, linesSpoken, orderQuestions, phoneSpoken, termsSpoken, USER_DATA_KEYS, UserDataError, type UserDataInput } from "./userData";
 
 const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
@@ -135,5 +135,43 @@ describe("buildUserData (CALL_SCRIPT variables, S3)", () => {
     expect(() => buildUserData({ ...BASE, followUp: { gaps: [] } })).toThrow(UserDataError);
     expect(() => buildUserData({ ...BASE, round: "haggle", cited: { totalPaise: 20061000, facts: AGARWAL, totalSource: "computed" }, followUp: { gaps } })).toThrow(UserDataError);
     expect(buildUserData({ ...BASE, round: "confirm", approved: { totalPaise: 20061000, facts: AGARWAL } }).quote_opening).toBe("");
+  });
+});
+
+describe("orderQuestions (R35): only the ordered materials are ever named", () => {
+  const CEMENT_ONLY: OrderItem[] = [{ id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" }];
+  const STEEL_ONLY: OrderItem[] = [ITEMS[0]!];
+
+  test("steel and cement: both, as the script always asked", () => {
+    expect(orderQuestions(ITEMS)).toEqual({
+      items_list: "सरिया और सीमेंट",
+      rate_question: "बारह mm सरिया किलो या टन के हिसाब से, और PPC सीमेंट बोरी का क्या रेट है?",
+      brand_question: "सरिया किस कंपनी का होगा, और सीमेंट कौन सा?",
+      weight_question: "तौल कांटे की होगी?",
+      rate_ranges: "सरिया: किलो में चालीस से नब्बे रुपये, क्विंटल में चार से नौ हज़ार, टन में चालीस हज़ार से नब्बे हज़ार; सीमेंट: बोरी में ढाई सौ से पाँच सौ रुपये",
+    });
+  });
+
+  test("cement only: no सरिया anywhere, no weighing question", () => {
+    const q = orderQuestions(CEMENT_ONLY);
+    expect(q).toMatchObject({ items_list: "सिर्फ़ सीमेंट", rate_question: "PPC सीमेंट बोरी का क्या रेट है?", brand_question: "सीमेंट किस कंपनी का होगा?", weight_question: "" });
+    expect(Object.values(q).join(" ")).not.toContain("सरिया");
+  });
+
+  test("steel only: no सीमेंट anywhere", () => {
+    const q = orderQuestions(STEEL_ONLY);
+    expect(q.items_list).toBe("सिर्फ़ सरिया");
+    expect(Object.values(q).join(" ")).not.toContain("सीमेंट");
+  });
+
+  test("two steel sizes are named one by one", () => {
+    const two: OrderItem[] = [ITEMS[0]!, { ...ITEMS[0]!, id: "steel8", diameterMm: 8 }];
+    expect(orderQuestions(two).rate_question).toBe("बारह mm सरिया और आठ mm सरिया किलो या टन के हिसाब से क्या रेट है?");
+  });
+
+  test("buildUserData carries them, and they pass the safe-value check", () => {
+    const d = buildUserData({ ...BASE, items: CEMENT_ONLY });
+    expect(d.rate_question).toBe("PPC सीमेंट बोरी का क्या रेट है?");
+    expect(d.weight_question).toBe("");
   });
 });

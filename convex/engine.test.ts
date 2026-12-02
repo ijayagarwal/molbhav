@@ -174,11 +174,13 @@ describe("the demo order, end to end in sim", () => {
     expect(cited("balaji", "match")).toBe(19883000);
     expect(calls.filter((c) => c.round === "haggle").map((c) => c.dealerId)).toEqual([dealer.omsai, dealer.agarwal]);
 
-    // Every call reached a final status; every completed one was extracted.
+    // Every call reached a final status; every completed one was extracted and has a note written in code (R34).
     for (const c of calls) {
       expect(c.statusRank).toBe(10);
-      if (c.status === "completed") expect(c).toMatchObject({ extract: "done", outcome: "quoted" });
+      if (c.status === "completed") expect(c).toMatchObject({ extract: "done", outcome: "quoted", summaryState: "done", summary: { source: "sim" } });
+      else expect(c.summary).toBeUndefined();
     }
+    expect(calls.find((c) => c.dealerId === dealer.agarwal && c.round === "haggle")!.summary!.en).toContain("bargained");
     // Zero LLM calls: nothing fetched, nothing cached.
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await t.run(async (ctx) => (await ctx.db.query("extractCache").collect()).length)).toBe(0);

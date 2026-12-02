@@ -91,7 +91,15 @@ class FakeBolna {
     return Response.json({ message: "done", status: "queued", execution_id: id });
   }
 
-  private openai(body: { messages: { content: string }[] }): Response {
+  private openai(body: { messages: { content: string }[]; response_format?: { json_schema?: { name?: string } } }): Response {
+    // R34: a call note request gets a fixed, price-free note.
+    if (body.response_format?.json_schema?.name === "call_note") {
+      const rude = body.messages[1].content.includes("[abuse]");
+      const note = rude
+        ? { hi: "dealer ने गाली-गलौज की और कॉल काट दी।", en: "The dealer used abusive language and hung up.", points: [], mood: "abusive", reason: "rude" }
+        : { hi: "dealer ने पूरा रेट बताया।", en: "The dealer gave the full rate.", points: [], mood: "friendly", reason: "none" };
+      return Response.json({ choices: [{ message: { content: JSON.stringify(note) } }] });
+    }
     const user = body.messages[1].content;
     const hit = this.extractions.find(([phrase]) => user.includes(phrase));
     if (hit === undefined) throw new Error("no extraction for this transcript");
@@ -471,6 +479,42 @@ describe("POST /bolna/webhook", () => {
     expect(after).toEqual(before);
     expect(bolna.fetch.mock.calls.length - fetchesBefore).toBe(2); // one re-fetch per new (execution, status), nothing else
     expect(await quotes(t, after.orderId)).toHaveLength(1);
+  });
+
+  test("R34: a completed call gets a note; the note never changes the outcome", async () => {
+    const { t, callId, executionId } = await dialed();
+    await answered(t, executionId, TRANSCRIPT.A);
+    await run(t, 2000);
+    const call = (await t.run(async (ctx) => await ctx.db.get(callId)))!;
+    expect(call).toMatchObject({ status: "completed", outcome: "quoted", summaryState: "done", summary: { en: "The dealer gave the full rate.", mood: "friendly", source: "llm" } });
+  });
+
+  test("R34: a call that talked and then failed keeps its transcript and gets a note; a rude dealer is marked", async () => {
+    const { t, callId, executionId } = await dialed();
+    await bolnaSays(t, executionId, "ringing");
+    await bolnaSays(t, executionId, "in-progress");
+    const said = [WELCOME, "user: [abuse] फ़ोन मत करो, रखो।"].join("\n");
+    await bolnaSays(t, executionId, "error", { transcript: said, conversation_duration: 12 });
+    await run(t, 2000);
+    const call = (await t.run(async (ctx) => await ctx.db.get(callId)))!;
+    expect(call).toMatchObject({ status: "failed", transcript: said, summaryState: "done", summary: { mood: "abusive", reason: "rude" } });
+    expect(call.purgeAt).toBeGreaterThan(Date.now());
+    const dealer = (await t.run(async (ctx) => await ctx.db.get(call.dealerId)))!;
+    expect(dealer.rudeCalls).toBe(1);
+  });
+
+  test("R34: Bolna's completed arriving after the watchdog closed the call: the status stays, what was said is kept", async () => {
+    const { t, callId, executionId } = await dialed();
+    await bolnaSays(t, executionId, "ringing");
+    await bolnaSays(t, executionId, "in-progress");
+    // The watchdog gave up while Bolna was still post-processing.
+    await t.run(async (ctx) => await ctx.db.patch(callId, { status: "failed", statusRank: 10, endedAt: Date.now() }));
+    await bolnaSays(t, executionId, "completed", { transcript: TRANSCRIPT.A, conversation_duration: 74, termination_reason: "agent_ended_call" });
+    await run(t, 2000);
+    const call = (await t.run(async (ctx) => await ctx.db.get(callId)))!;
+    expect(call).toMatchObject({ status: "failed", transcript: TRANSCRIPT.A, durationSec: 74, summaryState: "done" });
+    expect(call.outcome).toBeUndefined();
+    expect(await quotes(t, call.orderId)).toHaveLength(0);
   });
 
   test("statuses only move up: an older status applied after a newer one is ignored", async () => {

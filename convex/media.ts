@@ -13,6 +13,7 @@
 import { ConvexError, v } from "convex/values";
 import { BolnaError, createBolnaClient } from "../lib/bolna/api";
 import { parseExecution } from "../lib/bolna/execution";
+import { isFinalStatus } from "../lib/bolna/status";
 import { RETENTION } from "../lib/config";
 import { AUDIO_TYPES, downloadRecording, type AudioType } from "../lib/recording";
 import { recTokenSecret, signRecToken } from "../lib/recToken";
@@ -21,6 +22,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { accessError, isAdmin } from "./lib/access";
 import { userMutation } from "./lib/functions";
+import { connected } from "./lib/liveCalls";
 
 const log = (evt: string, data: Record<string, unknown>) => console.log(JSON.stringify({ evt, ...data }));
 
@@ -37,7 +39,8 @@ export const copyInfo = internalQuery({
   args: { callId: v.id("calls") },
   handler: async (ctx, { callId }): Promise<{ executionId: string } | null> => {
     const call = await ctx.db.get(callId);
-    if (call === null || call.mode !== "live" || call.status !== "completed") return null;
+    // Any final status, once the call reached a person (R34): a declined or rude call is proof too.
+    if (call === null || call.mode !== "live" || !isFinalStatus(call.status) || !connected(call)) return null;
     if (call.recordingStorageId !== undefined || call.providerExecutionId === undefined) return null;
     if (call.purgeAt !== undefined && call.purgeAt <= Date.now()) return null;
     const dealer = await ctx.db.get(call.dealerId);

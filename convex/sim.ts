@@ -4,6 +4,7 @@
 // One scheduled mutation at the call's end writes the result and enqueues the SAME extraction job that
 // live calls use. Sim calls never go through claimDial and never reach Bolna.
 import { v } from "convex/values";
+import { simSummary } from "../lib/callSummary";
 import { CITY_AREAS, type City } from "../lib/config";
 import { listGaps, type Gap } from "../lib/followUp";
 import type { QuoteFacts } from "../lib/pricing";
@@ -23,6 +24,7 @@ import {
   simPace,
 } from "./engine";
 import { llmPool } from "./pools";
+import { callSummary } from "./schema";
 import { PERSONA_KEYS, personaCall, seedOf, type PersonaCallInput, type PersonaKey } from "./sim/personas";
 import { buildScript, citedTermsSpoken, PACES, timeline, type ScriptContext } from "./sim/script";
 
@@ -117,7 +119,10 @@ export const runCall = internalMutation({
       return;
     }
     const sim = await simCallInput(ctx, call, order);
-    const tl = timeline(buildScript(personaCall(sim.input), sim.script), PACES[simPace()], Date.now());
+    const out = personaCall(sim.input);
+    const tl = timeline(buildScript(out, sim.script), PACES[simPace()], Date.now());
+    // R34: a demo call's note, written in code from what the persona did (no LLM, no prices).
+    const note = tl.finalStatus === "completed" ? simSummary(out, call.round, { followUp: call.followUpOf !== undefined }) : null;
     for (const e of tl.events) {
       await ctx.db.insert("callEvents", { callId, orderId: call.orderId, kind: e.kind, text: e.text, atMs: e.atMs, ...(e.speaker ? { speaker: e.speaker } : {}) });
     }
@@ -134,6 +139,7 @@ export const runCall = internalMutation({
         ...(tl.startedAt === undefined ? {} : { startedAt: tl.startedAt }),
         ...(tl.transcript === undefined ? {} : { transcript: tl.transcript }),
         ...(tl.lastCaption === undefined ? {} : { lastCaption: tl.lastCaption }),
+        ...(note === null ? {} : { summary: note }),
       },
     });
     await ctx.scheduler.runAt(deadlineAt, internal.engine.watchdog, { callId });
@@ -157,6 +163,7 @@ export const finishCall = internalMutation({
       transcript: v.optional(v.string()),
       lastCaption: v.optional(v.string()),
       slots: v.object({ rate: v.boolean(), gst: v.boolean(), delivery: v.boolean(), credit: v.boolean() }),
+      summary: v.optional(callSummary),
     }),
   },
   handler: async (ctx, { callId, roundSeq, result }) => {
@@ -177,7 +184,7 @@ export const finishCall = internalMutation({
     }
     const completed = result.status === "completed";
     const deadlineAt = completed ? Date.now() + EXTRACT_DEADLINE_MS : call.deadlineAt;
-    await ctx.db.patch(callId, { ...result, statusRank: 10, deadlineAt });
+    await ctx.db.patch(callId, { ...result, ...(result.summary === undefined ? {} : { summaryState: "done" as const }), statusRank: 10, deadlineAt });
     if (completed) {
       await llmPool.enqueueAction(
         ctx,

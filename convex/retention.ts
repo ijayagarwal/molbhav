@@ -18,7 +18,7 @@ export const RECORDING_BATCH = 50;
 export const CALL_LOG_BATCH = 500;
 export const USER_BATCH = 25;
 
-/** Deletes the stored recordings and transcripts of live calls past their `purgeAt` (30 days after the call). */
+/** Deletes the stored recordings, transcripts and notes (R34) of live calls past their `purgeAt` (30 days after the call). */
 export const purgeRecordings = internalMutation({
   args: {},
   handler: async (ctx): Promise<{ purged: number }> => {
@@ -32,7 +32,7 @@ export const purgeRecordings = internalMutation({
       if (call.recordingStorageId !== undefined && (await ctx.db.system.get(call.recordingStorageId)) !== null) {
         await ctx.storage.delete(call.recordingStorageId);
       }
-      await ctx.db.patch(call._id, { recordingStorageId: undefined, transcript: undefined, purgeAt: undefined });
+      await ctx.db.patch(call._id, { recordingStorageId: undefined, transcript: undefined, summary: undefined, summaryState: undefined, purgeAt: undefined });
     }
     if (due.length === RECORDING_BATCH) await ctx.scheduler.runAfter(0, internal.retention.purgeRecordings, {});
     if (due.length > 0) console.log(JSON.stringify({ evt: "retention_recordings", purged: due.length }));

@@ -6,6 +6,7 @@
 import { NonRetryableError } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { extractBody } from "../lib/llm/extractPrompt";
+import { summaryBody } from "../lib/llm/summaryPrompt";
 import { LlmError, chatJson, llmRetryable, openaiKey, openaiModel } from "../lib/llm/openai";
 import { internalAction } from "./_generated/server";
 
@@ -49,6 +50,29 @@ export const extractQuote = internalAction({
       throw e;
     }
     JSON.parse(text); // a non-JSON answer throws here and is retried
+    return text;
+  },
+});
+
+/**
+ * One call note (R34) with the summary schema, strict JSON at the lowest reasoning effort. Returns the raw
+ * JSON text; lib/callSummary.ts parseSummary() believes it only when well shaped and strips any price. Same
+ * retry rules as extractQuote.
+ */
+export const summarizeCall = internalAction({
+  args: { transcript: v.string(), round },
+  handler: async (_ctx, a): Promise<string> => {
+    const apiKey = openaiKey(process.env);
+    if (apiKey === null) throw new NonRetryableError("openai_not_configured");
+    const body = summaryBody(openaiModel(process.env), { transcript: a.transcript, round: a.round });
+    let text: string;
+    try {
+      text = await chatJson({ apiKey, body, timeoutMs: EXTRACT_TIMEOUT_MS });
+    } catch (e) {
+      if (e instanceof LlmError && !llmRetryable(e)) throw new NonRetryableError(e.message);
+      throw e;
+    }
+    JSON.parse(text);
     return text;
   },
 });

@@ -10,11 +10,13 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { BestSoFarRibbon } from "@/components/mb/BestSoFarRibbon";
 import { CallDetail } from "@/components/mb/CallDetail";
+import { CallNoteBody } from "@/components/mb/CallNote";
 import { DealerRow, type DealerRowProps, type RowState } from "@/components/mb/DealerRow";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { StopAllButton } from "@/components/mb/StatusPill";
 import { api } from "@/convex/_generated/api";
 import { buildBoard, type BoardRow } from "@/lib/board";
+import { noteMood, noteStatus } from "@/lib/callSummary";
 import { earcons } from "@/lib/client/earcons";
 import { haptics } from "@/lib/client/haptics";
 import { usePrefs } from "@/lib/client/prefs";
@@ -166,12 +168,26 @@ export function SweepScreen({ orderId }: { orderId: string }) {
         ? parseTurns(selCall.transcript).map((x) => ({ speaker: x.speaker, text: x.text }))
         : [];
   const q = sel?.quote;
+  // R34: once the call has ended, how it ended and the note of what was said.
+  const selStatus = selCall ? noteStatus(selCall) : null;
+  const selMood = selCall?.summary ? noteMood(selCall.summary.mood) : null;
+  const note =
+    selCall && selStatus ? (
+      <CallNoteBody
+        status={{ label: t(`notes.st.${selStatus.key}` as DictKey), tone: selStatus.tone }}
+        mood={selMood ? { label: t(`notes.mood.${selMood.key}` as DictKey), tone: selMood.tone } : undefined}
+        summary={selCall.summary ? (lang === "hi" ? selCall.summary.hi : selCall.summary.en) : undefined}
+        points={selCall.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
+        placeholder={selCall.summaryState === "pending" ? t("notes.pending") : undefined}
+      />
+    ) : undefined;
   const panel = sel ? (
     <CallDetail
       meta={selCall ? `${t(`round.${selCall.round}` as DictKey)} · ${t(KIND[sel.kind].label)}` : t("call.noCallYet")}
       title={nameOf(sel)}
       player={null}
       recording={selCall && selCall.mode === "live" && selCall.hasRecording ? <CallRecording key={selCall._id} callId={selCall._id} variant="panel" durationS={selCall.durationSec} /> : undefined}
+      note={note}
       transcript={lines}
       understood={
         q
