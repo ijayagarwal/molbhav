@@ -107,8 +107,19 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 - **From the founders' first live calls today (prod, Sarvam voice):** the agent now never says a vulgar word, even one a dealer offers as a brand (it had repeated one twice); a network hold message gets only "जी।" until the dealer speaks (it had answered ~30 loops and the call hit the 4-minute limit); a rude word that only means he couldn't hear ("अबे निकम्मे, कुछ बोल ले") gets "जी, माफ़ कीजिए, आवाज़ कट गई थी।" and the last question, not the goodbye; Bolna's "are you there?" line is Hindi in both language entries (it played "Are you still on the line?" in English); the Quote prompt's opt-out goodbye ends with "नमस्ते" like every closing line. These sit as step 0 of each agent's per-reply steps, where the model follows them.
 - **The rehearsal (`pnpm eval:calls`) was missing R35's variables** (the rate ranges and per-order questions), so its agent had nothing to check a rate against; it now builds them with the live code, a test keeps every variable filled, and five dealers from today's calls joined it (hold message, vulgar "brand", can't-hear, abuse, opt-out). The RATE CHECK's ranges carry digits after the words (the model compares digits better). Result: 11/11 rehearsed dealers end as they should (7/11 before these fixes).
 - **/app/admin/agents:** a Voice choice (Sarvam · Ashutosh / ElevenLabs · Abhay) talks to that set's agents with the same script and demo order, without switching what real calls use.
-- **Deployed:** production (www.callagent.dev) and all 16 Bolna agents synced with the same ids; read back from Bolna, every ElevenLabs voice entry (base, Hindi, English) has its settings and the online check is Hindi. `pnpm bolna:check` ok (wallet ₹9,991, 0/2 calls running). 1,281 unit tests pass. Pushed to GitHub.
-- **Still open from the UI audit (P2):** a helper is working through them on a branch (SlotChecklist semantics done); the rest land in the next push.
+- **Deployed:** production (www.callagent.dev) and all 16 Bolna agents synced with the same ids; read back from Bolna, every ElevenLabs voice entry (base, Hindi, English) has its settings and the online check is Hindi. `pnpm bolna:check` ok (wallet ₹9,991, 0/2 calls running). 1,284 unit tests pass after the P2 merge. Pushed to GitHub.
+- **The UI audit's P2 list, done (second deploy the same night):**
+  - The result page: "WhatsApp पे भेजिए" sits under the winner and saving (it was at the bottom of an 8-screen page; now about 6), call notes are one card per dealer, and every "पूरी बातचीत पढ़िए" names its dealer and call for screen readers.
+  - SlotChecklist chips no longer put checkbox roles inside the row's button; their state is spoken in words.
+  - The call panel shows "हमने क्या समझा" above the transcript, and a total from an earlier call says so instead of crediting the haggle call.
+  - Hindi sentences start with "Dealer"; the "real calls aren't on for your account" card shows only on an order that ran live.
+  - Home's history rows show the site and the total (DESIGN §12.2; `orders.listMine`).
+  - The /p savings card is a real parchi. A demo saving's headline stays anonymous on purpose ("डेमो: ₹5,470 की बचत"): a public link never ties a real name to a simulated saving.
+  - Admin dates follow the page language.
+  - The shortcut toggle shows on the desk only, and the landing's desk nav links are 56 px tall.
+  - The /try DEMO tile no longer wraps to three lines, and its end card leads into the app's onboarding.
+  - Found on the way: a /try sample tapped while the session was still loading sent a signed-in visitor through Google again; now it waits for the session.
+  - Left as is: Hindi "Dealer" column headers (the copy deck keeps "dealer" in Latin script); the share sheet already showed its error (fixed earlier); the docked confirm button wraps to two lines at 360 px on the result page (minor).
 
 ### 2 Dec 2026: a note for every call (R34), calls that ask only about the order (R35), friendlier calls (R36), audit fixes
 - **Deployed:** production (www.callagent.dev) and all 16 Bolna agents synced (dev, prod and both ElevenLabs sets, same ids); `pnpm bolna:check` passes. 1,271 unit tests pass. Dev e2e test users purged. Local commits are not pushed to GitHub yet.
