@@ -31,14 +31,31 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Toggle({ label, hint, on, onChange, onLabel, offLabel }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void; onLabel: string; offLabel: string }) {
+function Toggle({
+  label,
+  hint,
+  on,
+  onChange,
+  onLabel,
+  offLabel,
+  deskOnly = false,
+}: {
+  label: string;
+  hint?: string;
+  on: boolean;
+  onChange: (v: boolean) => void;
+  onLabel: string;
+  offLabel: string;
+  /** Shown from the desk breakpoint only (keyboard shortcuts mean nothing on a phone; audit, 2 Dec 2026). */
+  deskOnly?: boolean;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="flex min-h-14 w-full items-center justify-between gap-4 border-t border-rule py-2 text-left first:border-t-0"
+      className={`${deskOnly ? "hidden lg:flex" : "flex"} min-h-14 w-full items-center justify-between gap-4 border-t border-rule py-2 text-left first:border-t-0`}
     >
       <span className="flex min-w-0 flex-col">
         <span className="text-label">{label}</span>
@@ -137,6 +154,7 @@ export function SettingsScreen() {
           <Toggle label={t("settings.sound")} on={prefs.sound} onChange={set("sound")} onLabel={t("settings.on")} offLabel={t("settings.off")} />
           <Toggle label={t("settings.spoken")} on={prefs.spokenResult} onChange={set("spokenResult")} onLabel={t("settings.on")} offLabel={t("settings.off")} />
           <Toggle
+            deskOnly
             label={t("shortcuts.toggle")}
             hint={t("settings.shortcutsHint")}
             on={prefs.shortcuts}

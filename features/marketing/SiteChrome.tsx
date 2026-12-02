@@ -28,19 +28,19 @@ export function SiteHeader({ lang, t, sections = false, dealerCta = true }: { la
       </Link>
       {sections ? (
         <nav aria-label={t["brand.name"]} className="hidden items-center gap-6 lg:flex">
-          <a href="#how" className="text-label text-ink underline-offset-4 hover:underline">
+          <a href="#how" className={NAV_LINK}>
             {t["landing.howTitle"]}
           </a>
-          <a href="#hear" className="text-label text-ink underline-offset-4 hover:underline">
+          <a href="#hear" className={NAV_LINK}>
             {t["landing.navHear"]}
           </a>
-          <a href="#rules" className="text-label text-ink underline-offset-4 hover:underline">
+          <a href="#rules" className={NAV_LINK}>
             {t["landing.honestTitle"]}
           </a>
-          <a href="#dealers" className="text-label text-ink underline-offset-4 hover:underline">
+          <a href="#dealers" className={NAV_LINK}>
             {t["landing.navDealers"]}
           </a>
-          <a href="#faq" className="text-label text-ink underline-offset-4 hover:underline">
+          <a href="#faq" className={NAV_LINK}>
             {t["landing.navFaq"]}
           </a>
         </nav>
@@ -73,6 +73,8 @@ export function SiteHeader({ lang, t, sections = false, dealerCta = true }: { la
   );
 }
 
+/** The desk header's section links: the same text, with a 56 px tall hit area (audit, 2 Dec 2026: they were 22 px). */
+const NAV_LINK = "inline-flex min-h-14 items-center text-label text-ink underline-offset-4 hover:underline";
 const FOOTER_LINK = "inline-flex min-h-14 items-center px-2 text-label text-ink underline underline-offset-4";
 
 /** `linkedin`: the founder's LinkedIn profile in the contact line (the landing page only). */
