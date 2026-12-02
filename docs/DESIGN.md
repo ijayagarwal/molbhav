@@ -423,7 +423,7 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `dial.queueTimeout` | समय पर लाइन नहीं मिली | No free line in time |
 | `dial.roundClosed` | ज़रूरत नहीं पड़ी | Not needed any more |
 | `haggle.skipped` | मोलभाव के लिए 2 पक्के रेट चाहिए | Bargaining needs 2 confirmed quotes |
-| `placed.notReached` | dealer से बात नहीं हो पाई | Couldn't reach the dealer |
+| `placed.notReached` | Dealer से बात नहीं हो पाई | Couldn't reach the dealer |
 | `haggle.title` | मोलभाव राउंड | Bargaining round |
 | `haggle.honest` | सिर्फ असली रेट बताया, नाम नहीं | Only real quotes shared, never names |
 | `match.title` | आपके dealer को मौका | Your dealer's chance |
@@ -443,12 +443,12 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `rec.loading` | रिकॉर्डिंग खुल रही है… | Opening the recording… |
 | `rec.error` | रिकॉर्डिंग नहीं चल पाई · फिर से चलाइए | The recording didn't play · try again |
 | `share.full` / `share.savings` / `share.munshi` | पूरी पर्ची / सिर्फ बचत / मुंशी के लिए | Full parchi / Savings only / For the munshi |
-| `placed.confirming` | dealer से पक्का कर रहे हैं | Confirming with the dealer |
+| `placed.confirming` | Dealer से पक्का कर रहे हैं | Confirming with the dealer |
 | `placed.undo` | रद्द करना है? | Cancel? |
 | `placed.title` | ऑर्डर पक्का | Order confirmed |
-| `placed.termsChanged` | dealer ने शर्तें बदलीं · अगला सबसे सस्ता देखिए | The dealer changed terms · see the next cheapest |
-| `result.setAsideDeclined` | dealer ने मना किया · अगला सबसे सस्ता देखिए | The dealer said no · see the next cheapest |
-| `result.setAsideNotReached` | dealer से बात नहीं हो पाई · अगला सबसे सस्ता देखिए | Couldn't reach the dealer · see the next cheapest |
+| `placed.termsChanged` | Dealer ने शर्तें बदलीं · अगला सबसे सस्ता देखिए | The dealer changed terms · see the next cheapest |
+| `result.setAsideDeclined` | Dealer ने मना किया · अगला सबसे सस्ता देखिए | The dealer said no · see the next cheapest |
+| `result.setAsideNotReached` | Dealer से बात नहीं हो पाई · अगला सबसे सस्ता देखिए | Couldn't reach the dealer · see the next cheapest |
 | `placed.chooseAnother` | अगला सबसे सस्ता देखिए | See the next cheapest |
 | `result.placeFailed` | ऑर्डर नहीं हो पाया · फिर से कोशिश कीजिए | Couldn't place this order · please try again |
 | `error.pageTitle` | ये पेज नहीं खुल पाया | This page couldn't open |
@@ -483,7 +483,7 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `onboarding.addressLabel` | आपका पता | Your address |
 | `onboarding.addressPlaceholder` | जैसे: प्लॉट 12, सेक्टर 5, मानसरोवर, जयपुर | e.g. Plot 12, Sector 5, Mansarovar, Jaipur |
 | `onboarding.addressInvalid` | पूरा पता लिखिए (कम से कम 6 अक्षर) | Type the full address (at least 6 characters) |
-| `onboarding.privacy` | हम आपका नाम, नंबर, पता, Google email और ऑर्डर रखते हैं ताकि dealers से रेट ला सकें और आपसे बात कर सकें। आपकी आवाज़ की रिकॉर्डिंग नहीं रखी जाती। dealer कॉल की रिकॉर्डिंग 30 दिन में मिट जाती है। | We keep your name, number, address, Google email and orders to get rates from dealers and to talk to you. Your voice clips are never stored. Dealer call recordings are deleted after 30 days. |
+| `onboarding.privacy` | हम आपका नाम, नंबर, पता, Google email और ऑर्डर रखते हैं ताकि dealers से रेट ला सकें और आपसे बात कर सकें। आपकी आवाज़ की रिकॉर्डिंग नहीं रखी जाती। Dealer कॉल की रिकॉर्डिंग 30 दिन में मिट जाती है। | We keep your name, number, address, Google email and orders to get rates from dealers and to talk to you. Your voice clips are never stored. Dealer call recordings are deleted after 30 days. |
 | `pending.saved` | आपकी जानकारी मिल गई। | We have your details. |
 | `pending.title` | धन्यवाद, {name} जी | Thank you, {name} |
 | `pending.body` | हमारी टीम आपकी जानकारी देखकर ऐप चालू करेगी। अक्सर कुछ घंटों में। ज़रूरत हुई तो हम आपके WhatsApp नंबर पर बात करेंगे। | Our team will look at your details and switch the app on, usually within a few hours. If we need to, we'll talk to you on your WhatsApp number. |
@@ -502,7 +502,7 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `settings.profile` | आपकी जानकारी | Your details |
 | `settings.editProfile` | जानकारी बदलिए | Change details |
 | `settings.adminPanel` | एडमिन पैनल खोलिए | Open the admin panel |
-| `settings.sharePhone` | dealer को मेरा नंबर दे सकते हैं | Dealers may get my number |
+| `settings.sharePhone` | Dealer को मेरा नंबर दे सकते हैं | Dealers may get my number |
 | `settings.sharePhoneHint` | कॉल पे dealer पूछे तो AI आपका पक्का नंबर बता देगा। बंद हो तो कहेगा कि ऑर्डर पक्का होते ही आप खुद बात करेंगे। | If a dealer asks on a call, the AI gives your verified number. Off: it says you'll call once the order is final. |
 | `confirm.askGrade` | कौन सा ग्रेड? | Which grade? |
 | `confirm.askCementType` | सीमेंट का टाइप? | Which cement type? |
