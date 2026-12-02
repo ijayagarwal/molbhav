@@ -5,7 +5,7 @@
 // Then the SIM sweep with the fictional DEMO dealers, built from the real board (lib/board.ts) and DealerRows.
 // Then the winner's parchi, stamped "DEMO · काल्पनिक dealers", with NO savings tally (there is no regular
 // dealer to measure against), the other rates, and the end card: "अपने असली dealers का रेट चाहिए?" with the
-// waitlist and, when the team number is set, WhatsApp. No share link and no live mode exist here.
+// app's onboarding (the pilot's way in, R26) and, when the team number is set, WhatsApp. No share link and no live mode exist here.
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
@@ -193,7 +193,7 @@ export function TryConfirm({ order }: { order: SandboxOrder }) {
         facts={[
           { label: t("confirm.by"), value: DELIVER_BY[(order.deliverBy ?? "flexible") as DeliverBy][lang] },
           { label: t("confirm.credit"), value: order.creditDaysWanted ? t("confirm.creditDays", { n: order.creditDaysWanted }) : t("confirm.cash") },
-          { label: t("badge.demo"), value: t("demo.watermark") },
+          { label: t("badge.demo"), value: t("try.demoDealers") },
         ]}
       />
       {failed ? (
@@ -371,11 +371,13 @@ export function TryRunView({ data, now }: { data: FunctionReturnType<typeof api.
           {t("try.end")}
         </h2>
         <p className="text-body-lg">{t("try.endBody")}</p>
+        {/* Everyone here is signed in (a sandbox order needs a session): the pilot's way in is the app's own
+            onboarding, which the founders approve (R26), not the landing waitlist (audit, 2 Dec 2026). */}
         <Link
-          href="/?home#waitlist"
+          href="/app"
           className="press-paint inline-flex min-h-16 items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-5 font-display text-title-2 text-ink shadow-paint"
         >
-          {t("try.join")}
+          {t("try.toApp")}
           <NextBold aria-hidden="true" className="size-5" />
         </Link>
         <WhatsAppLink text={t("try.whatsappText")} label={t("try.whatsapp")} variant="onInk" className="justify-center" />
