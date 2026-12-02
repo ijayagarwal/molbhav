@@ -61,17 +61,17 @@ describe("ownership", () => {
   test("listMine gives Home each order's site area and the total of the offer its result shows", async () => {
     const { t, asA, ids } = await setup();
     const quoteId = await t.run(async (ctx) => {
-      const site = await ctx.db.insert("sites", { contractorId: ids.contractorA, name: "मानसरोवर", city: "Jaipur", area: "Mansarovar", isDefault: true });
+      const site = await ctx.db.insert("sites", { contractorId: ids.contractorA, name: "मानसरोवर", city: "Jaipur", area: "mansarovar", isDefault: true });
       const q = (await ctx.db.query("quotes").withIndex("by_order", (x) => x.eq("orderId", ids.order)).first())!;
       await ctx.db.patch(q._id, { landed: { ...EMPTY_LANDED, total: 19620000 } });
       await ctx.db.patch(ids.order, { siteId: site, status: "ready", winningQuoteId: q._id });
       return q._id;
     });
     const [row] = await asA.query(api.orders.listMine, {});
-    expect(row).toMatchObject({ siteArea: "Mansarovar", totalPaise: 19620000 });
+    expect(row).toMatchObject({ siteArea: "mansarovar", totalPaise: 19620000 });
     // Before a result there is no total.
     await t.run((ctx) => ctx.db.patch(ids.order, { status: "sweeping", winningQuoteId: undefined }));
-    expect((await asA.query(api.orders.listMine, {}))[0]).toMatchObject({ siteArea: "Mansarovar", totalPaise: null });
+    expect((await asA.query(api.orders.listMine, {}))[0]).toMatchObject({ siteArea: "mansarovar", totalPaise: null });
     // Placing shows the offer being placed.
     await t.run((ctx) => ctx.db.patch(ids.order, { status: "placed", placedQuoteId: quoteId }));
     expect((await asA.query(api.orders.listMine, {}))[0]).toMatchObject({ totalPaise: 19620000 });
