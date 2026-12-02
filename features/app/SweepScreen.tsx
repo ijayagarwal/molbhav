@@ -250,6 +250,7 @@ export function SweepScreen({ orderId }: { orderId: string }) {
 
   return (
     <AppFrame
+      wide
       mode={order.mode}
       back={back}
       title={title}
@@ -268,14 +269,17 @@ export function SweepScreen({ orderId }: { orderId: string }) {
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>
-      <div className="flex items-start justify-between gap-4">
+      {/* Phone: the top bar carries the title and badge, so this row is desk-only and the heading stays for
+          screen readers without leaving an empty band under the top bar (audit, 2 Dec 2026). */}
+      <h1 className="sr-only lg:hidden">{title}</h1>
+      <div className="hidden items-start justify-between gap-4 lg:flex">
         <div className="flex flex-col gap-1">
-          <span className="hidden items-center gap-2 text-meta text-ink-2 lg:flex">
+          <span className="flex items-center gap-2 text-meta text-ink-2">
             <ModeBadge mode={order.mode} label={order.mode === "sim" ? t("badge.demo") : t("badge.live")} />
           </span>
-          <h1 className="font-display text-title-1 max-lg:sr-only">{title}</h1>
+          <h1 className="font-display text-title-1">{title}</h1>
         </div>
-        <span className="hidden lg:block">{stop}</span>
+        <span>{stop}</span>
       </div>
 
       {progressBar}

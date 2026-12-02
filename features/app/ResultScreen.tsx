@@ -112,14 +112,14 @@ export function ResultScreen({ orderId }: { orderId: string }) {
 
   if (order === undefined || (order && data === undefined)) {
     return (
-      <AppFrame back={back} title={t("result.title")} phoneDock={null}>
+      <AppFrame back={back} title={t("result.barTitle")} phoneDock={null}>
         <OrderLoading />
       </AppFrame>
     );
   }
   if (order === null || !data || !view) {
     return (
-      <AppFrame back={back} title={t("result.title")} phoneDock={null}>
+      <AppFrame back={back} title={t("result.barTitle")} phoneDock={null}>
         <OrderMissing />
       </AppFrame>
     );
@@ -166,6 +166,8 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     : [];
 
   const s = view.savings;
+  /** A result that isn't simply "the cheapest of several": only one quote, or the regular dealer is cheapest. */
+  const special = Boolean(s?.regularIsCheapest) || view.onlyOne;
   const regular = view.regular;
   const regularStanding = regular ? view.ranked.find((q) => q.dealerId === regular.dealerId) : undefined;
 
@@ -189,7 +191,7 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   ) : null;
 
   return (
-    <AppFrame back={back} title={t("result.title")} deskDock={false} hasCommitAction phoneDock={confirmButton} mode={data.order.mode}>
+    <AppFrame back={back} title={special || !winner ? t("result.barTitle") : t("result.title")} deskDock={false} hasCommitAction phoneDock={confirmButton} mode={data.order.mode}>
       {data.order.termsChangedQuoteIds.length > 0 ? (
         <p role="alert" className="rounded-card border-[1.5px] border-lal bg-card px-4 py-3 text-label text-lal">
           {t(SET_ASIDE_NOTICE[data.order.setAsideReason ?? "terms_changed"])}
@@ -200,10 +202,13 @@ export function ResultScreen({ orderId }: { orderId: string }) {
           {typeof placeFailed === "object" ? t("result.callHours", { start: hourLabel(placeFailed.start, lang), end: hourLabel(placeFailed.end, lang) }) : t("result.placeFailed")}
         </p>
       ) : null}
-      {/* Phone: the top bar already says "सबसे सस्ता" with DEMO, so this row shows only for the special states. */}
-      <div className={`flex items-center justify-between gap-3 ${s?.regularIsCheapest || view.onlyOne ? "" : "max-lg:sr-only"}`}>
-        <h1 className="font-display text-title-1">{s?.regularIsCheapest ? t("result.regularCheapest") : view.onlyOne ? t("result.onlyOne") : t("result.title")}</h1>
-        <ModeBadge mode={data.order.mode} label={data.order.mode === "sim" ? t("badge.demo") : t("badge.live")} />
+      {/* Phone: the top bar carries the title and DEMO. It says "सबसे सस्ता" only when that is the whole story;
+          the special states show their own heading here, and the badge stays in the top bar (audit, 2 Dec 2026). */}
+      <div className={`flex items-center justify-between gap-3 ${special && winner ? "" : "max-lg:sr-only"}`}>
+        <h1 className="font-display text-title-1">{!winner ? t("result.barTitle") : s?.regularIsCheapest ? t("result.regularCheapest") : view.onlyOne ? t("result.onlyOne") : t("result.title")}</h1>
+        <span className="max-lg:hidden">
+          <ModeBadge mode={data.order.mode} label={data.order.mode === "sim" ? t("badge.demo") : t("badge.live")} />
+        </span>
       </div>
 
       {winner && wq ? (
@@ -339,6 +344,9 @@ export function ResultScreen({ orderId }: { orderId: string }) {
                   recording={
                     live && call.hasRecording ? (
                       <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
+                    ) : live && call.transcript ? (
+                      // Say why there is no player: an opt-out deletes the dealer's recordings (R15), the words stay (R36).
+                      <p className="text-meta text-ink-2">{t(call.outcome === "opted_out" ? "notes.recOptedOut" : "notes.recPending")}</p>
                     ) : !live && call.status === "completed" ? (
                       <p className="text-meta text-ink-3">{t("notes.demoNoRec")}</p>
                     ) : undefined

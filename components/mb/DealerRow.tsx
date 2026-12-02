@@ -194,19 +194,21 @@ export function DealerRow(p: DealerRowProps) {
                 <PhoneBold className="size-4" />
               </m.span>
             ) : null}
-            <span className="truncate font-display text-label">{p.name}</span>
+            <span title={p.name} className="line-clamp-2 break-words font-display text-label">{p.name}</span>
           </span>
-          {/* The second line stays inside the Dealer cell (72 px rows): the flag keeps its width and only
-              truncates if the cell is narrower than it; the line text (flex-basis 0) takes what is left. A
-              shrink-0 flag used to run under the Status pill. */}
-          <span className="flex min-w-0 items-center gap-1.5">
+          {/* The second line stays inside the Dealer cell: the flag keeps its width and only truncates if the
+              cell is narrower than it; the line text (flex-basis 0) takes what is left and wraps to a second line
+              rather than cutting the key note (audit, 2 Dec 2026). A shrink-0 flag used to run under the Status pill. */}
+          <span className="flex min-w-0 items-start gap-1.5">
             {p.badge ? <span className="shrink-0 rounded-parchi border border-ink px-1.5 text-meta">{p.badge}</span> : null}
             {flagInline ? (
               <span title={p.note} className="min-w-0 truncate rounded-parchi border border-lal px-1.5 text-meta text-lal">
                 {p.note}
               </span>
             ) : null}
-            <span className="min-w-0 flex-1 basis-0 truncate text-meta text-ink-2">{second}</span>
+            <span title={typeof second === "string" ? second : undefined} className="line-clamp-2 min-w-0 flex-1 basis-0 break-words text-meta text-ink-2">
+              {second}
+            </span>
           </span>
         </div>
         <div role={cellRole} className="min-w-0">

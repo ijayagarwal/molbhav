@@ -74,6 +74,8 @@ interface ShellProps {
   deskDock?: ReactNode;
   /** The selected call's panel. */
   panel?: ReactNode;
+  /** Desk: the main column takes the full width between rail and panel (the sweep ledger, as in Desk.html). */
+  wide?: boolean;
   panelOpen: boolean;
   onClosePanel: () => void;
   closeLabel: string;
@@ -114,7 +116,7 @@ function keepTabInside(e: KeyboardEvent, root: HTMLElement) {
   }
 }
 
-export function AppShell({ topBar, rail, bahi, children, phoneDock, deskDock, panel, panelOpen, onClosePanel, closeLabel, panelLabel, navLabel, returnFocusRef }: ShellProps) {
+export function AppShell({ topBar, rail, bahi, children, phoneDock, deskDock, panel, wide = false, panelOpen, onClosePanel, closeLabel, panelLabel, navLabel, returnFocusRef }: ShellProps) {
   // From 1280 px the panel is docked: no drawer state. Narrowing the window later must not pop a stale drawer open.
   const docked = useMedia("(min-width: 1280px)");
   const drawer = panelOpen && !docked;
@@ -169,7 +171,9 @@ export function AppShell({ topBar, rail, bahi, children, phoneDock, deskDock, pa
 
       <div inert={drawer} className="flex min-w-0 flex-col lg:h-dvh lg:overflow-y-auto">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-rule bg-paper px-4 lg:hidden">{topBar}</header>
-        <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-4 pb-[calc(224px+env(safe-area-inset-bottom))] pt-4 lg:max-w-[760px] lg:px-6 lg:pb-6 lg:pt-6 2xl:max-w-[840px]">
+        <main
+          className={`mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-4 px-4 pb-[calc(224px+env(safe-area-inset-bottom))] pt-4 lg:px-6 lg:pb-6 lg:pt-6 ${wide ? "lg:max-w-[1040px] lg:px-8" : "lg:max-w-[760px] 2xl:max-w-[840px]"}`}
+        >
           {children}
         </main>
         {deskDock ? <div className="sticky bottom-0 hidden border-t border-rule bg-paper lg:block">{deskDock}</div> : null}

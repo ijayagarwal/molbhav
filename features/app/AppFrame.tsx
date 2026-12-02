@@ -59,9 +59,11 @@ interface Props {
   hasCommitAction?: boolean;
   /** The order's mode, for the top bar's badge: DEMO in sim, LIVE when real calls go out (never DEMO on a live order). */
   mode?: "sim" | "live";
+  /** Desk: a full-width main column (the sweep ledger). */
+  wide?: boolean;
 }
 
-export function AppFrame({ children, back, title, phoneDock, deskDock = true, panel, panelOpen = false, onClosePanel, panelLabel, returnFocusRef, hasCommitAction = false, mode = "sim" }: Props) {
+export function AppFrame({ children, back, title, phoneDock, deskDock = true, panel, panelOpen = false, onClosePanel, panelLabel, returnFocusRef, hasCommitAction = false, mode = "sim", wide = false }: Props) {
   const { t, lang } = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -256,6 +258,7 @@ export function AppFrame({ children, back, title, phoneDock, deskDock = true, pa
       closeLabel={t("panel.close")}
       panelLabel={panelLabel ?? t("brand.name")}
       returnFocusRef={returnFocusRef}
+      wide={wide}
     >
       {children}
     </AppShell>
