@@ -53,6 +53,8 @@ const KIND: Record<BoardRow["kind"], { state: RowState; label: DictKey }> = {
   failed: { state: "cancelled", label: "status.failed" },
   held: { state: "held", label: "status.matchLater" },
   notComparable: { state: "notComparable", label: "status.notComparable" },
+  reading: { state: "reading", label: "status.reading" },
+  noQuote: { state: "noQuote", label: "status.noQuote" },
 };
 const SWEEPING: ReadonlySet<string> = new Set(["confirmed", "sweeping", "haggling", "matching"]);
 

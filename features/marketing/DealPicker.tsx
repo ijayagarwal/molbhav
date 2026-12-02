@@ -36,8 +36,8 @@ export function DealPicker({ deals, labels }: DealPickerProps) {
   };
 
   const step = (n: number, label: string) => (
-    <span className="flex items-center gap-2 font-mono text-meta uppercase tracking-[0.12em] text-ink-2">
-      <span className="text-neel">{`0${n}`}</span>
+    <span className="mb-caps flex items-center gap-2 text-meta font-semibold text-ink-2">
+      <span className="font-mono text-neel">{`0${n}`}</span>
       {label}
     </span>
   );

@@ -26,17 +26,23 @@ export function ShareSheet({ orderId, open, onClose }: { orderId: Id<"orders">; 
   const [mode, setMode] = useState<Mode | null>(null);
   const [link, setLink] = useState<{ url: string; file: File | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const pick = async (m: Mode) => {
     setMode(m);
     setBusy(true);
     setLink(null);
+    setFailed(false);
     try {
       const publicId = await create({ orderId, mode: m });
       const url = `${window.location.origin}/p/${publicId}`;
       // Fetch the PNG now, so the share happens inside the next tap (navigator.share needs a fresh gesture).
       const png = await fetch(`/p/${publicId}/parchi.png`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
       setLink({ url, file: png ? new File([png], "molbhav-parchi.png", { type: "image/png" }) : null });
+    } catch {
+      // The link couldn't be made (offline, a slow server): say so and let them tap the option again (audit).
+      setFailed(true);
+      setMode(null);
     } finally {
       setBusy(false);
     }
@@ -71,6 +77,11 @@ export function ShareSheet({ orderId, open, onClose }: { orderId: Id<"orders">; 
           </button>
         ))}
       </div>
+      {failed ? (
+        <p role="alert" className="text-label text-lal">
+          {t("share.failed")}
+        </p>
+      ) : null}
       <PrimaryButton onClick={() => void send()} disabled={!link || busy} aria-busy={busy}>
         {busy ? t("share.making") : t("share.send")}
       </PrimaryButton>

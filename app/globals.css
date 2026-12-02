@@ -232,6 +232,18 @@
 
 /* ── Landing (DESIGN §21.1, R33): light from the first screen, no dark bands. A key phrase sits in a haldi box with
    an ink border and the painted shadow, like a stamp on a parchi; it repeats per line when it wraps. ── */
+/* Small caps labels (eyebrows, step labels): uppercase and letter-spacing only for Latin; spacing breaks the
+   joined Devanagari line, and Hindi has no case (audit, 2 Dec 2026). */
+.mb-caps {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+:lang(hi) .mb-caps,
+.mb-caps:lang(hi) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 .mb-mark {
   /* A fitted block: the display face's inline box is too tall for a tight stamp. Wraps inside on narrow screens. */
   display: inline-block;

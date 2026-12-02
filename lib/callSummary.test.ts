@@ -56,7 +56,24 @@ describe("parseSummary", () => {
 });
 
 describe("simSummary", () => {
-  const facts = { deliveryBy: "tomorrow_morning", creditDays: 15, billType: "pakka", weightBasis: "kanta" };
+  const facts = {
+    deliveryBy: "tomorrow_morning",
+    creditDays: 15,
+    billType: "pakka",
+    weightBasis: "kanta",
+    deliveryCharge: 0,
+    unloadingCharge: 600,
+    readBackConfirmed: true,
+    lines: [{ gstMode: "extra", inStock: "yes" }],
+  };
+  it("says what an incomplete quote left out, so it agrees with 'needs checking' (audit)", () => {
+    const s = simSummary({ kind: "quoted", facts: { ...facts, deliveryCharge: undefined, unloadingCharge: undefined, readBackConfirmed: false, lines: [{ gstMode: "unknown", inStock: "yes" }] }, saidFinal: false }, "quote")!;
+    expect(s.mood).toBe("neutral");
+    expect(s.hi).toContain("GST, भाड़ा, उतराई");
+    expect(s.en).toContain("didn't say: GST, delivery charge, unloading");
+    expect(s.en).toContain("no clear yes");
+    expect(mentionsPrice(s.hi) || mentionsPrice(s.en)).toBe(false);
+  });
   it("writes a quote call's note from the persona's terms, never a price", () => {
     const s = simSummary({ kind: "quoted", facts, saidFinal: false }, "quote")!;
     expect(s.source).toBe("sim");

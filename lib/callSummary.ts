@@ -118,6 +118,28 @@ export interface SimFacts {
   creditDays?: number;
   billType: string;
   weightBasis: string;
+  /** Rupees; undefined = not said. */
+  deliveryCharge?: number;
+  unloadingCharge?: number;
+  readBackConfirmed?: boolean;
+  lines?: { gstMode: string; inStock: string }[];
+}
+
+/** What a quote left out, in plain words (never a price), so the note agrees with the board's "needs checking". */
+function missingParts(f: SimFacts, hasSteel: boolean): { hi: string[]; en: string[] } {
+  const hi: string[] = [];
+  const en: string[] = [];
+  const add = (h: string, e: string) => {
+    hi.push(h);
+    en.push(e);
+  };
+  if ((f.lines ?? []).some((l) => l.inStock === "partial" || l.inStock === "no")) add("पूरा स्टॉक", "full stock");
+  if ((f.lines ?? []).some((l) => l.gstMode === "unknown")) add("GST", "GST");
+  if (f.deliveryCharge === undefined) add("भाड़ा", "delivery charge");
+  if (f.unloadingCharge === undefined) add("उतराई", "unloading");
+  if (f.billType !== "pakka") add("पक्का बिल", "GST bill");
+  if (hasSteel && f.weightBasis === "unknown") add("तौल", "weighing");
+  return { hi, en };
 }
 
 const DELIVERY: Record<string, SummaryPoint> = {
@@ -143,25 +165,25 @@ function factPoints(f: SimFacts): SummaryPoint[] {
  * A demo call's note, from what its persona did. Null for an unanswered call (its status line says enough).
  * Never names a price: the parchi shows the totals code computed.
  */
-export function simSummary(out: SimOutcome, round: SimRound, opts: { followUp?: boolean } = {}): CallSummary | null {
+export function simSummary(out: SimOutcome, round: SimRound, opts: { followUp?: boolean; hasSteel?: boolean } = {}): CallSummary | null {
   const note = (hi: string, en: string, points: SummaryPoint[], mood: Mood, reason: NoQuoteReason): CallSummary => ({ hi, en, points, mood, reason, source: "sim" });
   switch (out.kind) {
     case "no_answer":
       return null;
     case "declined":
       return out.reason === "no_stock"
-        ? note("dealer ने फ़ोन उठाया और बताया कि ये सामान अभी स्टॉक में नहीं है। आराम से बात हुई।", "The dealer picked up and said this material is not in stock right now. A polite call.", [], "neutral", "no_stock")
-        : note("dealer ने इस ऑर्डर के लिए रेट देने से मना कर दिया।", "The dealer declined to quote for this order.", [], "neutral", "declined");
+        ? note("Dealer ने फ़ोन उठाया और बताया कि ये सामान अभी स्टॉक में नहीं है। आराम से बात हुई।", "The dealer picked up and said this material is not in stock right now. A polite call.", [], "neutral", "no_stock")
+        : note("Dealer ने इस ऑर्डर के लिए रेट देने से मना कर दिया।", "The dealer declined to quote for this order.", [], "neutral", "declined");
     case "callback":
       return note(
-        `dealer उस वक़्त व्यस्त थे और ${out.whenText} कॉल करने को कहा।`,
+        `Dealer उस वक़्त व्यस्त थे और ${out.whenText} कॉल करने को कहा।`,
         "The dealer was busy and asked us to call back later.",
         [{ hi: `दोबारा कॉल: ${out.whenText}`, en: "Asked for a call back later" }],
         "busy",
         "callback",
       );
     case "confirmed":
-      return note("dealer ने ऑर्डर की सारी शर्तें दोहराकर पक्की कीं।", "The dealer went over every term of the order and confirmed it.", [], "friendly", "none");
+      return note("Dealer ने ऑर्डर की सारी शर्तें दोहराकर पक्की कीं।", "The dealer went over every term of the order and confirmed it.", [], "friendly", "none");
     case "terms_changed":
       return note("कॉन्फ़र्म कॉल पर dealer ने पहले बताई शर्तें बदल दीं, इसलिए ऑर्डर पक्का नहीं हुआ।", "On the confirm call the dealer changed the terms given earlier, so the order was not confirmed.", [], "neutral", "other");
     case "matched":
@@ -193,13 +215,31 @@ export function simSummary(out: SimOutcome, round: SimRound, opts: { followUp?: 
           "none",
         );
       }
-      return note(
-        "dealer ने फ़ोन उठाया, स्टॉक होने की बात कही और पूरा रेट बताया: GST, भाड़ा और उतराई समेत। रेट दोहराकर पक्का किया गया।",
-        "The dealer picked up, said the material is in stock and gave the full rate with GST, delivery and unloading. The rate was read back and confirmed.",
-        factPoints(out.facts),
-        "friendly",
-        "none",
-      );
+      // Say what was missing, so the note agrees with the board's "needs checking" (audit, 2 Dec 2026).
+      const miss = missingParts(out.facts, opts.hasSteel ?? true);
+      const confirmed = out.facts.readBackConfirmed !== false;
+      if (miss.hi.length === 0 && confirmed) {
+        return note(
+          "Dealer ने फ़ोन उठाया, स्टॉक होने की बात कही और पूरा रेट बताया: GST, भाड़ा और उतराई समेत। रेट दोहराकर पक्का किया गया।",
+          "The dealer picked up, said the material is in stock and gave the full rate with GST, delivery and unloading. The rate was read back and confirmed.",
+          factPoints(out.facts),
+          "friendly",
+          "none",
+        );
+      }
+      const hi = [
+        "Dealer ने फ़ोन उठाया और रेट बताया",
+        miss.hi.length > 0 ? `, पर ये नहीं बताया: ${miss.hi.join(", ")}।` : "।",
+        confirmed ? "" : " रेट दोहराने पर साफ़ हाँ नहीं मिली।",
+        " इसलिए ये रेट अभी तुलना में नहीं गिना गया।",
+      ].join("");
+      const en = [
+        "The dealer picked up and gave a rate",
+        miss.en.length > 0 ? `, but didn't say: ${miss.en.join(", ")}.` : ".",
+        confirmed ? "" : " There was no clear yes when the rate was read back.",
+        " So this rate isn't counted in the comparison yet.",
+      ].join("");
+      return note(hi, en, factPoints(out.facts), "neutral", "none");
     }
   }
 }

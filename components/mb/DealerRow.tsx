@@ -29,7 +29,9 @@ export type RowState =
   | "declined"
   | "cancelled"
   | "held"
-  | "notComparable";
+  | "notComparable"
+  | "reading"
+  | "noQuote";
 
 export interface DealerRowProps {
   layout: "phone" | "desk";
@@ -68,7 +70,7 @@ export interface DealerRowProps {
   tabStop?: boolean;
 }
 
-const IN_CALL: ReadonlySet<RowState> = new Set(["ringing", "talking", "haggling", "matchCall"]);
+const IN_CALL: ReadonlySet<RowState> = new Set(["ringing", "talking", "haggling", "matchCall", "reading"]);
 const TALKING: ReadonlySet<RowState> = new Set(["talking", "haggling", "matchCall"]);
 
 function pillKind(p: DealerRowProps): PillKind {
@@ -110,7 +112,7 @@ function TotalCell({ p, swipe }: { p: DealerRowProps; swipe: boolean }) {
   );
 }
 
-const ENDED_ICON: Partial<Record<RowState, typeof XBold>> = { noAnswer: XBold, busy: BusyBold, callback: ClockBold, declined: DeclinedBold, cancelled: StopBold };
+const ENDED_ICON: Partial<Record<RowState, typeof XBold>> = { noAnswer: XBold, busy: BusyBold, callback: ClockBold, declined: DeclinedBold, cancelled: StopBold, noQuote: XBold };
 
 function Body({ p }: { p: DealerRowProps }) {
   const timer = p.elapsedS !== undefined ? `${Math.floor(p.elapsedS / 60)}:${String(p.elapsedS % 60).padStart(2, "0")}` : null;

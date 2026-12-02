@@ -30,6 +30,7 @@ export function Onboarding({ googleName }: { googleName: string | null }) {
   const [address, setAddress] = useState("");
   const [touched, setTouched] = useState({ phone: false, address: false });
   const [consent, setConsent] = useState(false);
+  const [consentMissed, setConsentMissed] = useState(false);
   const [area, setArea] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -176,17 +177,33 @@ export function Onboarding({ googleName }: { googleName: string | null }) {
           <div className="flex flex-col gap-3 rounded-card border border-rule bg-card p-4">
             <p className="text-body text-ink-2">{t("onboarding.privacy")}</p>
             <label className="flex min-h-14 cursor-pointer items-center gap-3 text-label">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-6 accent-ink" />
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked) setConsentMissed(false);
+                }}
+                aria-invalid={consentMissed}
+                aria-describedby={consentMissed ? "ob-consent-err" : undefined}
+                className="size-6 accent-ink"
+              />
               {t("onboarding.consent")}
             </label>
+            {consentMissed ? (
+              <p id="ob-consent-err" role="alert" className="text-label text-lal">
+                {t("onboarding.consentNeeded")}
+              </p>
+            ) : null}
           </div>
           <div className="mt-auto grid grid-cols-[auto_1fr] gap-3">
             <SecondaryButton onClick={() => setStep(1)}>{t("onboarding.back")}</SecondaryButton>
+            {/* Always tappable (audit, 2 Dec 2026): a tap shows what is missing instead of a silent grey button. */}
             <PrimaryButton
-              disabled={!detailsReady}
               onClick={() => {
                 setTouched({ phone: true, address: true });
                 if (detailsReady) setStep(3);
+                else setConsentMissed(!consent);
               }}
             >
               {t("onboarding.next")}

@@ -575,6 +575,27 @@ describe("haggle and match", () => {
   });
 });
 
+describe("after a result (audit, 2 Dec 2026)", () => {
+  test("reopen sends a ready order back to choosing dealers for a fresh round; a ready order can be closed", async () => {
+    const { t, as, orderId, dealer } = await setup();
+    await as.mutation(api.sweep.start, { orderId, mode: "sim", dealerIds: BOOK.map((p) => dealer[p]) });
+    await runAll(t);
+    const ready = await snapshot(t, orderId);
+    expect(ready.order.status).toBe("ready");
+    expect(await as.mutation(api.sweep.reopen, { orderId })).toBe(true);
+    const reopened = await snapshot(t, orderId);
+    expect(reopened.order).toMatchObject({ status: "confirmed", roundSeq: ready.order.roundSeq + 1 });
+    expect(reopened.order.winningQuoteId).toBeUndefined();
+    expect(await as.mutation(api.sweep.reopen, { orderId })).toBe(false); // not ready any more
+    const again = await as.mutation(api.sweep.start, { orderId, mode: "sim", dealerIds: BOOK.map((p) => dealer[p]) });
+    expect(again.callIds.length).toBeGreaterThan(0);
+    await runAll(t);
+    expect((await snapshot(t, orderId)).order.status).toBe("ready");
+    await as.mutation(api.orders.cancel, { orderId });
+    expect((await snapshot(t, orderId)).order.status).toBe("cancelled");
+  });
+});
+
 describe("place and confirm (§6.7)", () => {
   async function readyDemo() {
     const s = await setup();

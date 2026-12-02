@@ -55,7 +55,9 @@ export const cancel = userMutation({
   args: { orderId: v.id("orders") },
   handler: async (ctx, { orderId }) => {
     const order = await requireOwnedOrder(ctx, orderId);
-    if (order.status !== "draft" && order.status !== "confirmed") {
+    // A ready order with no deal can be closed too, so it doesn't sit in the history for good (audit, 2 Dec 2026).
+    const closable = order.status === "ready" && (order.followUpsRunning ?? []).length === 0;
+    if (order.status !== "draft" && order.status !== "confirmed" && !closable) {
       throw new ConvexError({ code: "not_cancellable", status: order.status });
     }
     await ctx.db.patch(order._id, { status: "cancelled", roundSeq: order.roundSeq + 1 });

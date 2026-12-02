@@ -265,7 +265,12 @@ export function ConfirmScreen({ orderId }: { orderId: string }) {
       <FactTiles
         facts={[
           { label: t("confirm.site"), value: siteName, onClick: homeChip ? () => setSheet("site") : undefined },
-          { label: t("confirm.by"), value: DELIVER_BY[order.deliverBy ?? "flexible"][lang], onClick: () => setSheet("when") },
+          {
+            label: t("confirm.by"),
+            // A time was said but couldn't be placed (audit, 2 Dec 2026): ask, never show "whenever" silently.
+            value: order.deliverBy ? DELIVER_BY[order.deliverBy][lang] : order.deliverByText ? t("confirm.byAsk", { text: order.deliverByText }) : DELIVER_BY.flexible[lang],
+            onClick: () => setSheet("when"),
+          },
           { label: t("confirm.credit"), value: credit ? t("confirm.creditDays", { n: credit }) : t("confirm.cash"), onClick: () => setSheet("credit") },
         ]}
       />

@@ -24,6 +24,7 @@ import { CITY_AREAS, DELIVER_BY } from "@/lib/config";
 import type { DeliverBy } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
+import { speak } from "@/lib/client/speak";
 import { initials } from "@/lib/initials";
 import { formatPaise } from "@/lib/numbers";
 import { parseTurns } from "@/lib/transcript";
@@ -52,6 +53,8 @@ const KIND: Record<BoardRow["kind"], { state: RowState; label: DictKey }> = {
   failed: { state: "cancelled", label: "status.failed" },
   held: { state: "held", label: "status.matchLater" },
   notComparable: { state: "notComparable", label: "status.notComparable" },
+  reading: { state: "reading", label: "status.reading" },
+  noQuote: { state: "noQuote", label: "status.noQuote" },
 };
 
 export function SweepScreen({ orderId }: { orderId: string }) {
@@ -134,7 +137,8 @@ export function SweepScreen({ orderId }: { orderId: string }) {
       sim: order.mode === "sim",
       totalPaise: r.strike ? undefined : r.total,
       strike: r.strike ? { fromPaise: r.strike.from, toPaise: r.strike.to, droppedLabel: t("haggle.dropped", { x: formatPaise(r.strike.from - r.strike.to).replace("₹", "") }), variant: r.dealer._id.charCodeAt(r.dealer._id.length - 1) } : undefined,
-      totalNote: flagged ? t("sweep.allIn") : undefined,
+      // A total that needs checking is what was said so far, not "all-in" (audit, 2 Dec 2026).
+      totalNote: flagged ? t("sweep.saidSoFar") : undefined,
       badge: r.dealer.isRegular ? t("badge.regular") : undefined,
       // Desk (Desk.html): the short flag, with "not in the bargaining" as the row's second line.
       note: r.kind === "held" ? t("dealers.matchLater") : flagged ? (layout === "desk" ? flag : `${flag} · ${t("sweep.notInHaggle")}`) : undefined,
@@ -179,6 +183,11 @@ export function SweepScreen({ orderId }: { orderId: string }) {
         summary={selCall.summary ? (lang === "hi" ? selCall.summary.hi : selCall.summary.en) : undefined}
         points={selCall.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
         placeholder={selCall.summaryState === "pending" ? t("notes.pending") : undefined}
+        listen={
+          selCall.summary
+            ? { label: t("notes.listen"), onListen: () => speak(lang === "hi" ? selCall.summary!.hi : selCall.summary!.en, lang) }
+            : undefined
+        }
       />
     ) : undefined;
   const panel = sel ? (
@@ -192,7 +201,7 @@ export function SweepScreen({ orderId }: { orderId: string }) {
       understood={
         q
           ? [
-              { label: t("sweep.allIn"), value: formatPaise(q.total), flag: q.comparable ? undefined : t("flag.check") },
+              { label: q.comparable ? t("sweep.allIn") : t("sweep.saidSoFar"), value: formatPaise(q.total), flag: q.comparable ? undefined : t("flag.check") },
               { label: t("call.includes"), value: t("call.includesAll") },
               { label: t("call.billWeight"), value: `${q.billType === "pakka" ? t("parchi.pakka") : "?"} · ${q.weightBasis === "kanta" ? t("parchi.kanta") : "?"}` },
               { label: t("slot.credit"), value: q.creditDays ? t("confirm.creditDays", { n: q.creditDays }) : t("call.cash") },

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Eyebrow({ children, tone = "day", index }: { children: ReactNode; tone?: "day" | "night"; index?: number }) {
   // Numbered like a receipt (R33): "§ 01 — HOW IT WORKS". The number is mono; the words stay in Mukta (Hindi too).
   return (
-    <span className={`inline-flex w-fit items-center gap-2.5 text-meta font-semibold uppercase tracking-[0.14em] ${tone === "night" ? "text-haldi" : "text-ink-2"}`}>
+    <span className={`mb-caps inline-flex w-fit items-center gap-2.5 text-meta font-semibold ${tone === "night" ? "text-haldi" : "text-ink-2"}`}>
       {index !== undefined ? (
         <>
           <span className={`font-mono ${tone === "night" ? "text-haldi" : "text-neel"}`}>{`§ ${String(index).padStart(2, "0")}`}</span>

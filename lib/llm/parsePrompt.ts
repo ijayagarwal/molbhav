@@ -5,7 +5,7 @@
 import { chatBody, type SchemaNode } from "./openai";
 
 /** Bump when the prompt or schema changes. */
-export const PARSE_PROMPT_VERSION = 1;
+export const PARSE_PROMPT_VERSION = 2;
 
 export const PARSE_SYSTEM_PROMPT = `You convert an Indian building contractor's spoken order (Hindi, English or Hinglish; Devanagari or Roman) into JSON.
 Materials: TMT steel ("sariya", "saria", "TMT", "rod") and cement ("cement", "bori", "katta", "bag").
@@ -17,7 +17,7 @@ Rules:
 - Steel tier: "branded" if Tata/JSW/SAIL/Jindal or "ब्रांडेड/बड़ी कंपनी" is said; "local_isi" if "लोकल/ISI" is said; "both" if "दोनों"; else null.
 - Cement tier: "branded" if UltraTech/ACC/Ambuja/Shree/JK or "नामी कंपनी"; "any" if "कोई भी"; else null.
 - brand: only if a brand is named. siteText: the site or area as spoken. deliverByText: delivery time as said. creditDaysWanted: days of udhaar.
-- deliverBy: map the delivery time to one of today, tomorrow_morning, tomorrow, day_after, this_week, flexible; null if not said or unclear.
+- deliverBy: map the delivery time to one of today, tomorrow_morning, tomorrow, day_after, this_week, flexible. A weekday or date within the next 7 days ("by Friday", "शुक्रवार तक", "इस हफ़्ते") is this_week unless it is today or tomorrow; "जब भी" / "koi jaldi nahi" is flexible; null only if no time was said or it is truly unclear.
 Output only JSON matching the schema.`;
 
 const nullable = <const T extends object>(s: T) => ({ ...s, nullable: true as const });

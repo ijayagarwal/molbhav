@@ -135,15 +135,18 @@ export const SARVAM_VOICE: VoiceSpec = {
 };
 
 /**
- * The ElevenLabs comparison voice: "Raju - Natural Conversationalist" (Indian, male), the male Indian voice in
- * Bolna's ElevenLabs examples, on Eleven v4 Turbo (74 languages incl. Hindi; https://www.bolna.ai/docs/elevenlabs-voice).
- * Overridable with BOLNA_ELEVENLABS_VOICE_ID / BOLNA_ELEVENLABS_MODEL; the sync checks it against Bolna's catalogue.
+ * The ElevenLabs voice: "Abhay – Smart BFSI Customer Care Agent" (Indian, male), listed in Bolna's Hindi and
+ * English catalogue for every ElevenLabs model, on Eleven Flash v2.5 (GA, Hindi, low latency, the standard TTS
+ * socket; https://www.bolna.ai/docs/elevenlabs-voice). Not Eleven v4 Turbo (2 Dec 2026, from Bolna's logs): it is
+ * beta on Bolna, served over ElevenLabs' Text-to-Dialogue socket that closes after 20 s without a message, and
+ * outside Bolna's flat-rate models; and "Raju" isn't in Bolna's Hindi catalogue at all. Overridable with
+ * BOLNA_ELEVENLABS_VOICE_ID / BOLNA_ELEVENLABS_MODEL; the sync checks it against Bolna's catalogue.
  */
 export const ELEVENLABS_VOICE: VoiceSpec = {
   provider: "elevenlabs",
-  model: "eleven_v4_turbo",
-  hi: { voice: "Raju - Natural Conversationalist", voiceId: "pzxut4zZz4GImZNlqQ3H" },
-  en: { voice: "Raju - Natural Conversationalist", voiceId: "pzxut4zZz4GImZNlqQ3H" },
+  model: "eleven_flash_v2_5",
+  hi: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
+  en: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
 };
 
 function synthesizer(v: VoiceSpec, lang: "hi" | "en") {

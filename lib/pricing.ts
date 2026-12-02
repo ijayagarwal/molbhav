@@ -201,6 +201,15 @@ function lineMath(item: OrderItem, line: QuoteLine, useCreditRate: boolean): Lin
  * total (totalSource "stated", R1), the per-item lines no longer add up to it and are not shown.
  */
 /** How much more the dearer of two landed totals costs, in paise (never negative). For "₹X dearer" lines. */
+/**
+ * A line's rate in its material's base unit, for display only: steel per kg (a ton or quintal rate divided out),
+ * cement per bag. Rupees, rounded to the paisa. The comparison table shows one unit per column (audit, 2 Dec 2026).
+ */
+export function displayRatePerBase(line: Pick<QuoteLine, "rate" | "rateUnit">): { rate: number; unit: Unit } {
+  if (line.rateUnit === "bag" || line.rateUnit === "kg") return { rate: line.rate, unit: line.rateUnit };
+  return { rate: Math.round((line.rate / KG_PER[line.rateUnit]) * 100) / 100, unit: "kg" };
+}
+
 export function extraCostPaise(dearer: number, cheaper: number): number {
   return Math.max(0, dearer - cheaper);
 }

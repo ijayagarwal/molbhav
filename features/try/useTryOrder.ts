@@ -29,6 +29,31 @@ const DEVICE_PROBLEMS: ReadonlySet<MicEmptyReason> = new Set(["no_device", "mic_
 /** The route's sandbox mode: the same path (BotID matches on it), with ?sandbox=1. */
 const sandboxFetch: typeof fetch = (input, init) => fetch(`${typeof input === "string" ? input : input instanceof URL ? input.href : input.url}?sandbox=1`, init);
 
+const PENDING_SAMPLE = "molbhav.trySample";
+function rememberSample(id: SandboxSampleId) {
+  try {
+    sessionStorage.setItem(PENDING_SAMPLE, id);
+  } catch {
+    // private mode or storage off: the visitor taps again after signing in
+  }
+}
+function forgetSample() {
+  try {
+    sessionStorage.removeItem(PENDING_SAMPLE);
+  } catch {
+    // nothing to forget
+  }
+}
+function takeSample(): SandboxSampleId | null {
+  try {
+    const id = sessionStorage.getItem(PENDING_SAMPLE);
+    sessionStorage.removeItem(PENDING_SAMPLE);
+    return (id as SandboxSampleId | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export type TryState =
   | { phase: "idle" }
   | { phase: "busy"; what: "sample" | "text" | "audio"; transcript?: string }
@@ -119,8 +144,11 @@ export function useTryOrder() {
   const sample = async (id: SandboxSampleId) => {
     if (state.phase === "busy") return;
     setState({ phase: "busy", what: "sample" });
+    // The sample survives the Google sign-in round trip and starts by itself on return (audit, 2 Dec 2026).
+    if (!authed.current) rememberSample(id);
     const session = await ensureSession();
     if (session === "redirect") return;
+    forgetSample();
     if (session === "failed") return fail("unauthenticated", null);
     firstOrder();
     try {
@@ -130,6 +158,19 @@ export function useTryOrder() {
       setState({ phase: "error", key: sandboxErrorKey(errorCode(e)), retry: "again", input: null });
     }
   };
+
+  // Back from Google with a sample the visitor tapped before signing in: start it now.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated || resumed.current) return;
+    const pending = takeSample();
+    if (pending === null) return;
+    resumed.current = true;
+    // Next tick, so the screen's own first render settles before the order starts.
+    const id = window.setTimeout(() => void sample(pending), 0);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the session arrives
+  }, [isAuthenticated]);
 
   const mic = useMic({
     recorder,

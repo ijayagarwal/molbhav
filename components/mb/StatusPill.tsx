@@ -33,7 +33,9 @@ export type PillKind =
   | "callback"
   | "declined"
   | "notComparable"
-  | "cancelled";
+  | "cancelled"
+  | "reading"
+  | "noQuote";
 
 const LOOK: Record<PillKind, { cls: string; icon: ReactNode }> = {
   queued: { cls: "border-rule text-ink-2", icon: <QueueBold className="size-4" /> },
@@ -50,6 +52,8 @@ const LOOK: Record<PillKind, { cls: string; icon: ReactNode }> = {
   declined: { cls: "border-lal text-lal", icon: <DeclinedBold className="size-4" /> },
   notComparable: { cls: "border-lal text-lal", icon: <WarningBold className="size-4" /> },
   cancelled: { cls: "border-rule text-ink-3", icon: <StopBold className="size-4" /> },
+  reading: { cls: "border-neel text-neel", icon: <WaveformBold className="size-4" /> },
+  noQuote: { cls: "border-rule text-ink-2", icon: <XBold className="size-4" /> },
 };
 
 /** `size="sm"` fits the desk ledger's 144 px status column (D5). */

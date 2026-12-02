@@ -23,6 +23,8 @@ export interface BoardCall {
   provisionalTotal?: number;
   /** R28: a follow-up call (after the result), not part of the sweep's progress. */
   followUpOf?: string;
+  /** Whether the call's words are still being read (a finished call is not "stopped" while they are). */
+  extractState?: "pending" | "running" | "done" | "failed";
 }
 
 export interface BoardEvent {
@@ -70,6 +72,8 @@ export interface BoardData {
 }
 
 export type RowKind =
+  | "reading"
+  | "noQuote"
   | "queued"
   | "ringing"
   | "talking"
@@ -183,10 +187,12 @@ export function buildBoard(data: BoardData, now: number): BoardView {
     if (status === "failed") return { ...base, kind: latest ? "quoted" : "failed", slots };
     if (status === "cancelled") return { ...base, kind: latest ? (latest.comparable ? "quoted" : "notComparable") : "cancelled", slots };
 
-    // completed: what the call achieved.
+    // completed: what the call achieved. Its words may still be being read (audit, 2 Dec 2026): then it says so,
+    // never "stopped".
+    if (call.extractState === "pending" || call.extractState === "running") return { ...base, kind: "reading", slots };
     if (call.outcome === "declined") return { ...base, kind: "declined", slots };
     if (call.outcome === "callback_requested") return { ...base, kind: "callback", slots };
-    if (!latest) return { ...base, kind: "cancelled", slots };
+    if (!latest) return { ...base, kind: "noQuote", slots };
     if (!latest.comparable) return { ...base, kind: "notComparable", slots };
     return { ...base, kind: latest.round === "quote" ? "quoted" : "final", slots };
   });

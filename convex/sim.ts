@@ -122,7 +122,10 @@ export const runCall = internalMutation({
     const out = personaCall(sim.input);
     const tl = timeline(buildScript(out, sim.script), PACES[simPace()], Date.now());
     // R34: a demo call's note, written in code from what the persona did (no LLM, no prices).
-    const note = tl.finalStatus === "completed" ? simSummary(out, call.round, { followUp: call.followUpOf !== undefined }) : null;
+    const note =
+      tl.finalStatus === "completed"
+        ? simSummary(out, call.round, { followUp: call.followUpOf !== undefined, hasSteel: order.items.some((i) => i.material === "tmt_steel") })
+        : null;
     for (const e of tl.events) {
       await ctx.db.insert("callEvents", { callId, orderId: call.orderId, kind: e.kind, text: e.text, atMs: e.atMs, ...(e.speaker ? { speaker: e.speaker } : {}) });
     }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CallLine } from "./CallDetail";
-import { NextBold, WarningBold } from "./icons";
+import { NextBold, SpeakerHighBold, WarningBold } from "./icons";
 import type { NoteTone } from "@/lib/callSummary";
 
 // CallNote (R34). Props only. One call, as the contractor reads it afterwards: who, which call, how it ended
@@ -32,10 +32,12 @@ export interface CallNoteBodyProps {
   points?: string[];
   /** Shown instead of the note while it is being written, or when it could not be. */
   placeholder?: string;
+  /** Reads the note aloud (the caller speaks it, e.g. with the phone's own voice). */
+  listen?: { label: string; onListen: () => void };
 }
 
 /** The status line, the mood, the note and its points. */
-export function CallNoteBody({ status, mood, summary, points, placeholder }: CallNoteBodyProps) {
+export function CallNoteBody({ status, mood, summary, points, placeholder, listen }: CallNoteBodyProps) {
   return (
     <div className="flex flex-col gap-2">
       {status || mood ? (
@@ -45,6 +47,16 @@ export function CallNoteBody({ status, mood, summary, points, placeholder }: Cal
         </div>
       ) : null}
       {summary ? <p className="text-body">{summary}</p> : placeholder ? <p className="text-meta text-ink-2">{placeholder}</p> : null}
+      {summary && listen ? (
+        <button
+          type="button"
+          onClick={listen.onListen}
+          className="inline-flex min-h-14 w-fit items-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-4 text-label text-ink touch-manipulation"
+        >
+          <SpeakerHighBold aria-hidden="true" className="size-5" />
+          {listen.label}
+        </button>
+      ) : null}
       {points && points.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {points.map((p) => (
@@ -80,7 +92,11 @@ export function CallNote({ title, meta, recording, transcript, labels, ...body }
       {transcript && transcript.length > 0 ? (
         <details className="group border-t border-rule pt-1">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-label text-neel [&::-webkit-details-marker]:hidden">
-            {labels.showTalk}
+            <span>
+              {labels.showTalk}
+              {/* Several cards carry the same disclosure: name the dealer for screen readers (audit, 2 Dec 2026). */}
+              <span className="sr-only">{` · ${title}`}</span>
+            </span>
             <NextBold aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
           </summary>
           <ol className="flex flex-col gap-3 pb-2">

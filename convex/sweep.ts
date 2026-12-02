@@ -137,3 +137,30 @@ export const stopAll = userMutation({
     return await stopOrder(ctx, order);
   },
 });
+
+/**
+ * "दूसरे dealers को कॉल कीजिए" on a Result with no deal (audit, 2 Dec 2026): the order goes back to choosing
+ * dealers, for a fresh round. Only an app order that is ready and has no follow-up running; the round is bumped so
+ * every pending job of the old one is a no-op. Its old calls, notes and quotes stay for the record. Every new call
+ * still goes through claimDial, so dealer and order limits apply as always.
+ */
+export const reopen = userMutation({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }): Promise<boolean> => {
+    const order = await requireOwnedOrder(ctx, orderId);
+    if (order.kind !== "app" || order.status !== "ready" || (order.followUpsRunning ?? []).length > 0) return false;
+    await ctx.db.patch(order._id, {
+      status: "confirmed",
+      roundSeq: order.roundSeq + 1,
+      ranking: undefined,
+      winningQuoteId: undefined,
+      termsChangedQuoteIds: undefined,
+      matchDealerId: undefined,
+      stopRequested: undefined,
+      placeJobId: undefined,
+      undoUntil: undefined,
+      placedQuoteId: undefined,
+    });
+    return true;
+  },
+});

@@ -428,3 +428,13 @@ describe("extraCostPaise", () => {
     expect(extraCostPaise(20_061_000, 20_165_000)).toBe(0);
   });
 });
+
+describe("displayRatePerBase (audit, 2 Dec 2026)", () => {
+  test("steel per kg whatever unit was said; cement stays per bag", async () => {
+    const { displayRatePerBase } = await import("./pricing");
+    expect(displayRatePerBase({ rate: 66700, rateUnit: "ton" })).toEqual({ rate: 66.7, unit: "kg" });
+    expect(displayRatePerBase({ rate: 5750, rateUnit: "quintal" })).toEqual({ rate: 57.5, unit: "kg" });
+    expect(displayRatePerBase({ rate: 56.5, rateUnit: "kg" })).toEqual({ rate: 56.5, unit: "kg" });
+    expect(displayRatePerBase({ rate: 370, rateUnit: "bag" })).toEqual({ rate: 370, unit: "bag" });
+  });
+});

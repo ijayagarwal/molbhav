@@ -14,7 +14,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
 import { CallNote } from "@/components/mb/CallNote";
-import { CheckBold } from "@/components/mb/icons";
+import { CheckBold, PhoneBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
 import { mmss } from "@/components/mb/PlayerBar";
@@ -30,7 +30,7 @@ import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
 import { formatPaise, formatRate } from "@/lib/numbers";
-import { lineBreakdown } from "@/lib/pricing";
+import { displayRatePerBase, lineBreakdown } from "@/lib/pricing";
 import { resultSummaryText } from "@/lib/readback";
 import { buildResult, type ResultQuote } from "@/lib/result";
 import { parseTurns } from "@/lib/transcript";
@@ -64,6 +64,9 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const order = useOrderScreen(orderId, "result");
   const data = useQuery(api.board.get, order ? { orderId: order._id } : "skip");
   const place = useMutation(api.placing.place);
+  const reopen = useMutation(api.sweep.reopen);
+  const cancelOrder = useMutation(api.orders.cancel);
+  const [reopening, setReopening] = useState(false);
   const prefs = usePrefs();
   const [placing, setPlacing] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -269,7 +272,8 @@ export function ResultScreen({ orderId }: { orderId: string }) {
               name: nameOf(q.dealerId),
               badge: q.dealerId === regular?.dealerId ? t("badge.regular") : undefined,
               totalPaise: q.total,
-              rate: steel ? `${formatRate(steel.rate)}/${rateUnit(steel.rateUnit)}` : "—",
+              // One unit per column (audit, 2 Dec 2026): steel per kg, cement per bag, whatever unit the dealer used.
+              rate: steel ? ((b) => `${formatRate(b.rate)}/${rateUnit(b.unit)}`)(displayRatePerBase(steel as QuoteLine)) : "—",
               gst: steel ? (steel.gstMode === "included" ? t("table.gstIncluded") : steel.gstMode === "extra" ? t("table.gstExtra") : "?") : "—",
               delivery: full ? (full.landed.delivery + full.landed.unloading === 0 ? t("parchi.free") : formatPaise(full.landed.delivery + full.landed.unloading)) : "—",
               credit: q.creditDays ? t("confirm.creditDays", { n: q.creditDays }) : t("parchi.cash"),
@@ -305,7 +309,7 @@ export function ResultScreen({ orderId }: { orderId: string }) {
           <h2 id="result-notes" className="font-display text-title-2">
             {t("notes.title")}
           </h2>
-          <p className="text-meta text-ink-2">{t("notes.sub")}</p>
+          <p className="text-meta text-ink-2">{t(data.order.mode === "sim" ? "notes.subDemo" : "notes.sub")}</p>
           <ul className="flex flex-col gap-3">
             {notes.map(({ call, status }) => {
               const mood = call.summary ? noteMood(call.summary.mood) : null;
@@ -320,6 +324,18 @@ export function ResultScreen({ orderId }: { orderId: string }) {
                   summary={call.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined}
                   points={call.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
                   placeholder={call.summaryState === "pending" ? t("notes.pending") : call.summaryState === "failed" ? t("notes.failed") : undefined}
+                  listen={
+                    call.summary
+                      ? {
+                          label: t("notes.listen"),
+                          onListen: () => {
+                            const sum = call.summary!;
+                            const text = [lang === "hi" ? sum.hi : sum.en, ...sum.points.map((p) => (lang === "hi" ? p.hi : p.en))].join(" । ");
+                            speak(text, lang);
+                          },
+                        }
+                      : undefined
+                  }
                   recording={
                     live && call.hasRecording ? (
                       <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
@@ -340,7 +356,37 @@ export function ResultScreen({ orderId }: { orderId: string }) {
       {confirmButton ? <DeskActionBar>{confirmButton}</DeskActionBar> : null}
       <ShareSheet orderId={order._id} open={sharing} onClose={() => setSharing(false)} />
       {!winner ? (
-        <SecondaryButton onClick={() => router.push("/app")}>{t("result.newOrder")}</SecondaryButton>
+        // No deal (audit, 2 Dec 2026): call other dealers for this same order, or close it; or start afresh.
+        <div className="flex flex-col gap-3">
+          {data.order.kind === "app" ? (
+            <PrimaryButton
+              icon={<PhoneBold className="size-6" />}
+              disabled={reopening}
+              aria-busy={reopening}
+              onClick={async () => {
+                setReopening(true);
+                const ok = await reopen({ orderId: order._id }).catch(() => false);
+                if (!ok) setReopening(false);
+              }}
+            >
+              {t("result.callOthers")}
+            </PrimaryButton>
+          ) : null}
+          <SecondaryButton onClick={() => router.push("/app")}>{t("result.newOrder")}</SecondaryButton>
+          {data.order.kind === "app" ? (
+            <SecondaryButton
+              tone="lal"
+              disabled={reopening}
+              onClick={async () => {
+                setReopening(true);
+                await cancelOrder({ orderId: order._id }).catch(() => undefined);
+                router.push("/app");
+              }}
+            >
+              {t("result.closeOrder")}
+            </SecondaryButton>
+          ) : null}
+        </div>
       ) : null}
     </AppFrame>
   );
