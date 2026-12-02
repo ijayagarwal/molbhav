@@ -11,6 +11,7 @@ import { api } from "@/convex/_generated/api";
 import { CITY_AREAS, type City } from "@/lib/config";
 import type { DictKey } from "@/lib/i18n/hi";
 import { formatPaise } from "@/lib/numbers";
+import { formatWhen } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/useT";
 import { AdminNav } from "./AdminNav";
 import { AdminStats } from "./AdminStats";
@@ -55,7 +56,6 @@ function Panel() {
   if (o === undefined) return <p className="text-body text-ink-2">{t("admin.loading")}</p>;
   const yes = (b: boolean) => (b ? t("admin.yes") : t("admin.no"));
   const live = o.live;
-  const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" });
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -142,7 +142,7 @@ function Panel() {
               <span className="font-mono text-meta">
                 {a.action} · {a.actor}
               </span>
-              <span className="text-meta text-ink-2">{timeFmt.format(a.at)}</span>
+              <span className="text-meta text-ink-2">{formatWhen(a.at, lang, "shortDateTime")}</span>
             </li>
           ))}
         </ul>

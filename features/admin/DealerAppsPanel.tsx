@@ -17,6 +17,7 @@ import { api } from "@/convex/_generated/api";
 import type { DealerAppView } from "@/convex/dealerApps";
 import { CITY_AREAS, type City } from "@/lib/config";
 import type { DictKey } from "@/lib/i18n/hi";
+import { formatWhen } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/useT";
 import { AdminNav } from "./AdminNav";
 
@@ -36,7 +37,6 @@ const SHEET: Record<Action, { title: DictKey; body: DictKey; button: DictKey }> 
 };
 
 const NOTE_MIN = 8;
-const DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
 
 /** An area's display name in the active language; the key itself if the city or area is unknown. */
 export function areaName(city: string, key: string, lang: "hi" | "en"): string {
@@ -130,9 +130,9 @@ function AppCard({ app, onAction, onVerify, codeStep }: { app: DealerAppView; on
       ) : null}
 
       <div className="flex flex-col gap-0.5 text-meta text-ink-2">
-        <p>{t("admin.appApplied", { date: DATE.format(app.createdAt) })}</p>
-        <p>{app.consentAiCalls ? t("admin.appConsent", { date: DATE.format(app.consentAt) }) : t("admin.appNoConsent")}</p>
-        {app.reviewedAt !== null ? <p>{t("admin.appReviewed", { date: DATE.format(app.reviewedAt) })}</p> : null}
+        <p>{t("admin.appApplied", { date: formatWhen(app.createdAt, lang, "date") })}</p>
+        <p>{app.consentAiCalls ? t("admin.appConsent", { date: formatWhen(app.consentAt, lang, "date") }) : t("admin.appNoConsent")}</p>
+        {app.reviewedAt !== null ? <p>{t("admin.appReviewed", { date: formatWhen(app.reviewedAt, lang, "date") })}</p> : null}
       </div>
 
       {optedOut ? (

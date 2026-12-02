@@ -18,6 +18,7 @@ import { api } from "@/convex/_generated/api";
 import type { PersonView } from "@/convex/adminUsers";
 import { CALLS, CITY_AREAS, type City } from "@/lib/config";
 import type { DictKey } from "@/lib/i18n/hi";
+import { formatWhen } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/useT";
 import { AdminNav } from "./AdminNav";
 
@@ -45,8 +46,6 @@ const ACCESS_FOR: Partial<Record<Action, "approved" | "pending" | "blocked">> = 
 const NOTE_MIN = 8;
 const CAP_MAX = CALLS.maxContractorDailyOrders;
 const SEARCH_DEBOUNCE_MS = 250;
-const DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
-const DATE_TIME = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 
 const ERRORS: Record<string, DictKey> = {
   invalid_note: "admin.errNote",
@@ -187,10 +186,10 @@ function PersonCard({ p, onAction }: { p: PersonView; onAction: (a: Action) => v
             today: usage.liveOrdersToday,
           })}
         </p>
-        {usage.lastOrderAt !== null ? <p>{t("adminUsers.lastOrder", { date: DATE_TIME.format(usage.lastOrderAt) })}</p> : null}
-        <p>{t("adminUsers.signedUp", { date: DATE.format(p.signedUpAt) })}</p>
-        <p>{p.lastSignInAt !== null ? t("adminUsers.lastSignIn", { date: DATE_TIME.format(p.lastSignInAt) }) : t("adminUsers.lastSignInNone")}</p>
-        {p.accessChangedAt !== null ? <p>{t("adminUsers.accessChanged", { date: DATE_TIME.format(p.accessChangedAt) })}</p> : null}
+        {usage.lastOrderAt !== null ? <p>{t("adminUsers.lastOrder", { date: formatWhen(usage.lastOrderAt, lang, "dateTime") })}</p> : null}
+        <p>{t("adminUsers.signedUp", { date: formatWhen(p.signedUpAt, lang, "date") })}</p>
+        <p>{p.lastSignInAt !== null ? t("adminUsers.lastSignIn", { date: formatWhen(p.lastSignInAt, lang, "dateTime") }) : t("adminUsers.lastSignInNone")}</p>
+        {p.accessChangedAt !== null ? <p>{t("adminUsers.accessChanged", { date: formatWhen(p.accessChangedAt, lang, "dateTime") })}</p> : null}
       </div>
 
       {p.isAdmin ? (
