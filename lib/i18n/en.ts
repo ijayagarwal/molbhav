@@ -42,6 +42,7 @@ export const en: Record<DictKey, string> = {
   "sweep.progress": "{done}/{total} quotes in",
   "sweep.best": "Cheapest so far",
   "sweep.stopAll": "Stop all calls",
+  "sweep.stopping": "Calls stopped · adding the rates already in…",
   "sweep.notify": "We'll tell you when it's ready · you can put the phone down",
 
   "slot.rate": "Rate",
@@ -97,6 +98,10 @@ export const en: Record<DictKey, string> = {
   "placed.title": "Order confirmed",
   "placed.termsChanged": "The dealer changed terms · see the next cheapest",
   "placed.notReached": "Couldn't reach the dealer",
+  "placed.unclear": "No clear answer from the dealer",
+  "placed.waitingLine": "Waiting for a free line",
+  "placed.dialing": "Dialling the dealer",
+  "placed.wrapping": "Finishing the call…",
 
   "badge.regular": "Your dealer",
   "badge.demo": "DEMO",
@@ -157,6 +162,7 @@ export const en: Record<DictKey, string> = {
   "result.setAsideDeclined": "The dealer said no · see the next cheapest",
   "result.setAsideNotReached": "Couldn't reach the dealer · see the next cheapest",
   "result.placeFailed": "Couldn't place this order · please try again",
+  "result.callHours": "Dealers are called only between {start} and {end}. Please confirm then; this offer stays here.",
   "placed.chooseAnother": "See the next cheapest",
 
   "ledger.dealer": "Dealer",
@@ -390,6 +396,9 @@ export const en: Record<DictKey, string> = {
   "dealers.others": "More dealers",
   "dealers.start": "Start calling",
   "dealers.pickOne": "Pick at least one dealer",
+  "dealers.needQuoteDealer": "Pick at least one dealer besides your own, so there is a rate to compare with.",
+  "dealers.sweepLimit": "This hour's live-call limit is used up. Try again a little later, or watch the demo.",
+  "dealers.tooMany": "That's too many dealers for one round. Please pick fewer.",
   "dealers.demo": "Demo: these dealers are fictional; no real call goes out",
 
   "sweep.waiting": "Quotes coming in…",

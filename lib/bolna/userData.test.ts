@@ -175,3 +175,17 @@ describe("orderQuestions (R35): only the ordered materials are ever named", () =
     expect(d.weight_question).toBe("");
   });
 });
+
+describe("two items of the same material (audit, 2 Dec 2026)", () => {
+  test("an order with 12 mm and 16 mm sariya and two cements builds user_data (the second item's key is steel_2)", () => {
+    const items: OrderItem[] = [
+      ITEMS[0]!,
+      { ...ITEMS[0]!, id: "steel_2", diameterMm: 16 },
+      ITEMS[1]!,
+      { ...ITEMS[1]!, id: "cement_2", cementType: "OPC" },
+    ];
+    const d = buildUserData({ ...BASE, items });
+    expect(d.item_keys).toBe("steel = बारह mm सरिया, steel_2 = सोलह mm सरिया, cement = PPC सीमेंट, cement_2 = OPC सीमेंट");
+    expect(d.rate_question).toBe("बारह mm सरिया और सोलह mm सरिया किलो या टन के हिसाब से, और PPC सीमेंट और OPC सीमेंट बोरी का क्या रेट है?");
+  });
+});

@@ -49,6 +49,9 @@ export function publicCall(c: Doc<"calls">) {
     /** R34: the call's note (no prices) and whether it is still being written. */
     summary: c.summary,
     summaryState: c.summaryState,
+    /** Whether the call's words have been read yet (pending, running, done, failed): a confirm call that
+     * connected but settled nothing needs it to offer a retry (audit, 2 Dec 2026). */
+    extractState: c.extract,
     /** Confirm calls: the offer being placed (the winner, or the one the contractor chose). */
     confirmQuoteId: c.confirmQuoteId,
     /** R28: a follow-up call, and the quote it follows up. */

@@ -6,6 +6,7 @@
 // Special states: "आपके dealer ही सबसे सस्ते" (no tally) and "सिर्फ 1 रेट मिला". The result is spoken once
 // (V7) unless the contractor turned that off. Every number comes from lib/result.ts → lib/pricing.ts.
 import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +50,14 @@ const SET_ASIDE_NOTICE: Record<"terms_changed" | "declined" | "not_reached", Dic
   not_reached: "result.setAsideNotReached",
 };
 
+/** 10 → "सुबह 10 बजे" / "10 am"; 19 → "शाम 7 बजे" / "7 pm" (IST call hours). */
+function hourLabel(h: number, lang: "hi" | "en"): string {
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  if (lang === "en") return `${h12} ${h < 12 ? "am" : "pm"}`;
+  const part = h < 12 ? "सुबह" : h < 16 ? "दोपहर" : h < 20 ? "शाम" : "रात";
+  return `${part} ${h12} बजे`;
+}
+
 export function ResultScreen({ orderId }: { orderId: string }) {
   const { t, lang } = useT();
   const router = useRouter();
@@ -58,7 +67,7 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const prefs = usePrefs();
   const [placing, setPlacing] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [placeFailed, setPlaceFailed] = useState(false);
+  const [placeFailed, setPlaceFailed] = useState<false | "failed" | { start: number; end: number }>(false);
   const spoken = useRef(false);
   const unitWord = (u: Unit) => t(`unit.${u}` as DictKey);
   const rateUnit = (u: Unit) => t(`rateUnit.${u}` as DictKey);
@@ -119,9 +128,11 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     try {
       await place({ orderId: order._id, expectedQuoteId: quoteId as Id<"quotes"> });
       router.push(`/app/order/${order._id}/placed`);
-    } catch {
+    } catch (e) {
       setPlacing(null);
-      setPlaceFailed(true);
+      // Outside call hours the order stays ready: say when the dealer can be called (audit, 2 Dec 2026).
+      const data = e instanceof ConvexError ? (e.data as { code?: string; start?: number; end?: number }) : undefined;
+      setPlaceFailed(data?.code === "call_hours" && typeof data.start === "number" && typeof data.end === "number" ? { start: data.start, end: data.end } : "failed");
     }
   };
 
@@ -183,7 +194,7 @@ export function ResultScreen({ orderId }: { orderId: string }) {
       ) : null}
       {placeFailed ? (
         <p role="alert" className="rounded-card border-[1.5px] border-lal bg-card px-4 py-3 text-label text-lal">
-          {t("result.placeFailed")}
+          {typeof placeFailed === "object" ? t("result.callHours", { start: hourLabel(placeFailed.start, lang), end: hourLabel(placeFailed.end, lang) }) : t("result.placeFailed")}
         </p>
       ) : null}
       {/* Phone: the top bar already says "सबसे सस्ता" with DEMO, so this row shows only for the special states. */}
@@ -249,7 +260,10 @@ export function ResultScreen({ orderId }: { orderId: string }) {
           labels={{ caption: t("table.caption"), best: t("status.best"), dealer: t("ledger.dealer"), total: t("ledger.landed"), rate: t("table.rate"), gst: t("slot.gst"), delivery: t("ledger.delivery"), credit: t("ledger.credit"), eta: t("table.eta") }}
           rows={view.ranked.map((q) => {
             const full = data.quotes.find((x) => x._id === q._id);
-            const steel = full?.lines.find((l) => l.orderItemId === "steel");
+            // The headline rate: the order's first item (steel when there is steel), not a fixed "steel" id, so a
+            // cement-only order shows its cement rate (audit, 2 Dec 2026).
+            const firstItem = (data.order.items as OrderItem[])[0];
+            const steel = full?.lines.find((l) => l.orderItemId === firstItem?.id) ?? full?.lines[0];
             return {
               id: q._id,
               name: nameOf(q.dealerId),

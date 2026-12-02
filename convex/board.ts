@@ -48,6 +48,7 @@ export const get = userQuery({
         termsChangedQuoteIds: order.termsChangedQuoteIds ?? [],
         setAsideReason: order.setAsideReason,
         placedQuoteId: order.placedQuoteId,
+        stopRequested: order.stopRequested === true,
       },
       dealers: dealers.map((d) => ({ ...publicDealer(d), isRegular: regular.has(d._id) })),
       calls: calls.map(publicCall),

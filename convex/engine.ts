@@ -303,6 +303,13 @@ export async function advanceOrder(ctx: MutationCtx, orderId: Id<"orders">): Pro
   const calls = await roundCalls(ctx, order);
   const quotes = await roundQuotes(ctx, order, calls);
 
+  // Stopped by the contractor: no next round; freeze once every completed call has been read.
+  if (order.stopRequested === true) {
+    if (calls.some(reading)) return;
+    await freezeReady(ctx, order, quotes);
+    return;
+  }
+
   if (order.status === "sweeping") {
     const quoteCalls = calls.filter((c) => c.round === "quote");
     const citableDealers = new Set(quotes.filter((q) => q.round === "quote" && q.citable).map((q) => q.dealerId)).size;
@@ -407,7 +414,7 @@ export async function rankResult(
  */
 export async function freezeReady(ctx: MutationCtx, order: Doc<"orders">, quotes: Doc<"quotes">[]): Promise<void> {
   const result = await rankResult(ctx, order, quotes);
-  await ctx.db.patch(order._id, { status: "ready", ranking: result.ranking, winningQuoteId: result.winningQuoteId });
+  await ctx.db.patch(order._id, { status: "ready", ranking: result.ranking, winningQuoteId: result.winningQuoteId, stopRequested: undefined });
 }
 
 /**
@@ -463,24 +470,40 @@ export async function clearFollowUp(ctx: MutationCtx, call: Pick<Doc<"calls">, "
   await ctx.db.patch(order._id, { followUpsRunning: rest.length > 0 ? rest : undefined });
 }
 
+/** A completed call whose words are still being read: its quote must count before the result freezes. */
+const reading = (c: Doc<"calls">) => c.status === "completed" && c.extract !== "done" && c.extract !== "failed";
+
 /**
- * Ends the sweep now with what we have (§6.2 item 6, "सब कॉल रोकिए"): unfinished calls are cancelled
- * (stopped) and the order is ready. Pending jobs of this round are stale from here on.
+ * Ends the sweep with what we have (§6.2 item 6, "सब कॉल रोकिए"). No call starts from here on: calls not yet
+ * dialled are cancelled (stopped), and no retry or next round is started. Two cases wait (audit, 2 Dec 2026):
+ * - a call that ended seconds ago and is still being read: its quote counts, so the order freezes when that
+ *   extraction settles (`stopRequested`, advanceOrder), at most the extraction deadline later;
+ * - a live call Bolna already has: Bolna can stop it only while it is queued at its end, so the dealer may still
+ *   be talking. It keeps its status, and so its live slot, until Bolna reports the end; the round is over for it,
+ *   and R34 still keeps what was said.
  */
 export async function stopOrder(ctx: MutationCtx, order: Doc<"orders">): Promise<boolean> {
-  if (!isSweeping(order.status)) return false;
+  if (!isSweeping(order.status) || order.stopRequested === true) return false;
   const calls = await roundCalls(ctx, order);
-  let liveStopped = false;
+  let freed = false;
   for (const c of calls) {
-    if (isFinal(c.status)) continue;
-    await closeCall(ctx, c, "cancelled", { cancelReason: "stopped" });
-    // A live call Bolna already has is stopped there too (Bolna can stop it only while it is still queued
-    // at its end; one in progress ends on its own at call_terminate).
+    if (isFinal(c.status)) {
+      // A scheduled retry of an unanswered call never starts after a stop.
+      if (c.retryAt !== undefined) await ctx.db.patch(c._id, { retryAt: undefined });
+      continue;
+    }
     if (c.mode === "live" && c.providerExecutionId !== undefined) await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId: c.providerExecutionId });
-    if (c.mode === "live") liveStopped = true;
+    if (c.mode === "live" && c.status !== "queued") continue;
+    await closeCall(ctx, c, "cancelled", { cancelReason: "stopped" });
+    if (c.mode === "live") freed = true;
   }
-  await freezeReady(ctx, order, await roundQuotes(ctx, order, calls));
-  if (liveStopped) await kickWaitingDials(ctx);
+  const now = await roundCalls(ctx, order);
+  if (now.some(reading)) {
+    await ctx.db.patch(order._id, { stopRequested: true });
+  } else {
+    await freezeReady(ctx, order, await roundQuotes(ctx, order, now));
+  }
+  if (freed) await kickWaitingDials(ctx);
   return true;
 }
 

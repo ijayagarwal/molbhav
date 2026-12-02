@@ -43,6 +43,7 @@ export const hi = {
   "sweep.progress": "{done}/{total} रेट मिले",
   "sweep.best": "अभी तक सबसे सस्ता",
   "sweep.stopAll": "सब कॉल रोकिए",
+  "sweep.stopping": "कॉल रोक दी गईं · जो रेट आ चुके हैं, उन्हें जोड़ा जा रहा है…",
   "sweep.notify": "नतीजा आते ही बताएँगे · फ़ोन रख सकते हैं",
 
   "slot.rate": "रेट",
@@ -98,6 +99,10 @@ export const hi = {
   "placed.title": "ऑर्डर पक्का",
   "placed.termsChanged": "dealer ने शर्तें बदलीं · अगला सबसे सस्ता देखिए",
   "placed.notReached": "dealer से बात नहीं हो पाई",
+  "placed.unclear": "dealer से साफ़ जवाब नहीं मिला",
+  "placed.waitingLine": "लाइन खाली होने का इंतज़ार",
+  "placed.dialing": "कॉल लगाई जा रही है",
+  "placed.wrapping": "कॉल पूरी हो रही है…",
 
   "badge.regular": "आपके dealer",
   "badge.demo": "DEMO",
@@ -158,6 +163,7 @@ export const hi = {
   "result.setAsideDeclined": "dealer ने मना किया · अगला सबसे सस्ता देखिए",
   "result.setAsideNotReached": "dealer से बात नहीं हो पाई · अगला सबसे सस्ता देखिए",
   "result.placeFailed": "ऑर्डर नहीं हो पाया · फिर से कोशिश कीजिए",
+  "result.callHours": "dealers को कॉल सिर्फ़ {start} से {end} के बीच होती है। तब ऑर्डर पक्का कीजिए, ये ऑफ़र यहीं रहेगा।",
   "placed.chooseAnother": "अगला सबसे सस्ता देखिए",
 
   "ledger.dealer": "Dealer",
@@ -394,6 +400,9 @@ export const hi = {
   "dealers.others": "और dealers",
   "dealers.start": "कॉल शुरू कीजिए",
   "dealers.pickOne": "कम से कम एक dealer चुनिए",
+  "dealers.needQuoteDealer": "आपके अपने dealer के अलावा कम से कम एक और dealer चुनिए, ताकि रेट की तुलना हो सके।",
+  "dealers.sweepLimit": "इस घंटे की लाइव कॉल की सीमा पूरी हो गई। थोड़ी देर बाद फिर कोशिश कीजिए, या डेमो देखिए।",
+  "dealers.tooMany": "एक बार में इतने ज़्यादा dealers नहीं चुन सकते। कुछ कम कीजिए।",
   "dealers.demo": "डेमो: ये काल्पनिक dealers हैं, कोई असली कॉल नहीं जाएगी",
 
   // Sweep board.

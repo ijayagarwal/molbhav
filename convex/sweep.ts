@@ -81,14 +81,16 @@ export const start = userMutation({
     const usable = (d: Doc<"dealers"> | null): d is Doc<"dealers"> =>
       d !== null && d.city === city && d.consent !== "opted_out" && d.restricted !== true && !blocked.has(d._id) && fitsMode(d);
 
-    const picked = [...new Set(dealerIds)];
+    const regularRow = book.find((r) => r.relation === "regular");
+    const regular = regularRow === undefined ? null : await ctx.db.get(regularRow.dealerId);
+    // The screen always sends the contractor's regular dealer. When he can't be called in this mode (not on
+    // Bolna's trial list, restricted, …) he is left out of this sweep instead of refusing it (audit, 2 Dec 2026);
+    // the Dealers screen says why.
+    const picked = [...new Set(dealerIds)].filter((id) => usable(regular) || id !== regularRow?.dealerId);
     if (picked.length > MAX_SWEEP_DEALERS) throw new ConvexError({ code: "too_many_dealers", max: MAX_SWEEP_DEALERS });
     for (const id of picked) {
       if (!usable(await ctx.db.get(id))) throw new ConvexError({ code: "dealer_unavailable", dealerId: id });
     }
-
-    const regularRow = book.find((r) => r.relation === "regular");
-    const regular = regularRow === undefined ? null : await ctx.db.get(regularRow.dealerId);
     const held = usable(regular) && regularRow?.askFirst !== true ? regular._id : undefined;
     const quoteDealers = picked.filter((id) => id !== held);
     if (usable(regular) && regularRow?.askFirst === true && !quoteDealers.includes(regular._id)) quoteDealers.push(regular._id);
@@ -112,6 +114,7 @@ export const start = userMutation({
       termsChangedQuoteIds: undefined,
       placeJobId: undefined,
       undoUntil: undefined,
+      stopRequested: undefined,
     });
     const started = { ...order, status: "sweeping" as const, mode, roundSeq };
     const stagger = PACES[simPace()].staggerMs;

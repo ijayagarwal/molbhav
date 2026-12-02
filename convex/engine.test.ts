@@ -346,6 +346,29 @@ describe("stale jobs do nothing (B4)", () => {
     expect(after.events).toHaveLength(atStop.events.length);
   });
 
+  test("stop while a finished call is still being read: its quote counts, then the order freezes (audit, 2 Dec 2026)", async () => {
+    const { t, as, orderId, dealer } = await setup();
+    await as.mutation(api.sweep.start, { orderId, mode: "sim", dealerIds: BOOK.map((p) => dealer[p]) });
+    await runAll(t, MON_11 + 2_500);
+    // One call has just ended and its extraction is still running when the contractor presses stop.
+    const first = (await snapshot(t, orderId)).calls[0]!;
+    await t.run(async (ctx) => ctx.db.patch(first._id, { status: "completed", statusRank: 10, extract: "running", endedAt: Date.now() }));
+    expect(await as.mutation(api.sweep.stopAll, { orderId })).toBe(true);
+    const waiting = await snapshot(t, orderId);
+    expect(waiting.order).toMatchObject({ status: "sweeping", stopRequested: true });
+    expect(await as.mutation(api.sweep.stopAll, { orderId })).toBe(false); // already stopping
+    // The read settles: the order freezes, and no new round started.
+    await t.run(async (ctx) => ctx.db.patch(first._id, { extract: "done" }));
+    await t.run(async (ctx) => {
+      const { advanceOrder } = await import("./engine");
+      await advanceOrder(ctx, orderId);
+    });
+    const after = await snapshot(t, orderId);
+    expect(after.order.status).toBe("ready");
+    expect(after.order.stopRequested).toBeUndefined();
+    expect(after.calls.filter((c) => c.round !== "quote")).toHaveLength(0);
+  });
+
   test("a roundSeq bump (a restart) makes every pending job of the old round a no-op", async () => {
     const { t, as, orderId, dealer } = await setup();
     await as.mutation(api.sweep.start, { orderId, mode: "sim", dealerIds: BOOK.map((p) => dealer[p]) });

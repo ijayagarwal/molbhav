@@ -53,7 +53,8 @@ export async function claimedAt(ctx: Pick<QueryCtx, "db">, call: Doc<"calls">): 
 
 /** The order statuses in which a retry of an opening call still makes sense (a later step doesn't need it). */
 export function retryRoundOpen(order: Doc<"orders">, call: Doc<"calls">): boolean {
-  if (order.mode !== "live" || order.roundSeq !== call.roundSeq) return false;
+  // After "सब कॉल रोकिए" no retry starts (audit, 2 Dec 2026).
+  if (order.mode !== "live" || order.roundSeq !== call.roundSeq || order.stopRequested === true) return false;
   if (call.round === "match") return order.status === "matching";
   if (call.round === "quote") return order.status === "sweeping" || (order.status === "matching" && call.dealerId === order.matchDealerId);
   return false;

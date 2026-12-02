@@ -29,6 +29,10 @@ const REFUSAL: Record<string, DictKey> = {
   daily_cap: "dial.dailyCap",
   call_hours: "dial.callHours",
   dealer_unavailable: "dial.dealerUnavailable",
+  // Audit, 2 Dec 2026: these used to read "Couldn't connect. Please reopen the page."
+  no_dealers: "dealers.needQuoteDealer",
+  live_sweep_limit: "dealers.sweepLimit",
+  too_many_dealers: "dealers.tooMany",
 };
 
 interface DealerView {
@@ -116,14 +120,18 @@ export function DealersScreen({ orderId }: { orderId: string }) {
     else next.add(id);
     setPicked(next);
   };
-  const callCount = selected.size + (view.regular ? 1 : 0);
+  // The regular dealer is called only when he can be (on the trial: on Bolna's list); held back for the match
+  // round he needs at least one other dealer to compare with, unless he is asked first (P1).
+  const regularCallable = view.regular !== undefined && view.regular !== null && canPick(view.regular);
+  const quoteCalls = selected.size + (regularCallable && view.regular!.askFirst ? 1 : 0);
+  const callCount = selected.size + (regularCallable ? 1 : 0);
 
   const go = async () => {
-    if (selected.size === 0 && !view.regular) return;
+    if (quoteCalls === 0) return;
     setStarting(true);
     setError(null);
     try {
-      const ids = [...selected, ...(view.regular ? [view.regular._id] : [])] as Id<"dealers">[];
+      const ids = [...selected, ...(regularCallable ? [view.regular!._id] : [])] as Id<"dealers">[];
       await start({ orderId: order._id, mode, dealerIds: ids });
       router.push(`/app/order/${order._id}/sweep`);
     } catch (e) {
@@ -141,8 +149,8 @@ export function DealersScreen({ orderId }: { orderId: string }) {
           {t(error)}
         </p>
       ) : null}
-      <PrimaryButton icon={<PhoneBold className="size-6" />} onClick={go} disabled={callCount === 0 || starting} aria-busy={starting}>
-        {callCount === 0 ? t("dealers.pickOne") : t("dealers.start")}
+      <PrimaryButton icon={<PhoneBold className="size-6" />} onClick={go} disabled={quoteCalls === 0 || starting} aria-busy={starting}>
+        {quoteCalls === 0 ? t("dealers.pickOne") : t("dealers.start")}
       </PrimaryButton>
     </div>
   );
@@ -193,7 +201,14 @@ export function DealersScreen({ orderId }: { orderId: string }) {
 
       {view.regular ? (
         <section className="overflow-hidden rounded-card border-2 border-ink bg-card" aria-label={t("badge.regular")}>
-          <DealerChoice d={view.regular} lang={lang} checked badge={t("badge.regular")} line={view.regular.askFirst ? undefined : t("dealers.matchLater")} />
+          <DealerChoice
+            d={view.regular}
+            lang={lang}
+            checked={regularCallable}
+            badge={t("badge.regular")}
+            line={view.regular.askFirst ? undefined : t("dealers.matchLater")}
+            blocked={blockedNote(view.regular)}
+          />
           <button
             type="button"
             role="switch"

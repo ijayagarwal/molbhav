@@ -64,9 +64,22 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
   const inUndo = order.status === "placing" && data.order.undoUntil !== undefined && undoLeft > 0;
   const events = call ? (data.events.filter((e) => e.callId === call._id) as BoardEvent[]) : [];
   const callStatus = call ? statusAt({ ...call, round: "confirm" }, events, now) : null;
-  const notReached = order.status === "placing" && !inUndo && call !== undefined && callStatus !== null && ["no_answer", "busy", "failed", "cancelled"].includes(callStatus);
+  const unreached = order.status === "placing" && !inUndo && call !== undefined && callStatus !== null && ["no_answer", "busy", "failed", "cancelled"].includes(callStatus);
+  // The call connected but settled nothing (no clear yes, a callback, an unreadable answer): the contractor can
+  // call again or take the next cheapest, exactly as when the dealer wasn't reached (§6.7, audit 2 Dec 2026).
+  const unclear =
+    order.status === "placing" &&
+    !inUndo &&
+    call !== undefined &&
+    callStatus === "completed" &&
+    (call.extractState === "done" || call.extractState === "failed") &&
+    !["confirmed", "terms_changed", "declined", "opted_out"].includes(call.outcome ?? "");
+  const notReached = unreached || unclear;
+  // Waiting for a free line, dialling, or Bolna finishing up: say so instead of "Final price".
+  const waitingLabel =
+    callStatus === "queued" ? t("placed.waitingLine") : callStatus === "dialing" ? t("placed.dialing") : callStatus === "disconnected" || (callStatus === "completed" && !notReached && order.status === "placing") ? t("placed.wrapping") : null;
   const placed = order.status === "placed";
-  const canRetry = notReached && call !== undefined && call.cancelReason !== "opted_out" && confirms.filter((c) => c.dealerId === call.dealerId).length < CALLS.maxConfirmCallsPerOrderPerDealer;
+  const canRetry = notReached && call !== undefined && call.cancelReason !== "opted_out" && confirms.filter((c) => c.dealerId === call.dealerId && !(c.status === "cancelled" && c.startedAt === undefined)).length < CALLS.maxConfirmCallsPerOrderPerDealer;
   const when = quote?.deliveryBy ? DELIVER_BY[quote.deliveryBy as DeliverBy][lang] : null;
 
   const title = placed ? t("placed.title") : t("order.placing");
@@ -123,7 +136,17 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
                 initials={initials(dealerName)}
                 area=""
                 state={callStatus === "ringing" ? "ringing" : callStatus === "in_progress" ? "talking" : notReached ? "noAnswer" : "final"}
-                statusLabel={callStatus === "ringing" ? t("status.ringing") : callStatus === "in_progress" ? t("placed.callRunning") : notReached ? t("placed.notReached") : t("status.final")}
+                statusLabel={
+                  callStatus === "ringing"
+                    ? t("status.ringing")
+                    : callStatus === "in_progress"
+                      ? t("placed.callRunning")
+                      : unclear
+                        ? t("placed.unclear")
+                        : notReached
+                          ? t("placed.notReached")
+                          : (waitingLabel ?? t("status.final"))
+                }
                 slotLabels={{ rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") }}
                 demoLabel={t("badge.demo")}
                 sim={data.order.mode === "sim"}

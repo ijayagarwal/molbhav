@@ -50,6 +50,9 @@ export interface FollowUpState {
   block: FollowUpBlock | null;
 }
 
+/** claimDial refusals that mean "no more calls of this kind today/for this order" (a follow-up can't help). */
+const CAP_REFUSALS = new Set<string>(["dealer_order_calls", "order_call_cap", "test_daily_calls", "dealer_daily_orders", "contractor_daily_cap"]);
+
 /** Whether live calls are available for this order now (the order already counts toward today's cap). */
 async function liveState(ctx: Ctx, order: Doc<"orders">, now: number): Promise<{ available: boolean; reason: LiveUnavailableReason | null }> {
   const contractor = order.contractorId === undefined ? null : await ctx.db.get(order.contractorId);
@@ -71,6 +74,10 @@ async function states(ctx: Ctx, order: Doc<"orders">, now: number): Promise<{ qu
     const gaps = listGaps(q, order.items, { creditDaysWanted: order.creditDaysWanted });
     const mine = calls.filter((c) => c.followUpOf !== undefined && c.dealerId === q.dealerId);
     const used = mine.filter((c) => c.status !== "cancelled").length;
+    // claimDial refused a follow-up for a call limit (the dealer's calls before placing, the order's or the day's):
+    // another tap would only be refused again, so it reads as the limit, not as a button that silently does
+    // nothing (audit, 2 Dec 2026).
+    const capped = mine.some((c) => c.status === "cancelled" && c.cancelReason !== undefined && CAP_REFUSALS.has(c.cancelReason));
     const running = mine.some((c) => !settled(c));
     const dealer = await ctx.db.get(q.dealerId);
     let block: FollowUpBlock | null = null;
@@ -79,7 +86,7 @@ async function states(ctx: Ctx, order: Doc<"orders">, now: number): Promise<{ qu
     else if (running) block = "running";
     else if (setAside.has(q._id)) block = "set_aside";
     else if (dealer === null || dealer.consent === "opted_out" || dealer.restricted === true) block = "dealer";
-    else if (used >= CALLS.maxFollowUpsPerOrderPerDealer) block = "cap";
+    else if (used >= CALLS.maxFollowUpsPerOrderPerDealer || capped) block = "cap";
     else if (live !== null && !live.available) block = "live";
     out.push({ quoteId: q._id, dealerId: q.dealerId, gaps, used, max: CALLS.maxFollowUpsPerOrderPerDealer, running, block });
   }

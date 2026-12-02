@@ -210,7 +210,17 @@ export function SweepScreen({ orderId }: { orderId: string }) {
   const running = order.status === "sweeping" || order.status === "haggling" || order.status === "matching";
   const pct = board.progress.total === 0 ? 0 : Math.round((board.progress.done / board.progress.total) * 100);
 
-  const stop = running ? <StopAllButton label={t("sweep.stopAll")} onClick={() => void stopAll({ orderId: order._id })} /> : null;
+  // After "stop", the quotes already in are still being read for a few seconds: say so instead of the button.
+  const stopping = data.order.stopRequested === true;
+  const stop = running ? (
+    stopping ? (
+      <p role="status" className="text-center text-label text-ink-2">
+        {t("sweep.stopping")}
+      </p>
+    ) : (
+      <StopAllButton label={t("sweep.stopAll")} onClick={() => void stopAll({ orderId: order._id })} />
+    )
+  ) : null;
   const progressBar = (
     <div className="flex items-center gap-3">
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-cement" aria-hidden="true">

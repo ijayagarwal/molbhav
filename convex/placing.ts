@@ -4,12 +4,14 @@
 // the runner-up is offered (extract.ts confirmResult).
 import { ConvexError, v } from "convex/values";
 import { CALLS } from "../lib/config";
+import { withinCallHours } from "../lib/ist";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { createCall, isFinal, roundCalls, setAsidePlaced, undoWindowMs } from "./engine";
 import { closeFollowUpsForPlace } from "./followUp";
 import { requireOwnedOrder } from "./lib/access";
+import { liveEnv } from "./lib/live";
 import { userMutation } from "./lib/functions";
 
 /**
@@ -29,14 +31,24 @@ export const place = userMutation({
     if (order.winningQuoteId === undefined || !choosable) throw new ConvexError({ code: "winner_changed" });
     // R28: a follow-up call on now must finish first (its answer may change the result); one only queued is dropped.
     if (!(await closeFollowUpsForPlace(ctx, order))) throw new ConvexError({ code: "follow_up_running" });
-    // A live confirm call dials through claimDial like every live call (call hours and kill switches still
-    // apply; Result warns before placing too close to closing time).
+    // A live confirm call dials through claimDial like every live call. Outside call hours it would be refused
+    // and the winner wasted (audit, 2 Dec 2026): refuse here instead, with the hours, and keep the order ready.
+    if (order.mode === "live") {
+      const env = liveEnv();
+      if (!env.trial && !withinCallHours(Date.now(), env.callHours)) {
+        throw new ConvexError({ code: "call_hours", start: env.callHours.start, end: env.callHours.end });
+      }
+    }
     const undoUntil = Date.now() + undoWindowMs(order.mode);
     const placeJobId = await ctx.scheduler.runAt(undoUntil, internal.placing.startConfirm, { orderId, roundSeq: order.roundSeq, quoteId: expectedQuoteId });
     await ctx.db.patch(order._id, { status: "placing", placeJobId, undoUntil, placedQuoteId: expectedQuoteId });
     return { undoUntil };
   },
 });
+
+/** A confirm call that really went out: one a guard refused before it rang never uses up the retry (audit, 2 Dec 2026). */
+export const dialled = (c: { status: string; startedAt?: number; providerExecutionId?: string }) =>
+  !(c.status === "cancelled" && c.startedAt === undefined && c.providerExecutionId === undefined);
 
 /** "रद्द" inside the undo window: no call is made and the order is back at ready. False once the window has passed. */
 export const undoPlace = userMutation({
@@ -67,7 +79,7 @@ export const retryConfirm = userMutation({
     // A dealer who said no or opted out is never called again about it (those outcomes already moved the order on).
     if (last.outcome === "confirmed" || last.outcome === "terms_changed" || last.outcome === "declined" || last.outcome === "opted_out") return false;
     if (last.cancelReason === "opted_out" || (await ctx.db.get(last.dealerId))?.consent === "opted_out") return false;
-    if (confirms.filter((c) => c.dealerId === last.dealerId).length >= CALLS.maxConfirmCallsPerOrderPerDealer) return false;
+    if (confirms.filter((c) => c.dealerId === last.dealerId && dialled(c)).length >= CALLS.maxConfirmCallsPerOrderPerDealer) return false;
     await createCall(ctx, order, { dealerId: last.dealerId, round: "confirm", confirmQuoteId: last.confirmQuoteId, delayMs: 0 });
     return true;
   },

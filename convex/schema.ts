@@ -204,6 +204,7 @@ export default defineSchema({
     winningQuoteId: v.optional(v.id("quotes")),
     placeJobId: v.optional(v.string()),
     undoUntil: v.optional(v.number()),   // end of the undo window after place (ms), so a reload can show the countdown
+    stopRequested: v.optional(v.boolean()), // "सब कॉल रोकिए": no new calls; the result freezes once quotes already in are read (audit, 2 Dec 2026)
     matchDealerId: v.optional(v.id("dealers")),  // the regular dealer held for the match call at sweep start (P1); absent when askFirst
     haggleSkipped: v.optional(v.boolean()),       // fewer than 2 citable quotes: no haggle round (haggle.skipped, R15)
     termsChangedQuoteIds: v.optional(v.array(v.id("quotes"))),  // placed offers set aside after the confirm call (terms changed, declined, not reached; C5); never offered again

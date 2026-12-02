@@ -212,8 +212,11 @@ export interface UserDataInput {
   followUp?: { gaps: readonly Gap[] };
 }
 
-/** Letters, marks, digits and a little punctuation (a "?" ends the R35 questions); nothing that could carry markup. */
-const SAFE_VALUE = /^[\p{L}\p{M}\p{N} ,.\-=:;()₹?]*$/u;
+/**
+ * Letters, marks, digits and a little punctuation: "?" ends the R35 questions, "_" is in a second item's key
+ * ("steel_2", lib/parse.ts) that report_quote must echo. Nothing that could carry markup or an instruction.
+ */
+const SAFE_VALUE = /^[\p{L}\p{M}\p{N} ,.\-=:;()₹?_]*$/u;
 const MAX_VALUE = 500;
 
 export class UserDataError extends Error {}
