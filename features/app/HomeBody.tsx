@@ -19,6 +19,7 @@ import { DEMO_TRANSCRIPT } from "@/lib/fixtures/demoOrder";
 import { formatDate } from "@/lib/i18n/format";
 import { speak } from "@/lib/client/speak";
 import { useT } from "@/lib/i18n/useT";
+import { formatPaise } from "@/lib/numbers";
 import { itemsLabel } from "@/lib/orderLabel";
 import { ORDER_STATUS_KEY, orderPath, RUNNING } from "@/lib/orderRoute";
 import { AppFrame } from "./AppFrame";
@@ -133,19 +134,25 @@ export function HomeBody({ me }: { me: Me }) {
           <p className="border-t border-rule pt-3 text-body text-ink-2">{t("home.noOrders")}</p>
         ) : (
           <ul className="flex flex-col">
-            {orders.slice(0, 8).map((o) => (
-              <li key={o._id} className="border-t border-rule">
-                <Link href={orderPath(o._id, o.status)} className="flex min-h-14 items-center justify-between gap-3 py-2">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-label">{itemsLabel(o.items, t)}</span>
-                    <span className="text-meta text-ink-2">{formatDate(o._creationTime, lang)}</span>
-                  </span>
-                  <span className={`shrink-0 text-label ${RUNNING.has(o.status) ? "text-neel" : o.status === "placed" ? "text-hara" : "text-ink-2"}`}>
-                    {t(ORDER_STATUS_KEY[o.status])}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {orders.slice(0, 8).map((o) => {
+              // DESIGN §12.2 and Main.html: "12 Nov · Mansarovar" under the items, the total over the status. Both
+              // come from orders.listMine; a row without them (no result yet) shows the date and status alone.
+              const site = o.siteArea ? CITY_AREAS.Jaipur.find((a) => a.key === o.siteArea)?.[lang] : undefined;
+              return (
+                <li key={o._id} className="border-t border-rule">
+                  <Link href={orderPath(o._id, o.status)} className="flex min-h-14 items-center justify-between gap-3 py-2">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-label">{itemsLabel(o.items, t)}</span>
+                      <span className="text-meta text-ink-2">{[formatDate(o._creationTime, lang), site].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end">
+                      {typeof o.totalPaise === "number" ? <span className="whitespace-nowrap font-mono text-ledger font-semibold">{formatPaise(o.totalPaise)}</span> : null}
+                      <span className={`text-label ${RUNNING.has(o.status) ? "text-neel" : o.status === "placed" ? "text-hara" : "text-ink-2"}`}>{t(ORDER_STATUS_KEY[o.status])}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

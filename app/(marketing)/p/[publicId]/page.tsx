@@ -2,7 +2,7 @@ import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { DemoStamp, Parchi } from "@/components/mb/Parchi";
+import { Parchi, SavingsParchi } from "@/components/mb/Parchi";
 import { Wordmark } from "@/components/mb/Wordmark";
 import { api } from "@/convex/_generated/api";
 import { BeaconLink } from "@/features/marketing/BeaconLink";
@@ -75,15 +75,15 @@ export default async function SharedParchiPage({ params }: PageProps<"/p/[public
           watermark={view.demo ? t["demo.watermark"] : undefined}
         />
       ) : (
-        <div className="flex flex-col gap-2 rounded-card border border-rule bg-card p-4">
-          {/* Savings mode has no parchi, so the DEMO stamp goes on this card: a sim result is always marked. */}
-          {view.demo ? <DemoStamp label={t["demo.watermark"]} className="self-end" /> : null}
-          <ul className="flex flex-col gap-1 text-body">
-            {text.items.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
+        // Savings mode: the same receipt with no dealer and no total, the saving as its bottom line, and the DEMO
+        // stamp in its header (audit, 2 Dec 2026: it was a floating stamp over two item lines).
+        <SavingsParchi
+          heading={view.placed ? t["shared.placed"] : t["shared.found"]}
+          items={text.items}
+          savedLabel={t["shared.savedRow"]}
+          savedPaise={view.saved}
+          watermark={view.demo ? t["demo.watermark"] : undefined}
+        />
       )}
 
       <ul className="flex flex-col gap-2 text-body">

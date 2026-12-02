@@ -115,7 +115,7 @@ export function SweepScreen({ orderId }: { orderId: string }) {
     );
   }
 
-  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") };
+  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") };
   const rowProps = (r: BoardRow, layout: "phone" | "desk"): DealerRowProps => {
     const k = KIND[r.kind];
     const q = r.quote;
@@ -172,6 +172,10 @@ export function SweepScreen({ orderId }: { orderId: string }) {
         ? parseTurns(selCall.transcript).map((x) => ({ speaker: x.speaker, text: x.text }))
         : [];
   const q = sel?.quote;
+  // The row's total can come from an earlier call than the one shown: during a haggle call it is still the quote
+  // call's total. Then the panel says which call read it back, and that it isn't this call's (audit, 2 Dec 2026).
+  const earlierRound = q && selCall && q.callId !== selCall._id ? q.round : null;
+  const earlierLabel = earlierRound ? t(`round.${earlierRound}` as DictKey) : null;
   // R34: once the call has ended, how it ended and the note of what was said.
   const selStatus = selCall ? noteStatus(selCall) : null;
   const selMood = selCall?.summary ? noteMood(selCall.summary.mood) : null;
@@ -209,7 +213,17 @@ export function SweepScreen({ orderId }: { orderId: string }) {
           : null
       }
       readBackConfirmed={q?.readBackConfirmed ?? false}
-      labels={{ agent: t("call.agent"), dealer: t("call.dealer"), understood: t("call.understood"), readBack: t("call.readBack"), notReadBack: t("call.notReadBack"), play: t("call.play"), pause: t("call.pause"), seek: t("call.seek") }}
+      understoodNote={earlierLabel ? t("call.notThisCall") : undefined}
+      labels={{
+        agent: t("call.agent"),
+        dealer: t("call.dealer"),
+        understood: t("call.understood"),
+        readBack: earlierLabel ? t("call.readBackOn", { round: earlierLabel }) : t("call.readBack"),
+        notReadBack: earlierLabel ? t("call.notReadBackOn", { round: earlierLabel }) : t("call.notReadBack"),
+        play: t("call.play"),
+        pause: t("call.pause"),
+        seek: t("call.seek"),
+      }}
     />
   ) : (
     <p className="text-body text-ink-2">{t("panel.empty")}</p>

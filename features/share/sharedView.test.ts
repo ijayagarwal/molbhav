@@ -36,11 +36,11 @@ describe("the shared parchi's words (page, preview and image say the same)", () 
     expect(sharedParchiText({ ...LIVE, basis: "median" }, "en", en).sub).toBe(en["shared.savedVsMedian"]);
   });
 
-  test("a demo saving says DEMO in the headline itself, never a real person's saving", () => {
+  test("a demo saving credits the contractor but says DEMO first, in the headline itself", () => {
     for (const [lang, t] of [["hi", hi], ["en", en]] as const) {
       const text = sharedParchiText({ ...LIVE, demo: true }, lang, t);
-      expect(text.headline).toBe(lang === "hi" ? "डेमो: ₹5,470 की बचत" : "Demo: ₹5,470 saved");
-      expect(text.headline).not.toContain("रमेश");
+      expect(text.headline).toBe(lang === "hi" ? "डेमो: रमेश जी ने ₹5,470 बचाए" : "Demo: रमेश ji saved ₹5,470");
+      expect(sharedParchiText({ ...LIVE, demo: true, contractor: null }, lang, t).headline).toBe(lang === "hi" ? "डेमो: ₹5,470 की बचत" : "Demo: ₹5,470 saved");
       expect(text.sub).toBe(t["shared.demoSub"]);
       expect(text.title.startsWith(text.headline)).toBe(true);
       expect(text.description.startsWith(t["shared.demoSub"])).toBe(true);

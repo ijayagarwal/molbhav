@@ -36,7 +36,11 @@ export const getOrNull = userQuery({
   },
 });
 
-/** The caller's orders, newest first. */
+/**
+ * The caller's orders, newest first, each with its site's area and the landed total of the offer its result
+ * shows (the one being placed while placing or placed, else the frozen winner; null before a result), for
+ * Home's history rows (DESIGN §12.2: "12 Nov · Mansarovar  ₹1,96,200"; audit, 2 Dec 2026).
+ */
 export const listMine = userQuery({
   args: {},
   handler: async (ctx) => {
@@ -46,7 +50,20 @@ export const listMine = userQuery({
       .withIndex("by_owner", (q) => q.eq("ownerUserId", ctx.userId))
       .order("desc")
       .take(80);
-    return rows.filter((o) => o.kind === "app").slice(0, 50);
+    const orders = rows.filter((o) => o.kind === "app").slice(0, 50);
+    const areas = new Map<string, string | null>(); // most orders share a site: read each one once
+    const out = [];
+    for (const o of orders) {
+      if (o.siteId !== undefined && !areas.has(o.siteId)) areas.set(o.siteId, (await ctx.db.get(o.siteId))?.area ?? null);
+      const shownId = o.status === "placing" || o.status === "placed" ? (o.placedQuoteId ?? o.winningQuoteId) : o.status === "ready" ? o.winningQuoteId : undefined;
+      const shown = shownId === undefined ? null : await ctx.db.get(shownId);
+      out.push({
+        ...o,
+        siteArea: o.siteId === undefined ? null : (areas.get(o.siteId) ?? null),
+        totalPaise: shown !== null && shown.orderId === o._id ? shown.landed.total : null,
+      });
+    }
+    return out;
   },
 });
 

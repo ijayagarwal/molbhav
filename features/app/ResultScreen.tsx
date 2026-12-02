@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
-import { CallNote } from "@/components/mb/CallNote";
+import { CallNote, CallNoteGroup } from "@/components/mb/CallNote";
 import { CheckBold, PhoneBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
@@ -183,6 +183,14 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     .map((c) => ({ call: c, status: noteStatus(c) }))
     .filter((x) => x.status !== null)
     .sort((a, b) => rankOf(a.call.dealerId) - rankOf(b.call.dealerId) || a.call._creationTime - b.call._creationTime);
+  // One card per dealer with that dealer's calls inside, oldest first (audit, 2 Dec 2026: the name once, not on
+  // every call). The sort above already puts each dealer's calls together, in the table's order.
+  const noteGroups: { dealerId: string; notes: typeof notes }[] = [];
+  for (const n of notes) {
+    const g = noteGroups.find((x) => x.dealerId === n.call.dealerId);
+    if (g) g.notes.push(n);
+    else noteGroups.push({ dealerId: n.call.dealerId, notes: [n] });
+  }
 
   const confirmButton = winner ? (
     <PrimaryButton icon={<CheckBold className="size-6" />} onClick={() => go(winner._id)} disabled={placing !== null} aria-busy={placing === winner._id}>
@@ -235,6 +243,10 @@ export function ResultScreen({ orderId }: { orderId: string }) {
               </span>
             </div>
           ) : null}
+
+          {/* Share sits with the winner (audit, 2 Dec 2026): the page runs long on a phone, and at the very bottom
+              the button was the last thing anyone reached. Once on the page. */}
+          <SecondaryButton onClick={() => setSharing(true)}>{t("result.share")}</SecondaryButton>
 
           {regular && !regular.won && regularStanding && s?.regularDrop ? (
             <section className="flex items-center justify-between gap-3 rounded-card border-[1.5px] border-ink bg-card p-4">
@@ -316,51 +328,53 @@ export function ResultScreen({ orderId }: { orderId: string }) {
           </h2>
           <p className="text-meta text-ink-2">{t(data.order.mode === "sim" ? "notes.subDemo" : "notes.sub")}</p>
           <ul className="flex flex-col gap-3">
-            {notes.map(({ call, status }) => {
-              const mood = call.summary ? noteMood(call.summary.mood) : null;
-              const live = call.mode === "live";
-              return (
-                <CallNote
-                  key={call._id}
-                  title={nameOf(call.dealerId)}
-                  meta={[t(`round.${call.round}` as DictKey), call.durationSec ? mmss(call.durationSec) : null].filter(Boolean).join(" · ")}
-                  status={status ? { label: t(`notes.st.${status.key}` as DictKey), tone: status.tone } : undefined}
-                  mood={mood ? { label: t(`notes.mood.${mood.key}` as DictKey), tone: mood.tone } : undefined}
-                  summary={call.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined}
-                  points={call.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
-                  placeholder={call.summaryState === "pending" ? t("notes.pending") : call.summaryState === "failed" ? t("notes.failed") : undefined}
-                  listen={
-                    call.summary
-                      ? {
-                          label: t("notes.listen"),
-                          onListen: () => {
-                            const sum = call.summary!;
-                            const text = [lang === "hi" ? sum.hi : sum.en, ...sum.points.map((p) => (lang === "hi" ? p.hi : p.en))].join(" । ");
-                            speak(text, lang);
-                          },
-                        }
-                      : undefined
-                  }
-                  recording={
-                    live && call.hasRecording ? (
-                      <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
-                    ) : live && call.transcript ? (
-                      // Say why there is no player: an opt-out deletes the dealer's recordings (R15), the words stay (R36).
-                      <p className="text-meta text-ink-2">{t(call.outcome === "opted_out" ? "notes.recOptedOut" : "notes.recPending")}</p>
-                    ) : !live && call.status === "completed" ? (
-                      <p className="text-meta text-ink-3">{t("notes.demoNoRec")}</p>
-                    ) : undefined
-                  }
-                  transcript={call.transcript ? parseTurns(call.transcript).map((x) => ({ speaker: x.speaker, text: x.text })) : undefined}
-                  labels={{ showTalk: t("notes.showTalk"), agent: t("call.agent"), dealer: t("call.dealer") }}
-                />
-              );
-            })}
+            {noteGroups.map((group) => (
+              <CallNoteGroup key={group.dealerId} dealer={nameOf(group.dealerId)}>
+                {group.notes.map(({ call, status }) => {
+                  const mood = call.summary ? noteMood(call.summary.mood) : null;
+                  const live = call.mode === "live";
+                  return (
+                    <CallNote
+                      key={call._id}
+                      dealer={nameOf(call.dealerId)}
+                      meta={[t(`round.${call.round}` as DictKey), call.durationSec ? mmss(call.durationSec) : null].filter(Boolean).join(" · ")}
+                      status={status ? { label: t(`notes.st.${status.key}` as DictKey), tone: status.tone } : undefined}
+                      mood={mood ? { label: t(`notes.mood.${mood.key}` as DictKey), tone: mood.tone } : undefined}
+                      summary={call.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined}
+                      points={call.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
+                      placeholder={call.summaryState === "pending" ? t("notes.pending") : call.summaryState === "failed" ? t("notes.failed") : undefined}
+                      listen={
+                        call.summary
+                          ? {
+                              label: t("notes.listen"),
+                              onListen: () => {
+                                const sum = call.summary!;
+                                const text = [lang === "hi" ? sum.hi : sum.en, ...sum.points.map((p) => (lang === "hi" ? p.hi : p.en))].join(" । ");
+                                speak(text, lang);
+                              },
+                            }
+                          : undefined
+                      }
+                      recording={
+                        live && call.hasRecording ? (
+                          <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
+                        ) : live && call.transcript ? (
+                          // Say why there is no player: an opt-out deletes the dealer's recordings (R15), the words stay (R36).
+                          // Demo calls have none at all; the section's sub-line says so once (notes.subDemo).
+                          <p className="text-meta text-ink-2">{t(call.outcome === "opted_out" ? "notes.recOptedOut" : "notes.recPending")}</p>
+                        ) : undefined
+                      }
+                      transcript={call.transcript ? parseTurns(call.transcript).map((x) => ({ speaker: x.speaker, text: x.text })) : undefined}
+                      labels={{ showTalk: t("notes.showTalk"), agent: t("call.agent"), dealer: t("call.dealer") }}
+                    />
+                  );
+                })}
+              </CallNoteGroup>
+            ))}
           </ul>
         </section>
       ) : null}
 
-      {winner ? <SecondaryButton onClick={() => setSharing(true)}>{t("result.share")}</SecondaryButton> : null}
       {confirmButton ? <DeskActionBar>{confirmButton}</DeskActionBar> : null}
       <ShareSheet orderId={order._id} open={sharing} onClose={() => setSharing(false)} />
       {!winner ? (

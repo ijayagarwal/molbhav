@@ -85,7 +85,7 @@ export function MoneyShot() {
   };
   const deliver = (d?: keyof typeof DELIVER_BY) => (d ? (lang === "hi" ? DELIVER_BY[d].hi : DELIVER_BY[d].en) : "—");
   const credit = (days: number) => (days > 0 ? t("parchi.credit", { n: days }) : t("parchi.cash"));
-  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") };
+  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") };
 
   const totalFor = (k: DealerKey, which?: RowSnap["total"]): number | undefined => {
     if (!which) return undefined;

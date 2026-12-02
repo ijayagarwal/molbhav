@@ -3,10 +3,12 @@ import type { CallLine } from "./CallDetail";
 import { NextBold, SpeakerHighBold, WarningBold } from "./icons";
 import type { NoteTone } from "@/lib/callSummary";
 
-// CallNote (R34). Props only. One call, as the contractor reads it afterwards: who, which call, how it ended
+// CallNote (R34). Props only. One call, as the contractor reads it afterwards: which call, how it ended
 // (a code-made status line), the dealer's mood when it matters, a short note of what was said (never a
 // price), useful points, the recording when there is one, and the full conversation behind a disclosure.
-// Used by the result screen's "what happened on each call" list; CallNoteBody also sits in the sweep panel.
+// Used by the result screen's "what happened on each call" list, one CallNoteGroup per dealer with that
+// dealer's calls inside (audit, 2 Dec 2026: the name once, not on every call); CallNoteBody also sits in the
+// sweep panel.
 
 const TONE: Record<NoteTone, string> = {
   good: "bg-hara/10 text-hara ring-1 ring-hara/40",
@@ -71,8 +73,20 @@ export function CallNoteBody({ status, mood, summary, points, placeholder, liste
   );
 }
 
+/** One dealer's calls under the dealer's name, as one card; the calls inside are CallNotes. */
+export function CallNoteGroup({ dealer, children }: { dealer: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 rounded-card bg-card p-4 ring-1 ring-rule">
+      <h3 className="font-display text-title-2">{dealer}</h3>
+      <ol className="flex flex-col">{children}</ol>
+    </li>
+  );
+}
+
 export interface CallNoteProps extends CallNoteBodyProps {
-  title: string;
+  /** The dealer's name: the group shows it once; the disclosure's screen-reader name repeats it. */
+  dealer: string;
+  /** Which call: "रेट कॉल · 0:21". */
   meta: string;
   /** A live call's stored recording (the lazily loaded player), or a short "no recording" line. */
   recording?: ReactNode;
@@ -80,22 +94,22 @@ export interface CallNoteProps extends CallNoteBodyProps {
   labels: { showTalk: string; agent: string; dealer: string };
 }
 
-export function CallNote({ title, meta, recording, transcript, labels, ...body }: CallNoteProps) {
+/** One call inside its dealer's CallNoteGroup. */
+export function CallNote({ dealer, meta, recording, transcript, labels, ...body }: CallNoteProps) {
   return (
-    <li className="flex flex-col gap-3 rounded-card bg-card p-4 ring-1 ring-rule">
-      <header className="flex flex-col gap-0.5">
-        <span className="text-label">{title}</span>
-        <span className="text-meta text-ink-2">{meta}</span>
-      </header>
+    <li className="flex flex-col gap-3 border-t border-rule py-3 first:border-t-0 first:pt-0 last:pb-0">
+      <h4 className="text-label text-ink-2">{meta}</h4>
       <CallNoteBody {...body} />
       {recording ?? null}
       {transcript && transcript.length > 0 ? (
-        <details className="group border-t border-rule pt-1">
+        <details className="group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-label text-neel [&::-webkit-details-marker]:hidden">
             <span>
               {labels.showTalk}
-              {/* Several cards carry the same disclosure: name the dealer for screen readers (audit, 2 Dec 2026). */}
-              <span className="sr-only">{` · ${title}`}</span>
+              {/* Every call carries the same disclosure: screen readers hear whose call and which one, so each
+                  name is unique on the page ("पूरी बातचीत पढ़िए · ओम साई ट्रेडर्स · मोलभाव कॉल · 0:10";
+                  audit, 2 Dec 2026). */}
+              <span className="sr-only">{` · ${dealer} · ${meta}`}</span>
             </span>
             <NextBold aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
           </summary>
