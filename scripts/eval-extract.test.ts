@@ -9,11 +9,15 @@ import { NEEDS_KEY_MESSAGE, evaluate, loadGolden, scoreCase } from "./eval-extra
 const cases = loadGolden();
 
 describe("evals/extract.golden.json", () => {
-  test("10 cases: 8 from personas, a per-quintal quote with GST unclear, a dealer who corrects himself", () => {
-    expect(cases).toHaveLength(10);
-    expect(new Set(cases.map((c) => c.id)).size).toBe(10);
+  test("14 cases: 8 from personas, a per-quintal quote with GST unclear, a dealer who corrects himself, and four outcomes (R37)", () => {
+    expect(cases).toHaveLength(14);
+    expect(new Set(cases.map((c) => c.id)).size).toBe(14);
     expect(cases.filter((c) => c.source.startsWith("persona:"))).toHaveLength(8);
     expect(cases.map((c) => c.id)).toEqual(expect.arrayContaining(["quintal-gst-unclear", "corrects-own-number"]));
+    // R37: anger or abuse alone is a decline (the recording stays); only a clear "don't call again" opts out.
+    const outcome = (id: string) => parseExtraction(cases.find((c) => c.id === id)!.expected, cases[0].items).outcome;
+    expect(["abuse-declined", "angry-why-call-declined"].map(outcome)).toEqual(["declined", "declined"]);
+    expect(["opt-out-polite", "abuse-and-opt-out"].map(outcome)).toEqual(["opt_out", "opt_out"]);
   });
 
   test.each(cases.map((c) => [c.id, c] as const))("%s: the expected answer passes the transcript checks and scores itself", (_id, c) => {

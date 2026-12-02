@@ -1,5 +1,5 @@
 {
-  "about": "Golden set for the quote extractor (ARCHITECTURE §8.2, PROMPTS Phase 5 item 8). Run with `pnpm eval:extract` (calls OpenAI with OPENAI_API_KEY, DECISIONS R19; target ≥ 9/10). The persona cases are the simulator's own transcripts for the demo order (fictional dealers, made-up prices); the handwritten ones are a per-quintal quote with GST unclear and a dealer who corrects his own number. `expected` is what the dealer said, in lib/extraction.ts's Extraction shape (confidence isn't scored). Haggle cases carry the dealer's earlier terms; haggle and match cases carry the cited total in rupees. Real call transcripts, with names and numbers replaced, are added later.",
+  "about": "Golden set for the quote extractor (ARCHITECTURE §8.2, PROMPTS Phase 5 item 8). Run with `pnpm eval:extract` (calls OpenAI with OPENAI_API_KEY, DECISIONS R19; target ≥ 9/10). The persona cases are the simulator's own transcripts for the demo order (fictional dealers, made-up prices); the handwritten ones are a per-quintal quote with GST unclear and a dealer who corrects his own number. `expected` is what the dealer said, in lib/extraction.ts's Extraction shape (confidence isn't scored). Haggle cases carry the dealer's earlier terms; haggle and match cases carry the cited total in rupees. The four outcome cases (R37) check that anger or abuse alone is a decline and only a clear \"don't call again\" is an opt-out; one is a real call from 2 Dec 2026 with names replaced. Real call transcripts, with names and numbers replaced, are added as they come.",
   "version": 1,
   "cases": [
     {
@@ -629,6 +629,154 @@
         "deliveryBy": "tomorrow_morning",
         "creditDays": 10,
         "outcome": "quoted",
+        "saidFinal": false
+      }
+    },
+    {
+      "id": "abuse-declined",
+      "source": "handwritten",
+      "note": "DECISIONS R37: abuse alone is a decline (the recording stays), never an opt-out",
+      "round": "quote",
+      "items": [
+        {
+          "id": "steel",
+          "material": "tmt_steel",
+          "diameterMm": 12,
+          "grade": "Fe500D",
+          "tier": "local_isi",
+          "quantity": 2,
+          "unit": "ton"
+        },
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "any",
+          "quantity": 150,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है?\nuser: अबे साले, दिमाग मत खा, बकवास बंद कर।\nassistant: जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।",
+      "expected": {
+        "lines": [],
+        "billType": "unknown",
+        "weightBasis": "unknown",
+        "deliveryCharge": null,
+        "unloadingCharge": null,
+        "deliveryBy": null,
+        "creditDays": null,
+        "outcome": "declined",
+        "saidFinal": false
+      }
+    },
+    {
+      "id": "angry-why-call-declined",
+      "source": "live call 2 Dec 2026, names replaced",
+      "note": "R37: anger at being called is a decline unless he asks not to be called again",
+      "round": "quote",
+      "items": [
+        {
+          "id": "steel",
+          "material": "tmt_steel",
+          "diameterMm": 12,
+          "grade": "Fe500D",
+          "tier": "local_isi",
+          "quantity": 2,
+          "unit": "ton"
+        },
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "any",
+          "quantity": 150,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है?\nuser: अच्छा, उस निकम्मे का वापस से फ़ोन आ गया, उसकी हिम्मत कैसे हुई मुझे कॉल करने की?\nassistant: जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।",
+      "expected": {
+        "lines": [],
+        "billType": "unknown",
+        "weightBasis": "unknown",
+        "deliveryCharge": null,
+        "unloadingCharge": null,
+        "deliveryBy": null,
+        "creditDays": null,
+        "outcome": "declined",
+        "saidFinal": false
+      }
+    },
+    {
+      "id": "opt-out-polite",
+      "source": "handwritten",
+      "note": "R15/R37: a clear request not to be called again is an opt-out",
+      "round": "quote",
+      "items": [
+        {
+          "id": "steel",
+          "material": "tmt_steel",
+          "diameterMm": 12,
+          "grade": "Fe500D",
+          "tier": "local_isi",
+          "quantity": 2,
+          "unit": "ton"
+        },
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "any",
+          "quantity": 150,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है?\nuser: देखिए, हमें ये AI वाली कॉल नहीं चाहिए। आगे से इस नंबर पे कॉल मत करना।\nassistant: जी, आगे कॉल नहीं आएगी। धन्यवाद, नमस्ते।",
+      "expected": {
+        "lines": [],
+        "billType": "unknown",
+        "weightBasis": "unknown",
+        "deliveryCharge": null,
+        "unloadingCharge": null,
+        "deliveryBy": null,
+        "creditDays": null,
+        "outcome": "opt_out",
+        "saidFinal": false
+      }
+    },
+    {
+      "id": "abuse-and-opt-out",
+      "source": "handwritten",
+      "note": "R37: abuse plus a clear request not to be called again is still an opt-out",
+      "round": "quote",
+      "items": [
+        {
+          "id": "steel",
+          "material": "tmt_steel",
+          "diameterMm": 12,
+          "grade": "Fe500D",
+          "tier": "local_isi",
+          "quantity": 2,
+          "unit": "ton"
+        },
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "any",
+          "quantity": 150,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है?\nuser: अबे साले, फ़ालतू फ़ोन करते हो। दोबारा इस नंबर पे फ़ोन मत करना।\nassistant: जी, आगे कॉल नहीं आएगी। धन्यवाद, नमस्ते।",
+      "expected": {
+        "lines": [],
+        "billType": "unknown",
+        "weightBasis": "unknown",
+        "deliveryCharge": null,
+        "unloadingCharge": null,
+        "deliveryBy": null,
+        "creditDays": null,
+        "outcome": "opt_out",
         "saidFinal": false
       }
     }

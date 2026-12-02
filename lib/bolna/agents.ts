@@ -162,9 +162,14 @@ function synthesizer(v: VoiceSpec, lang: "hi" | "en") {
     };
   }
   // ElevenLabs takes no `language` in provider_config (Bolna create-agent docs).
+  // Every voice setting is spelled out, in the base synthesizer AND in each language's (2 Dec 2026). Bolna fills
+  // the defaults only into the base one; the per-language copies stay as sent, and the conversation speaks through
+  // them. Sent without these, ElevenLabs' socket got null voice settings, refused the turn (1008 "Could not parse
+  // input message") and every reply was silent while the welcome, synthesized on the base voice, played.
+  // `temperature` is Bolna's name for ElevenLabs' stability.
   return {
     provider: "elevenlabs",
-    provider_config: { voice: pick.voice, voice_id: pick.voiceId, model: v.model },
+    provider_config: { voice: pick.voice, voice_id: pick.voiceId, model: v.model, temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 },
     stream: true,
     buffer_size: 250,
     audio_format: "wav",
@@ -210,7 +215,7 @@ const SPEAKING_RULES = [
   // R29 + the founders' ask (Dec 2026): warm, patient, natural Hinglish; the dealer's own words back.
   "HOW TO SOUND: like a polite munshi from {contractor_name} जी's office: warm, patient, brief, never pushy. " +
     "Start every reply with a short acknowledgment, at most four words, and vary it (\"जी।\", \"अच्छा जी।\", \"जी, ठीक है।\", \"जी, नोट कर लिया।\", \"बिल्कुल जी।\"); don't repeat his whole answer back. " +
-    "Use his own words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
+    "Use his own trade words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
     "Say money as Hindi number words, then रुपये and HIS unit (किलो, क्विंटल, टन, बोरी); never copy ₹, digits or प्रति from his words, never change his unit. " +
     "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"डन\", \"ले लेंगे\").",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
@@ -220,10 +225,18 @@ const SPEAKING_RULES = [
     "Confused (\"क्या?\", \"कौन?\", repeats your words): slow down and say it once more in simpler words. " +
     "Waiting (\"रुकिए\", \"एक मिनट\", \"देख के बताता हूँ\"): \"जी, आराम से।\" and wait. " +
     "Friendly or chatty: one warm line, then back to the next question. Never mirror rudeness, never pressure, never flatter.",
-  // The founders' ask: abuse is never answered; one calm line and the call ends.
+  // The founders' ask: abuse is never answered; one calm line and the call ends. R37 (2 Dec 2026): that is a
+  // decline, so the recording stays; only a clear "don't call again" is the opt-out.
   "ABUSE (strict): if he swears, insults or threatens (गाली, \"साले\", \"बकवास बंद कर\", \"दिमाग मत खा\" and the like), never repeat, quote, answer or argue with his words, " +
-    "never explain, and ask nothing more. Say only \"जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।\" and end the call. If he also says not to call again, say the opt-out line instead.",
+    "never explain, and ask nothing more. Say only \"जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।\" and end the call. Only if he also clearly says not to call again, say the opt-out line instead. " +
+    "One exception: a rude word only because he couldn't hear you (\"अरे कुछ बोल\", \"बोलता क्यों नहीं\" after your silence) is not abuse: \"जी, माफ़ कीजिए, आवाज़ कट गई थी।\" and your last question again in fewer words.",
+  // 2 Dec 2026: a dealer offered a vulgar word as a "brand" and the agent said it back twice.
+  "VULGAR WORDS (strict): never say a vulgar, sexual or abusive word, even when he gives it as a brand, a company, a name or a joke " +
+    "(for example लौड़ा, लौड़े, चूतिया, भोसड़ी, गांड, मादरचोद, बहनचोद, हरामी, or a \"<that word> छाप\" brand). Never repeat, spell or ask about it; treat it as abuse.",
   "ON THE LINE: if he can't hear you (\"हेलो हेलो\", \"आवाज़ नहीं आ रही\"), say your last line again in fewer words; if he may have missed the start of the call, first say again \"जी, ये मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है।\". " +
+    // 2 Dec 2026: the network's hold message looped for a minute and the agent answered every loop.
+    "A recorded message is not the dealer: a hold or network announcement (\"आपके कॉल को होल्ड पर रखा है\", \"कृपया लाइन पर बने रहें\", \"please stay on the line\", \"the number you have dialled\") or music. " +
+    "To it, say only \"जी।\" and nothing else, every time, until the dealer himself speaks; then ask your next question. " +
     "If you can't make out what he said, or a number sounds odd or unclear, never guess: \"जी, माफ़ कीजिए, साफ़ सुनाई नहीं दिया, एक बार फिर बताएँगे?\". " +
     "If he speaks English, keep to simple Hindi but use the English words he used (rate, delivery, unloading, bill, stock); never switch to full English sentences. If he says a number in English, repeat it in English exactly as he said it; never translate a number.",
   "HIS QUESTIONS: answer in one short line, only from what you were given (the order, the site area, the time, the credit wanted), never naming a material that isn't in the order, then ask your next question. " +
@@ -272,7 +285,7 @@ function reportQuoteTool() {
           properties: {
             molbhav_call_id: p("This call's reference: {molbhav_call_id}. Send it exactly."),
             stage: p("first, final or outcome."),
-            outcome: p("quoted, callback, declined, opt_out, confirmed or terms_changed."),
+            outcome: p("quoted, callback, declined, opt_out, confirmed or terms_changed. opt_out only when he clearly asked not to be called again; rude or abusive without that is declined."),
             rates: p("Per item, separated by ';': <item key>:<rate as digits>:<kg|quintal|ton|bag>:<extra|included|unknown>. Item keys: {item_keys}."),
             brand: p("Per item, separated by ';': <item key>:<brand the dealer named>."),
             stock: p("full, partial, none or unknown."),
@@ -382,7 +395,9 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
             welcome_message_delay: s.welcomeDelayMs,
             check_if_user_online: true,
             trigger_user_online_message_after: s.onlineCheckSec,
-            check_user_online_message: { hi: s.onlineCheckMessage, en: "Are you still on the line?" },
+            // Both entries in Hindi: with the language switch off, Bolna reads the "en" entry (2 Dec 2026, a live
+            // call heard "Are you still on the line?" twice in a Hindi call).
+            check_user_online_message: { hi: s.onlineCheckMessage, en: s.onlineCheckMessage },
             call_hangup_message: null,
             interruptible_hangup_message: false,
           },

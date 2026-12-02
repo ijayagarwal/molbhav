@@ -6,7 +6,7 @@ import { MOODS, NO_QUOTE_REASONS } from "../callSummary";
 import type { Round } from "../domain";
 
 /** Bump when the prompt or schema changes. */
-export const SUMMARY_PROMPT_VERSION = 1;
+export const SUMMARY_PROMPT_VERSION = 2;
 
 export const SUMMARY_SYSTEM_PROMPT = `You write a short note about ONE phone call between Molbhav's AI assistant ("assistant") and a building-material dealer ("user"), for the contractor who placed the order. The contractor reads it in the app, in Hindi or English.
 Say plainly what happened: whether the dealer talked, gave rates (do NOT write the rates), had stock, declined, asked to call later, got irritated or rude, and anything else the contractor should know besides the price: delivery timing, payment or credit terms, bill, conditions, questions the dealer asked, a different brand offered, a request to send the order on WhatsApp.
@@ -18,7 +18,7 @@ Rules:
 - en: the same note in simple English.
 - points: up to 4 short notes (each with hi and en) for useful facts besides the price, e.g. "Can deliver tomorrow morning", "Wants cash payment", "Asked who the buyer is". Empty if none.
 - mood: friendly | neutral | busy | irritated | rude | abusive ("abusive" only for gaalis, slurs or threats; "rude" for insults or shouting without them).
-- reason: if no rate was given, why (no_stock | declined | busy | callback | opted_out | rude | wrong_number | not_a_dealer | cut_off | other); "none" if the dealer gave a rate or it was a confirm call that went through.
+- reason: if no rate was given, why (no_stock | declined | busy | callback | opted_out | rude | wrong_number | not_a_dealer | cut_off | other); "none" if the dealer gave a rate or it was a confirm call that went through. opted_out only if he clearly asked not to be called again; anger, insults or abuse without that is "rude".
 Output only JSON.`;
 
 const STR = { type: "STRING" } as const;

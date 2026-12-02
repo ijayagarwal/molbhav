@@ -145,10 +145,14 @@ function itemNameSpoken(i: OrderItem): string {
     : join([i.cementType, "सीमेंट"], " ");
 }
 
-/** The plausible-rate ranges the RATE CHECK uses, spoken, per ordered material (R29, R35). */
+/**
+ * The plausible-rate ranges the RATE CHECK uses, per ordered material (R29, R35). Never spoken: the agent only
+ * compares his figure with them. Words for the meaning, digits after them, because the model compared Hindi number
+ * words badly (2 Dec 2026: "बारह सौ रुपये टन" passed against "टन में चालीस हज़ार से नब्बे हज़ार").
+ */
 const RATE_RANGE_SPOKEN: Record<Material, string> = {
-  tmt_steel: "सरिया: किलो में चालीस से नब्बे रुपये, क्विंटल में चार से नौ हज़ार, टन में चालीस हज़ार से नब्बे हज़ार",
-  cement: "सीमेंट: बोरी में ढाई सौ से पाँच सौ रुपये",
+  tmt_steel: "सरिया: किलो में चालीस से नब्बे रुपये (40 से 90), क्विंटल में चार से नौ हज़ार (4,000 से 9,000), टन में चालीस हज़ार से नब्बे हज़ार (40,000 से 90,000)",
+  cement: "सीमेंट: बोरी में ढाई सौ से पाँच सौ रुपये (250 से 500)",
 };
 
 export interface OrderQuestions {

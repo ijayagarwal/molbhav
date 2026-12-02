@@ -101,7 +101,17 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
     expect(el.synthesizer.provider).toBe("elevenlabs");
     expect(el.synthesizer.provider_config).not.toHaveProperty("language");
     expect(el.multilingual_config.languages.en.synthesizer.provider).toBe("elevenlabs");
+    // 2 Dec 2026: the per-language copies carry every voice setting; null settings made ElevenLabs refuse each reply.
+    for (const s of [el.synthesizer, el.multilingual_config.languages.hi.synthesizer, el.multilingual_config.languages.en.synthesizer]) {
+      expect(s.provider_config).toMatchObject({ temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 });
+    }
     expect(built.quote.agent_config.tasks[0].tools_config.transcriber).toMatchObject({ provider: "sarvam", model: "saaras:v4", language: "hi" });
+  });
+
+  test("the online check speaks Hindi whichever language entry Bolna reads", () => {
+    const task = built.quote.agent_config.tasks[0].task_config;
+    expect(task.check_user_online_message.hi).toBe("जी, आप लाइन पे हैं?");
+    expect(task.check_user_online_message.en).toBe(task.check_user_online_message.hi);
   });
 
   test("Sarvam keyterms stay inside its limits (50 terms, 64 characters)", () => {
