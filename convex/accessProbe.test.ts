@@ -202,9 +202,20 @@ async function snapshot(t: Awaited<ReturnType<typeof setup>>["t"]) {
   });
 }
 
-function scan(result: unknown) {
+/**
+ * The one query allowed to return a dealer's number, and why (R38). Its other checks (another user, signed out)
+ * still run; contacts.test.ts covers which numbers it returns and which it never does.
+ */
+const PHONE_BY_DESIGN: Record<string, string> = {
+  "contacts:dealerContacts": "R38: the order's owner sees the number of each real dealer this order's calls reached",
+};
+
+function scan(result: unknown, id = "") {
   const json = JSON.stringify(result) ?? "";
-  for (const secret of Object.values(SECRETS)) expect(json, `leaks "${secret}"`).not.toContain(secret);
+  for (const [name, secret] of Object.entries(SECRETS)) {
+    if ((name === "phone" || name === "phoneNational") && id in PHONE_BY_DESIGN) continue;
+    expect(json, `leaks "${secret}"`).not.toContain(secret);
+  }
   for (const key of FORBIDDEN_KEYS) expect(json, `returns field ${key}`).not.toContain(`"${key}"`);
 }
 
@@ -232,7 +243,7 @@ describe("access probes over every public function", () => {
       const { asA, byTable } = await setup();
       const args = fillArgs(fn, byTable) ?? (id === "dealers:listForCity" ? { city: "Jaipur" } : null);
       if (args === null || fn.kind !== "query") return;
-      scan(await asA.query(qref(fn), args).catch((e: unknown) => ({ error: String(e) })));
+      scan(await asA.query(qref(fn), args).catch((e: unknown) => ({ error: String(e) })), id);
     });
 
     if (hasIdArg) {

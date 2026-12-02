@@ -19,6 +19,7 @@ import type * as bolna from "../bolna.js";
 import type * as bolnaHttp from "../bolnaHttp.js";
 import type * as calls from "../calls.js";
 import type * as clock from "../clock.js";
+import type * as contacts from "../contacts.js";
 import type * as contractors from "../contractors.js";
 import type * as crons from "../crons.js";
 import type * as dealerApps from "../dealerApps.js";
@@ -82,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   bolnaHttp: typeof bolnaHttp;
   calls: typeof calls;
   clock: typeof clock;
+  contacts: typeof contacts;
   contractors: typeof contractors;
   crons: typeof crons;
   dealerApps: typeof dealerApps;

@@ -132,7 +132,7 @@ export default defineSchema({
   dealers: defineTable({
     name: v.string(), area: v.string(), city: v.string(),
     nameHi: v.optional(v.string()),     // Devanagari display name; also matched by voice commands (lib/commands.ts)
-    phoneE164: v.string(),               // never returned to clients
+    phoneE164: v.string(),               // never returned to clients, except contacts.dealerContacts (R38)
     phoneHash: v.string(),
     materials: v.array(material),
     source: v.union(v.literal("seed"), v.literal("admin"), v.literal("optin")),

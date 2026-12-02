@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CallLine } from "./CallDetail";
-import { NextBold, SpeakerHighBold, WarningBold } from "./icons";
+import { NextBold, PhoneBold, SpeakerHighBold, WarningBold } from "./icons";
 import type { NoteTone } from "@/lib/callSummary";
 
 // CallNote (R34). Props only. One call, as the contractor reads it afterwards: which call, how it ended
@@ -73,13 +73,34 @@ export function CallNoteBody({ status, mood, summary, points, placeholder, liste
   );
 }
 
-/** One dealer's calls under the dealer's name, as one card; the calls inside are CallNotes. */
-export function CallNoteGroup({ dealer, children }: { dealer: string; children: ReactNode }) {
+/**
+ * One dealer's calls under the dealer's name, as one card; the calls inside are CallNotes. `contact` sits next to
+ * the name: the one-tap call link (DealerCallLink) or a line saying why there is no number (R38).
+ */
+export function CallNoteGroup({ dealer, contact, children }: { dealer: string; contact?: ReactNode; children: ReactNode }) {
   return (
     <li className="flex flex-col gap-3 rounded-card bg-card p-4 ring-1 ring-rule">
-      <h3 className="font-display text-title-2">{dealer}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 className="min-w-0 break-words font-display text-title-2">{dealer}</h3>
+        {contact ?? null}
+      </div>
       <ol className="flex flex-col">{children}</ol>
     </li>
+  );
+}
+
+/** R38: the dealer's number as a one-tap call link (tel:), 56 px tall; the number never wraps. */
+export function DealerCallLink({ phone, display, label, ariaLabel }: { phone: string; display: string; label: string; ariaLabel: string }) {
+  return (
+    <a
+      href={`tel:${phone}`}
+      aria-label={ariaLabel}
+      className="inline-flex min-h-14 touch-manipulation items-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-4 py-2 text-label text-ink transition-transform duration-100 active:scale-[0.97] motion-reduce:transition-none"
+    >
+      <PhoneBold aria-hidden="true" className="size-5 shrink-0" />
+      <span>{label}</span>
+      <span className="whitespace-nowrap font-mono">{display}</span>
+    </a>
   );
 }
 

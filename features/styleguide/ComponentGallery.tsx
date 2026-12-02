@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/mb/AppShell";
 import { BestSoFarRibbon } from "@/components/mb/BestSoFarRibbon";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { CallDetail } from "@/components/mb/CallDetail";
+import { CallNoteGroup, DealerCallLink } from "@/components/mb/CallNote";
 import { Chip, TierChips } from "@/components/mb/Chip";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
 import { DealerRow, type DealerRowProps, type RowState } from "@/components/mb/DealerRow";
@@ -265,6 +266,19 @@ export function ComponentGallery({ hi, en }: { hi: Dict; en: Dict }) {
             <ModeBadge mode="live" label="LIVE" />
           </div>
         </div>
+      ))}
+      {S("CallNoteGroup · DealerCallLink (R38)", (t, lang) => (
+        <ul className="flex flex-col gap-3">
+          <CallNoteGroup
+            dealer={dealerName("agarwal", lang)}
+            contact={<DealerCallLink phone="+919829012345" display="+91 98290 12345" label={t("notes.call")} ariaLabel={t("notes.callAria", { name: dealerName("agarwal", lang), number: "+91 98290 12345" })} />}
+          >
+            <li className="text-meta text-ink-2">{`${t("round.quote")} · 0:21`}</li>
+          </CallNoteGroup>
+          <CallNoteGroup dealer={dealerName("omsai", lang)} contact={<p className="text-meta text-ink-2">{t("notes.noNumberDemo")}</p>}>
+            <li className="text-meta text-ink-2">{`${t("round.quote")} · 0:21`}</li>
+          </CallNoteGroup>
+        </ul>
       ))}
       {S("BestSoFarRibbon · PriceStrike", (t, lang) => (
         <div className="flex flex-col gap-3">

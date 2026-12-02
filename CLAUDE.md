@@ -80,7 +80,7 @@ Still off-limits without the human's explicit go-ahead in that moment: placing o
 6. **Security from day one:**
    - Every public Convex function checks `ctx.auth` and ownership.
    - Anything that costs money, dials, seeds or reads media is `internal*`.
-   - Dealer phone numbers never reach the client. IP and phone hashes are HMAC-SHA256 with `HASH_SECRET`.
+   - Dealer phone numbers never reach the client, with one exception (R38): `contacts.dealerContacts` gives the order's owner the number of each real dealer that order's calls reached (never a demo dealer's, never an opted-out dealer's). IP and phone hashes are HMAC-SHA256 with `HASH_SECRET`.
    - Admin checks use `requireAdmin(ctx)` against `ADMIN_USER_IDS`. No public function can switch identity.
    - API keys live only in Convex env or Vercel server env, never in client bundles or git.
 7. **Webhooks are untrusted:**
