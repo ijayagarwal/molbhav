@@ -444,6 +444,8 @@ export const hi = {
   "shared.savedVsFirst": "अपने dealer के पहले रेट से",
   "shared.savedVsMedian": "बीच वाले रेट से",
   "shared.savedDemo": "डेमो: ₹{x} की बचत",
+  "shared.savedDemoBy": "डेमो: {name} जी ने ₹{x} बचाए",
+  "shared.savedRow": "बचत",
   "shared.demoSub": "काल्पनिक dealers के साथ डेमो, कोई असली कॉल नहीं गई",
   "shared.found": "सबसे सस्ता मिला",
   "shared.munshiTitle": "माल की पर्ची",

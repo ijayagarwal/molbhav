@@ -43,7 +43,10 @@ export function sharedParchiText(view: SharedParchi, lang: Lang, t: Dict): Share
   let sub: string | null;
   if (view.saved !== null) {
     const x = formatPaise(view.saved).replace("₹", "");
-    headline = view.demo ? format(t["shared.savedDemo"], { x }) : format(t["shared.saved"], { name: creditName(view.contractor), x });
+    // DESIGN §21.3 credits the contractor ("रमेश जी ने ₹X बचाए"); a demo says so first, so a forwarded preview never
+    // reads like a real saving (audit, 2 Dec 2026). Without a name, a demo says only how much.
+    const name = creditName(view.contractor);
+    headline = view.demo ? (name ? format(t["shared.savedDemoBy"], { name, x }) : format(t["shared.savedDemo"], { x })) : format(t["shared.saved"], { name, x });
     sub = demoSub ?? (view.basis === "first_rate" ? t["shared.savedVsFirst"] : t["shared.savedVsMedian"]);
   } else {
     headline = view.mode === "munshi" ? t["shared.munshiTitle"] : t["shared.found"];

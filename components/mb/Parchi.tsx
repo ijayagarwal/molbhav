@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatPaise } from "@/lib/numbers";
 import { PriceHero } from "./PriceHero";
 
@@ -23,44 +24,11 @@ interface Props {
   watermark?: string;
 }
 
-export function Parchi({ heading, status, dealerName, totalPaise, allInLabel, lines, chips, watermark }: Props) {
+/** The receipt's frame (D2): white card, 2 px ink border, radius 4, painted ink shadow, perforated bottom. */
+function ParchiFrame({ children }: { children: ReactNode }) {
   return (
     <article className="relative overflow-hidden rounded-parchi border-2 border-ink bg-card shadow-paint-lg">
-      <div className="relative flex flex-col gap-3 px-4 pb-6 pt-4">
-        {/* The stamp sits in the header row (top-right), so it never covers the status or the money; on a
-            narrow card it wraps under the header instead of overlapping it. */}
-        <header className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-2 text-meta">
-          <span className="text-ink-2">{heading}</span>
-          <span className="font-ui-semibold text-hara">{status}</span>
-          {watermark ? <DemoStamp label={watermark} className="ml-auto" /> : null}
-        </header>
-        <h3 className="font-display text-title-2">{dealerName}</h3>
-        <div className="min-w-0 overflow-hidden">
-          <PriceHero paise={totalPaise} />
-        </div>
-        <p className="text-meta text-ink-2">{allInLabel}</p>
-        {lines.length > 0 ? (
-        <dl className="flex flex-col gap-1.5 border-t border-dashed border-rule pt-3">
-          {lines.map((l) => (
-            <div key={l.label} className="flex items-baseline justify-between gap-3">
-              <dt className="text-meta text-ink">{l.label}</dt>
-              <dd className={`font-mono text-ledger ${l.tone === "hara" ? "text-hara" : "text-ink"}`}>
-                {typeof l.amount === "number" ? formatPaise(l.amount).replace("₹", "") : l.amount}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        ) : null}
-        {chips.length > 0 ? (
-        <ul className="flex flex-wrap gap-2 pt-1">
-          {chips.map((c) => (
-            <li key={c} className="rounded-card bg-cement px-2.5 py-1 text-label">
-              {c}
-            </li>
-          ))}
-        </ul>
-        ) : null}
-      </div>
+      <div className="relative flex flex-col gap-3 px-4 pb-6 pt-4">{children}</div>
       {/* Perforated bottom edge (D2): paper-coloured teeth cut into the receipt. */}
       <div
         aria-hidden="true"
@@ -71,6 +39,72 @@ export function Parchi({ heading, status, dealerName, totalPaise, allInLabel, li
         }}
       />
     </article>
+  );
+}
+
+export function Parchi({ heading, status, dealerName, totalPaise, allInLabel, lines, chips, watermark }: Props) {
+  return (
+    <ParchiFrame>
+      {/* The stamp sits in the header row (top-right), so it never covers the status or the money; on a
+          narrow card it wraps under the header instead of overlapping it. */}
+      <header className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-2 text-meta">
+        <span className="text-ink-2">{heading}</span>
+        <span className="font-ui-semibold text-hara">{status}</span>
+        {watermark ? <DemoStamp label={watermark} className="ml-auto" /> : null}
+      </header>
+      <h3 className="font-display text-title-2">{dealerName}</h3>
+      <div className="min-w-0 overflow-hidden">
+        <PriceHero paise={totalPaise} />
+      </div>
+      <p className="text-meta text-ink-2">{allInLabel}</p>
+      {lines.length > 0 ? (
+      <dl className="flex flex-col gap-1.5 border-t border-dashed border-rule pt-3">
+        {lines.map((l) => (
+          <div key={l.label} className="flex items-baseline justify-between gap-3">
+            <dt className="text-meta text-ink">{l.label}</dt>
+            <dd className={`font-mono text-ledger ${l.tone === "hara" ? "text-hara" : "text-ink"}`}>
+              {typeof l.amount === "number" ? formatPaise(l.amount).replace("₹", "") : l.amount}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      ) : null}
+      {chips.length > 0 ? (
+      <ul className="flex flex-wrap gap-2 pt-1">
+        {chips.map((c) => (
+          <li key={c} className="rounded-card bg-cement px-2.5 py-1 text-label">
+            {c}
+          </li>
+        ))}
+      </ul>
+      ) : null}
+    </ParchiFrame>
+  );
+}
+
+/**
+ * The "सिर्फ बचत" parchi (DESIGN §21.3, share mode savings): the same receipt with what was bought and the saving
+ * as its bottom line, never the dealer or the total. The DEMO stamp sits in its header as on the full parchi.
+ */
+export function SavingsParchi({ heading, items, savedLabel, savedPaise, watermark }: { heading: string; items: string[]; savedLabel: string; savedPaise: number | null; watermark?: string }) {
+  return (
+    <ParchiFrame>
+      <header className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-2 text-meta">
+        <span className="text-ink-2">{heading}</span>
+        {watermark ? <DemoStamp label={watermark} className="ml-auto" /> : null}
+      </header>
+      <ul className="flex flex-col gap-1.5 text-body">
+        {items.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {savedPaise !== null ? (
+        <p className="flex items-baseline justify-between gap-3 border-t border-dashed border-rule pt-3">
+          <span className="text-label">{savedLabel}</span>
+          <span className="whitespace-nowrap font-mono text-ledger font-semibold text-hara">{formatPaise(savedPaise)}</span>
+        </p>
+      ) : null}
+    </ParchiFrame>
   );
 }
 

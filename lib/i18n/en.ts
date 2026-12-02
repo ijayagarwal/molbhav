@@ -437,6 +437,8 @@ export const en: Record<DictKey, string> = {
   "shared.savedVsFirst": "against their own dealer's first rate",
   "shared.savedVsMedian": "against the middle quote",
   "shared.savedDemo": "Demo: ₹{x} saved",
+  "shared.savedDemoBy": "Demo: {name} ji saved ₹{x}",
+  "shared.savedRow": "Saved",
   "shared.demoSub": "A demo with fictional dealers; no real call was made",
   "shared.found": "Cheapest found",
   "shared.munshiTitle": "Delivery slip",
