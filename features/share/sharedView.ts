@@ -43,10 +43,10 @@ export function sharedParchiText(view: SharedParchi, lang: Lang, t: Dict): Share
   let sub: string | null;
   if (view.saved !== null) {
     const x = formatPaise(view.saved).replace("₹", "");
-    // DESIGN §21.3 credits the contractor ("रमेश जी ने ₹X बचाए"); a demo says so first, so a forwarded preview never
-    // reads like a real saving (audit, 2 Dec 2026). Without a name, a demo says only how much.
-    const name = creditName(view.contractor);
-    headline = view.demo ? (name ? format(t["shared.savedDemoBy"], { name, x }) : format(t["shared.savedDemo"], { x })) : format(t["shared.saved"], { name, x });
+    // A real saving credits the contractor (DESIGN §21.3: "रमेश जी ने ₹X बचाए"). A demo saving never names a person:
+    // a public, forwardable link must not tie a real name to a simulated saving (hard rule 8, G2), so it says only
+    // "डेमो: ₹X की बचत" (kept on purpose, 2 Dec 2026).
+    headline = view.demo ? format(t["shared.savedDemo"], { x }) : format(t["shared.saved"], { name: creditName(view.contractor), x });
     sub = demoSub ?? (view.basis === "first_rate" ? t["shared.savedVsFirst"] : t["shared.savedVsMedian"]);
   } else {
     headline = view.mode === "munshi" ? t["shared.munshiTitle"] : t["shared.found"];
