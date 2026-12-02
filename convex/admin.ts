@@ -12,6 +12,7 @@
 // /app/admin/users: access (approve, block) and real calls for a contractor (verify with the number they gave, stop,
 // the daily limit) through adminUsers.ts (R26).
 import { ConvexError, v } from "convex/values";
+import { activeVoice, voicesAvailable } from "../lib/bolna/voiceSets";
 import { CALLS, CITIES, PRICING } from "../lib/config";
 import { liveChecklist } from "../lib/liveGuards";
 import { normaliseIndianMobile } from "../lib/phone";
@@ -113,6 +114,9 @@ export const agentsStatus = adminQuery({
         match: set("BOLNA_MATCH_AGENT_ID"),
         confirm: set("BOLNA_CONFIRM_AGENT_ID"),
       },
+      // R20: the voice real calls use now, and the voices the web call can try (ids from bolna/voice-sets.json).
+      voice: activeVoice(process.env.BOLNA_QUOTE_AGENT_ID?.trim() ?? ""),
+      voices: voicesAvailable(process.env.BOLNA_QUOTE_AGENT_ID?.trim() ?? ""),
     };
   },
 });

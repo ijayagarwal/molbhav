@@ -9,6 +9,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { createBolnaClient, DIAL_ENDPOINTS, BolnaError } from "../lib/bolna/api";
 import { webCallDemoUserData } from "../lib/bolna/demo";
 import { isBolnaId, recipientCallId } from "../lib/bolna/execution";
+import { VOICE_NAMES, voiceAgentId, type VoiceName } from "../lib/bolna/voiceSets";
 import type { Round } from "../lib/domain";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
@@ -145,14 +146,19 @@ export const webCallSession = httpAction(async (ctx, req) => {
   if (body instanceof Response) return json({ error: "bad_request" }, 400, headers);
   const round = isObj(body) ? body.agent : undefined;
   if (typeof round !== "string" || !(ROUNDS as readonly string[]).includes(round)) return json({ error: "bad_agent" }, 400, headers);
-  const agentId = agentIdFor(round as Round);
+  // Optional: the other voice's agent in this deployment (R20), so a founder can compare voices on the same
+  // script and test order without switching what real calls use.
+  const voice = isObj(body) ? body.voice : undefined;
+  if (voice !== undefined && (typeof voice !== "string" || !(VOICE_NAMES as readonly string[]).includes(voice))) return json({ error: "bad_voice" }, 400, headers);
+  const agentId =
+    voice === undefined ? agentIdFor(round as Round) : voiceAgentId(process.env.BOLNA_QUOTE_AGENT_ID?.trim() ?? "", voice as VoiceName, round as Round);
   if (agentId === null || (process.env.BOLNA_API_KEY?.trim() ?? "") === "") return json({ error: "not_configured" }, 503, headers);
   try {
     const session = await createBolnaClient({ apiKey: process.env.BOLNA_API_KEY, allow: DIAL_ENDPOINTS }).mintWebCallSession({
       agent_id: agentId,
       user_data: webCallDemoUserData(round as Round),
     });
-    console.log(JSON.stringify({ evt: "bolna_web_call_session", agent: round, userId }));
+    console.log(JSON.stringify({ evt: "bolna_web_call_session", agent: round, voice: voice ?? "active", userId }));
     return json(session, 200, headers);
   } catch (e) {
     return json({ error: e instanceof BolnaError ? e.message : "mint_failed" }, 502, headers);
