@@ -14,8 +14,8 @@ export interface CallDemoLine {
 export const CALL_DEMO: readonly CallDemoLine[] = [
   {
     who: "ai",
-    hi: "नमस्ते जी, ये मोलभाव से AI कॉल है, रमेश जी की तरफ़ से, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm सरिया और डेढ़ सौ बोरी PPC सीमेंट चाहिए, पूरा माल स्टॉक में है?",
-    en: "Hello, this is an AI call from Molbhav for Ramesh ji, and it's being recorded. We need 2 tons of 12 mm steel and 150 bags of PPC cement at the Mansarovar site tomorrow morning; is it all in stock?",
+    hi: "नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह दो टन बारह mm सरिया और डेढ़ सौ बोरी PPC सीमेंट चाहिए, पूरा माल स्टॉक में है?",
+    en: "Hello, this is Molbhav's AI call for Ramesh ji, and it's being recorded. We need 2 tons of 12 mm steel and 150 bags of PPC cement at the Mansarovar site tomorrow morning; is it all in stock?",
   },
   { who: "dealer", hi: "हाँ जी, पूरा माल है।", en: "Yes, it's all in stock." },
   { who: "ai", hi: "सरिया किलो के हिसाब से, और सीमेंट बोरी का क्या रेट है?", en: "What's the steel rate per kg, and the cement rate per bag?" },

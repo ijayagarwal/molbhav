@@ -76,17 +76,18 @@ export interface WelcomeVars {
 /** The four welcomes, word for word from docs/CALL_SCRIPT.md (a test compares them). */
 export function welcome(round: Round, w: WelcomeVars): string {
   const name = w.contractorName;
-  const disclose = (from: string) => `नमस्ते जी, ये मोलभाव से AI कॉल है, ${name} जी की तरफ़ से${from}, और कॉल रिकॉर्ड हो रही है।`;
+  // R36: the contractor's name first; "AI" and "रिकॉर्ड" stay in the first sentence (S5).
+  const disclose = `नमस्ते जी, ${name} जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है।`;
   switch (round) {
     case "quote":
       // {quote_opening}?, built by the same function as the live call's user_data.
-      return `${disclose("")} ${quoteOpening({ ...w, items: w.items ?? [] }, w.followUp === true)}?`;
+      return `${disclose} ${quoteOpening({ ...w, items: w.items ?? [] }, w.followUp === true)}?`;
     case "haggle":
-      return `${disclose(" दोबारा")} आपके रेट के बारे में एक मिनट बात करनी थी।`;
+      return `${disclose} दोबारा परेशान करने के लिए माफ़ी, आपके रेट के बारे में बस एक मिनट बात करनी थी।`;
     case "match":
-      return `${disclose("")} ${name} जी आपको भी मौका देना चाहते हैं: ${w.orderSpoken}, ${join([`${w.siteAreaHi} साइट पे`, w.deliverSpoken], " ")}।`;
+      return `${disclose} ${name} जी ये ऑर्डर आपसे भी पूछना चाहते हैं: ${w.orderSpoken}, ${join([`${w.siteAreaHi} साइट पे`, w.deliverSpoken], " ")}।`;
     case "confirm":
-      return `${disclose("")} आपके रेट पे ऑर्डर देना है, बस कुछ बातें पक्की करनी हैं।`;
+      return `${disclose} ${name} जी आपके रेट पे ऑर्डर देना चाहते हैं, बस कुछ बातें पक्की करनी हैं।`;
   }
 }
 
@@ -162,7 +163,7 @@ function quoteQA(f: QuoteFacts, ctx: ScriptContext, opts: { askStock: boolean })
   if (opts.askStock) out.push({ speaker: "agent", text: "पूरा माल स्टॉक में है?" });
   if (ctx.persona === "whatsapp_dodger") {
     out.push({ speaker: "dealer", text: "रेट WhatsApp कर दूँगा जी।" });
-    out.push({ speaker: "agent", text: "अभी मोटा-मोटा बता दीजिए, बाकी WhatsApp पे।" });
+    out.push({ speaker: "agent", text: "जी, फ़ोन पे ही बता दीजिए, बस एक मिनट लगेगा।" });
   }
   out.push({ speaker: "dealer", text: stockLine(f, ctx.items) });
   if (ctx.persona === "kachcha_lowball") {

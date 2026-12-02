@@ -67,11 +67,11 @@ describe("welcomes are word for word docs/CALL_SCRIPT.md", () => {
 
   test("R28: {quote_opening} keeps the normal quote welcome word for word; a follow-up's still discloses first", () => {
     expect(welcome("quote", vars)).toBe(
-      `नमस्ते जी, ये मोलभाव से AI कॉल है, रमेश जी की तरफ़ से, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह ${vars.orderSpoken} चाहिए, स्टॉक में है?`,
+      `नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह ${vars.orderSpoken} चाहिए, स्टॉक में है?`,
     );
     const again = welcome("quote", { ...vars, items: DEMO, followUp: true });
     expect(again).toBe(
-      "नमस्ते जी, ये मोलभाव से AI कॉल है, रमेश जी की तरफ़ से, और कॉल रिकॉर्ड हो रही है। पिछली कॉल में कुछ बातें रह गई थीं, सरिया और सीमेंट के ऑर्डर के बारे में, एक मिनट बात हो सकती है?",
+      "नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। पिछली कॉल में कुछ बातें रह गई थीं, सरिया और सीमेंट के ऑर्डर के बारे में, एक मिनट बात हो सकती है?",
     );
     expect(scriptDiscloses(firstSentence(again))).toBe(true);
   });
