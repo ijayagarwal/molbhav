@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 24 Nov 2026
+**Last updated:** 2 Dec 2026
 
 ---
 
@@ -101,7 +101,12 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
-### 2 Dec 2026: a note for every call (R34); per-order questions (R35, in progress)
+### 2 Dec 2026: a note for every call (R34), calls that ask only about the order (R35), friendlier calls (R36), audit fixes
+- **Deployed:** production (www.callagent.dev) and all 16 Bolna agents synced (dev, prod and both ElevenLabs sets, same ids); `pnpm bolna:check` passes. 1,271 unit tests pass. Dev e2e test users purged. Local commits are not pushed to GitHub yet.
+- **R35 + R36, the call script (tested on simulated dealers before syncing):** a cement-only order never hears सरिया (3/3 in the eval; the old script asked); the welcome leads with the contractor's name; each reply checks what the dealer said, acknowledges it in a few words, takes every fact he gave and answers his question before asking the next missing item; abuse ends the call with one calm line; every closing line ends with "नमस्ते" and Bolna's hang-up check keys on it. Complete one-call quotes 10/12 (was 9/12). The Quote prompt grew from ~8.4k to ~14.1k characters: check latency on a Web Call SDK test before live use.
+- **Audit fixes (UI):** Settings can change the site area (the old site is kept, so sent orders keep theirs); the desk sweep ledger uses the full main column and wraps long names and notes; no empty band under the phone sweep's top bar; the result's top bar says "Result" when it isn't simply the cheapest of several, with one DEMO badge; a call note says why there is no recording (opted out, or not arrived yet). Admin dealer cards count rude or abusive calls.
+- **Landing footer:** "Jay Agarwal on LinkedIn" (landing page only).
+- **Earlier the same day:** stop-all keeps quotes still being read; the board shows "reading the rates" and "no rate given"; placing after an unclear confirm call offers a retry or the next offer; no placing outside call hours; a result with no deal can call other dealers or close the order; per-kg rates in the comparison; weekday deadlines parse; onboarding explains a missing consent.
 - **R34, the founders' report (a bad or abusive call left no recording):** every live call that reached a person now keeps its transcript and recording and gets a short note (Hindi and English, no prices, mood, useful points), whatever its status; late Bolna updates keep what was said; the result screen's "What happened on each call" lists every call with its note, recording and conversation; the board's call panel shows the note. Demo calls get code-written notes. 1,260 unit tests and the demo e2e pass.
 - **R35 (code part):** user_data now carries per-order questions (`orderQuestions`: items list, rate/brand/weighing questions, rate ranges), so a cement-only order is never asked about सरिया once the call script uses them.
 
@@ -442,6 +447,9 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 | ~~Admin emails~~ (R26) | Production's only admin: gangescompany@gmail.com (`ADMIN_EMAILS`, 20 Nov 2026) | Sign in with it on /app; Settings → "Open the admin panel" |
 | Later: phone-number login | So logging out doesn't lose the account | An SMS OTP provider (needs DLT registration in India) or WhatsApp OTP; founders choose and sign up |
 | Later: a lawyer's read of /privacy and the consent text | Before the landing link is shared publicly (Phase 1C, DPDP) | Claude drafts both; the lawyer reviews |
+| **ElevenLabs voice (R20, 2 Dec 2026)** | Bolna's log shows ElevenLabs rejecting the connected key ("API key is invalid"), so the ElevenLabs agent sets can't speak. The code now uses `eleven_flash_v2_5` with the Abhay voice | In ElevenLabs: check the plan has credits (library voices need a paid plan), add "Abhay – Smart BFSI Customer Care Agent" to My Voices, create a new API key with text-to-speech access, and paste it in Bolna → Settings → Integrations (or disconnect it to use Bolna's own ElevenLabs). Then a dashboard web call on "Molbhav Quote [dev-elevenlabs]" |
+| **A Web Call SDK test of the new script (R36)** | Longer prompts can add delay; the new abuse and goodbye rules should be heard once | Bolna dashboard → "Molbhav Quote [dev]" → web call: a cement-only order, a rude reply, and "fifty seven" said in English |
+| **Decide: does abuse count as an opt-out?** | Today a dealer who swears *and* says not to call again is opted out, which deletes his recordings (R15); the note and transcript stay. A borderline line ("फालतू कॉल करके दिमाग खराब मत कर") was once read as an opt-out in the eval | Keep it (safest for consent) or ask Claude to treat abuse alone as "declined" so the recording stays |
 | Anytime: 30 minutes of a native Hindi speaker's time | A pass over every Hindi string ("match" vs "मैच", tone) | Claude exports the copy deck as a list to read through |
 
 ## 7. Working agreements (from the founders)
