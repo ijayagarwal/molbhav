@@ -534,6 +534,7 @@ export const en: Record<DictKey, string> = {
   "landing.footerMade": "Made in Jaipur",
   "landing.footerPrivacy": "Privacy",
   "footer.contact": "Contact:",
+  "footer.linkedin": "Jay Agarwal on LinkedIn",
   "waitlist.title": "Get early access in Jaipur",
   "waitlist.body": "We'll tell you on WhatsApp as soon as Molbhav is ready for real orders. Your number is used only for that.",
   "waitlist.whatsapp": "Join on WhatsApp",

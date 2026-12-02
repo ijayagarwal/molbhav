@@ -5,12 +5,12 @@
 // (left out on /dealer itself). The footer lists the team's contact: phone, email, and WhatsApp when set.
 // Server components, apart from the cookie language switch.
 import Link from "next/link";
-import { NextBold } from "@/components/mb/icons";
+import { LinkedinBold, NextBold } from "@/components/mb/icons";
 import { Wordmark } from "@/components/mb/Wordmark";
 import { CookieLangSwitch } from "@/features/i18n/CookieLangSwitch";
 import type { Dict } from "@/lib/i18n/getDict";
 import type { Lang } from "@/lib/i18n/lang";
-import { contactEmails, contactPhone, whatsappLink } from "./contact";
+import { contactEmails, contactPhone, FOUNDER_LINKEDIN, whatsappLink } from "./contact";
 import { WhatsAppLink } from "./WhatsAppLink";
 
 /** The landing page that never sends a returning contractor on to /app (lib/routing.ts withHomeRedirect). */
@@ -75,7 +75,8 @@ export function SiteHeader({ lang, t, sections = false, dealerCta = true }: { la
 
 const FOOTER_LINK = "inline-flex min-h-14 items-center px-2 text-label text-ink underline underline-offset-4";
 
-export function SiteFooter({ t }: { t: Dict }) {
+/** `linkedin`: the founder's LinkedIn profile in the contact line (the landing page only). */
+export function SiteFooter({ t, linkedin = false }: { t: Dict; linkedin?: boolean }) {
   const emails = contactEmails();
   const phone = contactPhone();
   const whatsapp = whatsappLink(t["landing.whatsappText"]);
@@ -96,7 +97,7 @@ export function SiteFooter({ t }: { t: Dict }) {
             </Link>
           </nav>
         </div>
-        {emails.length > 0 || phone !== null || whatsapp !== null ? (
+        {emails.length > 0 || phone !== null || whatsapp !== null || linkedin ? (
           <p className="flex flex-wrap items-center gap-x-2">
             <span className="text-label text-ink-2">{t["footer.contact"]}</span>
             {phone !== null ? (
@@ -112,6 +113,12 @@ export function SiteFooter({ t }: { t: Dict }) {
             {whatsapp !== null ? (
               <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
                 {t["landing.whatsapp"]}
+              </a>
+            ) : null}
+            {linkedin ? (
+              <a href={FOUNDER_LINKEDIN} target="_blank" rel="noopener noreferrer" className={`${FOOTER_LINK} gap-1.5`}>
+                <LinkedinBold aria-hidden="true" className="size-5 shrink-0" />
+                {t["footer.linkedin"]}
               </a>
             ) : null}
           </p>

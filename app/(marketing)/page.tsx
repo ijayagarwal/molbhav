@@ -441,7 +441,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
         </section>
       </main>
 
-      <SiteFooter t={t} />
+      <SiteFooter t={t} linkedin />
 
       {/* Phones: the demo and a call to the team stay one tap away while scrolling (R30). */}
       <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">

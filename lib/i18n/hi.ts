@@ -547,6 +547,7 @@ export const hi = {
   "landing.footerMade": "जयपुर में बना",
   "landing.footerPrivacy": "प्राइवेसी",
   "footer.contact": "संपर्क:",
+  "footer.linkedin": "LinkedIn पे Jay Agarwal",
   "waitlist.title": "जयपुर में पहले जुड़िए",
   "waitlist.body": "मोलभाव असली ऑर्डर के लिए तैयार होते ही हम आपको WhatsApp पे बताएँगे। आपका नंबर सिर्फ इसी काम के लिए।",
   "waitlist.whatsapp": "WhatsApp पे जुड़िए",

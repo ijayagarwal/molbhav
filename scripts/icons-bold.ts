@@ -40,6 +40,10 @@ const ICONS: Record<string, [phosphor: string, weight: "bold" | "fill"]> = {
   BestBold: ["Star", "fill"],
   WaveformBold: ["Waveform", "bold"],
   DeclinedBold: ["XCircle", "bold"],
+  // R34: "listen to this note" on call notes.
+  SpeakerHighBold: ["SpeakerHigh", "bold"],
+  // The landing footer's link to the founder's LinkedIn profile (2 Dec 2026).
+  LinkedinBold: ["LinkedinLogo", "bold"],
 };
 
 const require = createRequire(import.meta.url);

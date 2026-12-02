@@ -60,3 +60,6 @@ export function contactPhone(e164: string = TEAM_PHONE_E164): { href: string; di
   const m = /^\+91([6-9]\d{4})(\d{5})$/.exec(e164);
   return m ? { href: `tel:${e164}`, display: `+91 ${m[1]} ${m[2]}` } : null;
 }
+
+/** The founder's LinkedIn profile, linked from the landing page's footer only (the founder's ask, 2 Dec 2026). */
+export const FOUNDER_LINKEDIN = "https://www.linkedin.com/in/jayagarwalg";
