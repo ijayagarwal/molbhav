@@ -1,7 +1,7 @@
 "use client";
 
-// "बाकी जानकारी" on Result (DECISIONS R28): for each standing quote that still misses something the dealer
-// never said or confirmed, the list in plain words and "दोबारा कॉल करके पूछिए", which calls that dealer again
+// "बाकी जानकारी" on Result (DECISIONS R28, narrowed by R39): for each offer that can't be compared because the
+// dealer never said or confirmed something, the list in plain words and "दोबारा कॉल करके पूछिए", which calls that dealer again
 // to ask only those things (convex/followUp.ts). While it runs the card shows the calling state; when the
 // merged quote lands the price above updates and the list shrinks. When the button isn't available, the card
 // says why (order being placed, limit reached, live calls off, …). All copy is `followUp.*`.
@@ -24,22 +24,32 @@ interface Props {
   nameOf: (dealerId: string) => string;
 }
 
-export function FollowUpSection({ orderId, items, creditDaysWanted, quotes, nameOf }: Props) {
-  const { t } = useT();
+/** Every standing quote's follow-up state (its gaps, a running call, why one can't start), refreshed each minute. */
+export function useFollowUpStatus(orderId: Id<"orders">) {
   const minute = Math.floor(useNow(30_000) / 60_000);
-  const status = useQuery(api.followUp.forOrder, { orderId, at: minute });
-  const start = useMutation(api.followUp.start);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  if (status === undefined) return null;
+  return useQuery(api.followUp.forOrder, { orderId, at: minute });
+}
 
+/** A gap in plain words ("GST रेट में मिलाके है या अलग (सरिया)"); also used by the decision lines (R39). */
+export function useGapText(items: OrderItem[], creditDaysWanted?: number) {
+  const { t } = useT();
   const itemNames = (ids: string[]) =>
     ids
       .map((id) => items.find((i) => i.id === id))
       .filter((i): i is OrderItem => i !== undefined)
       .map((i) => (i.material === "tmt_steel" ? t("item.steel") : t("item.cementOf", { type: i.cementType ?? "" }).trim()))
       .join(", ");
-  const gapText = (g: { kind: string; itemIds: string[] }) => t(`followUp.gap.${g.kind}` as DictKey, { items: itemNames(g.itemIds), n: creditDaysWanted ?? 0 });
+  return (g: { kind: string; itemIds: string[] }) => t(`followUp.gap.${g.kind}` as DictKey, { items: itemNames(g.itemIds), n: creditDaysWanted ?? 0 });
+}
+
+export function FollowUpSection({ orderId, items, creditDaysWanted, quotes, nameOf }: Props) {
+  const { t } = useT();
+  const status = useFollowUpStatus(orderId);
+  const gapText = useGapText(items, creditDaysWanted);
+  const start = useMutation(api.followUp.start);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (status === undefined) return null;
 
   const cards = quotes.flatMap((q) => {
     const s = status.quotes.find((x) => x.quoteId === q._id);

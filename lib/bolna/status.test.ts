@@ -57,7 +57,7 @@ describe("deadlines and the watchdog (B5, R15)", () => {
   test("per-status deadlines", () => {
     expect(deadlineFor("dialing", "quote", now)).toBe(now + CALLS.dialingDeadlineMs);
     expect(deadlineFor("ringing", "quote", now)).toBe(now + 45_000);
-    expect(deadlineFor("in_progress", "quote", now)).toBe(now + 240_000 + 30_000);
+    expect(deadlineFor("in_progress", "quote", now)).toBe(now + 300_000 + 30_000); // R39: the quote call may run 5 minutes
     expect(deadlineFor("in_progress", "haggle", now)).toBe(now + 120_000 + 30_000);
     expect(deadlineFor("disconnected", "quote", now)).toBe(now + 90_000);
     expect(deadlineFor("completed", "quote", now)).toBeNull();

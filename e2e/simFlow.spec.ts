@@ -4,7 +4,7 @@ import { expect, expectNoHorizontalScroll, expectOpaque, test, signInForTest, te
 // → the sweep board → Result → place → undo → place again → the confirm call → placed. DEMO dealers only; no
 // call is ever dialled. The numbers are the TEAM_TEST ones the pricing golden tests also pin.
 test("a new contractor gets the cheapest comparable offer and places it", async ({ page, lang, errors }) => {
-  const L = (hi: string, en: string) => (lang === "hi" ? hi : en);
+  const L = <T,>(hi: T, en: T): T => (lang === "hi" ? hi : en);
 
   // Onboarding: language, name + consent, site.
   await signInForTest(page, testEmail("approved"));
@@ -45,11 +45,19 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expect(page.getByRole("img", { name: "₹5,470" })).toBeVisible(); // the rolling tally speaks its final value
   await expect(main).toContainText("2,04,300");
   await expectNoHorizontalScroll(page);
+  // R39: why this offer, under the winner, in code-built lines.
+  const decision = page.getByRole("region", { name: L("फ़ैसला क्यों", "Why this offer") });
+  await expect(decision).toContainText(L("पक्के रेटों में सब मिलाके सबसे कम", "confirmed quotes"));
+  await expect(decision).toContainText(L(/पक्की हुईं|पक्का करेंगे/, /settled on the call|confirm call will settle/));
+  if (process.env.E2E_SHOTS) await decision.screenshot({ path: `${process.env.E2E_SHOTS}/decision-${lang}.png` });
 
   // R34: every call has a note: Gupta's unanswered call says so; a quote call's note is written in code in sim.
   const notes = page.getByRole("region", { name: L("हर कॉल का हाल", "What happened on each call") });
   await expect(notes).toContainText(L("फ़ोन नहीं उठाया", "Didn't pick up"));
   await expect(notes).toContainText(L("मोलभाव किया", "We bargained by citing a real lower quote"));
+  // R38: a real dealer's card has a one-tap call link; demo dealers are fictional, so their cards say so instead.
+  await expect(notes.getByText(L("डेमो dealer · असली नंबर नहीं", "Demo dealer · no real number")).first()).toBeVisible();
+  await expect(notes.locator('a[href^="tel:"]')).toHaveCount(0);
   if (process.env.E2E_SHOTS) await notes.screenshot({ path: `${process.env.E2E_SHOTS}/notes-${lang}.png` });
 
   // Place, then undo inside the window: no call is made and the order is back at Result.

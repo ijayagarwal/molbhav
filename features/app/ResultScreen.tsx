@@ -9,11 +9,11 @@ import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
-import { CallNote, CallNoteGroup } from "@/components/mb/CallNote";
+import { CallNote, CallNoteGroup, DealerCallLink } from "@/components/mb/CallNote";
 import { CheckBold, PhoneBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
@@ -29,6 +29,7 @@ import { DELIVER_BY } from "@/lib/config";
 import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
+import { spacedPhone } from "@/lib/profile";
 import { formatPaise, formatRate } from "@/lib/numbers";
 import { displayRatePerBase, lineBreakdown } from "@/lib/pricing";
 import { resultSummaryText } from "@/lib/readback";
@@ -36,6 +37,7 @@ import { buildResult, type ResultQuote } from "@/lib/result";
 import { parseTurns } from "@/lib/transcript";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppFrame } from "./AppFrame";
+import { DecisionSection } from "./DecisionSection";
 import { FollowUpSection } from "./FollowUpSection";
 import { speak } from "@/lib/client/speak";
 import { OrderLoading, OrderMissing } from "./OrderStates";
@@ -63,6 +65,8 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const router = useRouter();
   const order = useOrderScreen(orderId, "result");
   const data = useQuery(api.board.get, order ? { orderId: order._id } : "skip");
+  // R38: each real dealer this order's calls reached, with his number (owner only, convex/contacts.ts).
+  const contacts = useQuery(api.contacts.dealerContacts, order ? { orderId: order._id } : "skip");
   const place = useMutation(api.placing.place);
   const reopen = useMutation(api.sweep.reopen);
   const cancelOrder = useMutation(api.orders.cancel);
@@ -91,6 +95,16 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const nameOf = (dealerId: string) => {
     const d = data?.dealers.find((x) => x._id === dealerId);
     return d ? (lang === "hi" ? (d.nameHi ?? d.name) : d.name) : "";
+  };
+  // R38: next to each dealer's name, the one-tap call link, or why there is no number.
+  const contactLine = (dealerId: string): ReactNode => {
+    const c = contacts?.find((x) => x.dealerId === dealerId);
+    if (c === undefined) return undefined;
+    if (c.kind === "number") {
+      const display = spacedPhone(c.phone);
+      return <DealerCallLink phone={c.phone} display={display} label={t("notes.call")} ariaLabel={t("notes.callAria", { name: nameOf(dealerId), number: display })} />;
+    }
+    return <p className="text-meta text-ink-2">{t(c.kind === "demo" ? "notes.noNumberDemo" : "notes.noNumberOptedOut")}</p>;
   };
 
   // The winner's ching, haptic and spoken summary, once (DESIGN §9 motion 7, V7).
@@ -267,6 +281,16 @@ export function ResultScreen({ orderId }: { orderId: string }) {
               </SecondaryButton>
             </section>
           ) : null}
+
+          {/* R39: why this offer, and what the confirm call settles; no call back for it. */}
+          <DecisionSection
+            orderId={order._id}
+            items={data.order.items as OrderItem[]}
+            creditDaysWanted={data.order.creditDaysWanted}
+            winner={winner}
+            ranked={view.ranked}
+            nameOf={nameOf}
+          />
         </>
       ) : (
         <section className="flex flex-col gap-2 rounded-card border border-rule bg-card p-4">
@@ -312,7 +336,9 @@ export function ResultScreen({ orderId }: { orderId: string }) {
         orderId={order._id}
         items={data.order.items as OrderItem[]}
         creditDaysWanted={data.order.creditDaysWanted}
-        quotes={[...view.ranked, ...view.notComparable].map((q) => ({
+        // R39: a call back only where it is needed: an offer that can't be compared. What a comparable offer's
+        // dealer left unsaid is settled on the confirm call (the decision lines above).
+        quotes={view.notComparable.map((q) => ({
           _id: q._id,
           dealerId: q.dealerId,
           total: q.total,
@@ -329,7 +355,7 @@ export function ResultScreen({ orderId }: { orderId: string }) {
           <p className="text-meta text-ink-2">{t(data.order.mode === "sim" ? "notes.subDemo" : "notes.sub")}</p>
           <ul className="flex flex-col gap-3">
             {noteGroups.map((group) => (
-              <CallNoteGroup key={group.dealerId} dealer={nameOf(group.dealerId)}>
+              <CallNoteGroup key={group.dealerId} dealer={nameOf(group.dealerId)} contact={contactLine(group.dealerId)}>
                 {group.notes.map(({ call, status }) => {
                   const mood = call.summary ? noteMood(call.summary.mood) : null;
                   const live = call.mode === "live";
