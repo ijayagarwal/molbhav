@@ -147,7 +147,7 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
                           ? t("placed.notReached")
                           : (waitingLabel ?? t("status.final"))
                 }
-                slotLabels={{ rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") }}
+                slotLabels={{ rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") }}
                 demoLabel={t("badge.demo")}
                 sim={data.order.mode === "sim"}
                 totalPaise={quote?.total}

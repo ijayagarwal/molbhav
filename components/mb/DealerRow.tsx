@@ -5,7 +5,7 @@ import type { KeyboardEvent } from "react";
 import { formatPaise } from "@/lib/numbers";
 import { BusyBold, ClockBold, DeclinedBold, PhoneBold, StopBold, XBold } from "./icons";
 import { PriceStrike } from "./PriceStrike";
-import { SlotChecklist, type Slots } from "./SlotChecklist";
+import { SlotChecklist, type SlotLabels, type Slots } from "./SlotChecklist";
 import { Stamp } from "./Stamp";
 import { StatusPill, type PillKind } from "./StatusPill";
 import { WinnerSwipe } from "./WinnerSwipe";
@@ -44,7 +44,7 @@ export interface DealerRowProps {
   /** In a call: elapsed seconds, the slot checklist and, in sim only, the DEMO caption (D7). */
   elapsedS?: number;
   slots?: Slots;
-  slotLabels: Record<keyof Slots, string>;
+  slotLabels: SlotLabels;
   caption?: string;
   demoLabel: string;
   /** Sim or live: live never shows captions or a waveform (D7). */

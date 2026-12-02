@@ -115,7 +115,7 @@ export function SweepScreen({ orderId }: { orderId: string }) {
     );
   }
 
-  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") };
+  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") };
   const rowProps = (r: BoardRow, layout: "phone" | "desk"): DealerRowProps => {
     const k = KIND[r.kind];
     const q = r.quote;

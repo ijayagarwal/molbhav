@@ -65,7 +65,7 @@ const PILLS: { kind: PillKind; key: Parameters<T>[0] }[] = [
 const LEVELS = [0.2, 0.55, 0.3, 0.9, 0.45, 0.75, 0.35, 0.6, 0.25];
 
 function slotLabels(t: T) {
-  return { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") };
+  return { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") };
 }
 
 /** Every DealerRow state, using the demo cast and the brain's totals. */

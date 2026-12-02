@@ -50,6 +50,8 @@ export const hi = {
   "slot.gst": "GST",
   "slot.delivery": "भाड़ा",
   "slot.credit": "उधार",
+  "slot.known": "मिला",
+  "slot.pending": "अभी बाकी",
 
   "status.queued": "लाइन में",
   "status.ringing": "घंटी जा रही है",

@@ -49,6 +49,8 @@ export const en: Record<DictKey, string> = {
   "slot.gst": "GST",
   "slot.delivery": "Delivery",
   "slot.credit": "Credit",
+  "slot.known": "known",
+  "slot.pending": "not yet",
 
   "status.queued": "Waiting",
   "status.ringing": "Ringing",

@@ -108,7 +108,7 @@ export function HeroBoard({ data }: { data: HeroBoardData }) {
 
   const snap = snapshot(reduced ? T.end : elapsed);
   const d = data.dealers;
-  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") };
+  const slotLabels = { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") };
 
   const totalFor = (k: DealerKey, which?: RowSnap["total"]): number | undefined => {
     if (!which) return undefined;

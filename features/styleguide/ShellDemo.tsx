@@ -59,7 +59,7 @@ function rowFor(k: DealerKey, t: T, lang: Lang, layout: "phone" | "desk"): Deale
     name: dealerName(k, lang),
     initials: dealerInitials(k, lang),
     area: areaName(k, lang),
-    slotLabels: { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit") },
+    slotLabels: { rate: t("slot.rate"), gst: t("slot.gst"), delivery: t("slot.delivery"), credit: t("slot.credit"), known: t("slot.known"), pending: t("slot.pending") },
     demoLabel: t("badge.demo"),
     sim: true,
   };
