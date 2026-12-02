@@ -59,15 +59,25 @@ export type TryState =
   | { phase: "busy"; what: "sample" | "text" | "audio"; transcript?: string }
   | { phase: "error"; key: DictKey; retry: "resend" | "reload" | "again"; soon?: boolean; input: VoiceInput | null };
 
+/**
+ * Waits while the session is still being restored after the page loads (a slow phone can take seconds), up to
+ * 10 s. Before this a signed-in visitor who tapped early was sent through Google again (2 Dec 2026).
+ */
+async function authSettled(pending: { current: boolean }): Promise<void> {
+  for (let waited = 0; pending.current && waited < 10_000; waited += 100) await new Promise((r) => setTimeout(r, 100));
+}
+
 export function useTryOrder() {
   const { lang } = useT();
   const router = useRouter();
   const { signIn } = useAuthActions();
-  const { isAuthenticated } = useConvexAuth();
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
   const authed = useRef(isAuthenticated);
+  const authPending = useRef(authLoading);
   useEffect(() => {
     authed.current = isAuthenticated;
-  }, [isAuthenticated]);
+    authPending.current = authLoading;
+  }, [isAuthenticated, authLoading]);
   const createSample = useMutation(api.sandbox.createSample);
   const [state, setState] = useState<TryState>({ phase: "idle" });
   const started = useRef(false);
@@ -94,6 +104,7 @@ export function useTryOrder() {
    * Google and comes back to /try ("redirect"; the visitor taps again). "failed" when Google couldn't be opened.
    */
   const ensureSession = useCallback(async (): Promise<"ok" | "redirect" | "failed"> => {
+    await authSettled(authPending);
     if (authed.current) return "ok";
     try {
       await signIn("google", { redirectTo: `${window.location.origin}/try` });
@@ -144,6 +155,7 @@ export function useTryOrder() {
   const sample = async (id: SandboxSampleId) => {
     if (state.phase === "busy") return;
     setState({ phase: "busy", what: "sample" });
+    await authSettled(authPending);
     // The sample survives the Google sign-in round trip and starts by itself on return (audit, 2 Dec 2026).
     if (!authed.current) rememberSample(id);
     const session = await ensureSession();
