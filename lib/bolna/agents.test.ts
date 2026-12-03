@@ -9,12 +9,15 @@ import {
   CallScriptError,
   ELEVENLABS_VOICE,
   fillPlaceholders,
+  graphVariables,
   parseCallScript,
   PLACEHOLDER,
   ROUNDS,
+  STOPPABLE_ROUNDS,
   transcriberKeywords,
   withVoice,
 } from "./agents";
+import { STOP_EVENT, STOP_LINE } from "./stopEvent";
 
 const CALL_SCRIPT = readFileSync(fileURLToPath(new URL("../../docs/CALL_SCRIPT.md", import.meta.url)), "utf8");
 const committed = (r: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../bolna/agents/${r}.json`, import.meta.url)), "utf8"));
@@ -53,9 +56,49 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
   test("the welcome and prompt are the doc's, word for word, plus the shared footer", () => {
     const script = parseCallScript(CALL_SCRIPT);
     for (const r of ROUNDS) {
-      expect(built[r].agent_config.agent_welcome_message).toBe(script.agents[r].welcome);
-      expect(built[r].agent_prompts.task_1.system_prompt.startsWith(script.agents[r].systemPrompt)).toBe(true);
+      // Graph agents (R42) name variables {{name}}; nothing else changes.
+      const as = (t: string) => (STOPPABLE_ROUNDS.includes(r) ? graphVariables(t) : t);
+      expect(built[r].agent_config.agent_welcome_message).toBe(as(script.agents[r].welcome));
+      expect(built[r].agent_prompts.task_1.system_prompt.startsWith(as(script.agents[r].systemPrompt))).toBe(true);
     }
+  });
+
+  test("R42: 'सब कॉल रोकिए' can end a live Quote or Haggle call: our stop event leads to a static goodbye that hangs up", () => {
+    expect([...STOPPABLE_ROUNDS]).toEqual(["quote", "haggle"]);
+    for (const r of ROUNDS) {
+      const llm = built[r].agent_config.tasks[0].tools_config.llm_agent;
+      if (!STOPPABLE_ROUNDS.includes(r)) {
+        expect(llm.agent_type).toBe("simple_llm_agent");
+        continue;
+      }
+      if (llm.agent_type !== "graph_agent") throw new Error(`${r} must be a graph agent`);
+      const { nodes, current_node_id } = llm.llm_config;
+      const call = nodes.find((n) => n.id === current_node_id)!;
+      // The conversation node is the whole prompt, and its only way out is our event.
+      expect(call).toMatchObject({ node_type: "llm", prompt: built[r].agent_prompts.task_1.system_prompt });
+      expect(call.edges).toEqual([{ to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT }]);
+      expect(nodes.find((n) => n.id === "stopped")).toEqual({ id: "stopped", node_type: "static", static_message: STOP_LINE, function_call: "end_call", edges: [] });
+      // Graph prompts and the welcome use {{name}} only: a single-brace variable would be read out literally.
+      for (const t of [call.prompt!, built[r].agent_config.agent_welcome_message]) {
+        expect(t).not.toMatch(/(?<!\{)\{[a-z_]+\}(?!\})/);
+        expect(t).toMatch(/\{\{contractor_name\}\}/);
+      }
+      expect(agentProblems(built[r])).toEqual([]);
+    }
+    // A graph agent whose event leads nowhere is refused before it reaches Bolna.
+    const broken = JSON.parse(JSON.stringify(built.quote));
+    broken.agent_config.tasks[0].tools_config.llm_agent.llm_config.nodes[0].edges = [];
+    expect(agentProblems(broken).join()).toMatch(/stop event/);
+  });
+
+  test("R42: the stop line is polite, says why, ends with नमस्ते (the end of a call) and has no gendered first-person verb", () => {
+    expect(STOP_LINE).toMatch(/^जी, माफ़ कीजिए/);
+    expect(STOP_LINE).toMatch(/ऑर्डर अभी रुक गया है/);
+    expect(STOP_LINE).toMatch(/नमस्ते।$/);
+    expect(STOP_LINE).not.toMatch(/रहा हूँ|रही हूँ|गया हूँ|गई हूँ|मैं /);
+    expect(STOP_LINE).not.toMatch(/\{/);
+    // CALL_SCRIPT.md documents the same words.
+    expect(CALL_SCRIPT).toContain(STOP_LINE);
   });
 
   test("every {variable} the agents use is one we fill in user_data (or a Bolna system variable)", () => {
@@ -94,8 +137,11 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
       const tools = built[r].agent_config.tasks[0].tools_config;
       // No multi-language block at all (Bolna #1092: a voice pool goes mute after its socket reconnects).
       expect(tools.multilingual_config).toBeNull();
-      // R41: the Quote call on gpt-5.6-luna with reasoning off; the others stay on gpt-4.1-mini until rehearsed.
-      expect(tools.llm_agent.llm_config).toMatchObject(r === "quote" ? { model: "gpt-5.6-luna", reasoning_effort: "none", temperature: 1 } : { model: "gpt-4.1-mini" });
+      // R42: every agent on gpt-4.1-mini, the model that ends calls through Bolna's end_call (luna never did, live).
+      expect(tools.llm_agent.llm_config).toMatchObject({ model: "gpt-4.1-mini", temperature: 0.2 });
+      expect(tools.llm_agent.llm_config).not.toHaveProperty("reasoning_effort");
+      // The agent itself ends the call after its closing line (Bolna's end_call), so this must stay on.
+      expect(built[r].agent_config.tasks[0].task_config.hangup_after_LLMCall).toBe(true);
     }
   });
 

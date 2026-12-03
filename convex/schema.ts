@@ -244,6 +244,7 @@ export default defineSchema({
     extractAttempts: v.number(),
     terminationReason: v.optional(v.string()),   // Bolna's, kept server-side
     cancelReason: v.optional(cancelReason),      // set with status "cancelled" (R18); safe to show
+    stopRequestedAt: v.optional(v.number()),     // live only (R42): "सब कॉल रोकिए" or an opt-out asked Bolna to end this call; a call answered later is sent the stop event then
     // R34: a short note on what was said (live: an LLM reads the transcript, no prices; sim: written in code).
     // Deleted with the transcript at 30 days.
     summary: v.optional(callSummary),

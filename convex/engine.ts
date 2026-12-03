@@ -478,9 +478,11 @@ const reading = (c: Doc<"calls">) => c.status === "completed" && c.extract !== "
  * dialled are cancelled (stopped), and no retry or next round is started. Two cases wait (audit, 2 Dec 2026):
  * - a call that ended seconds ago and is still being read: its quote counts, so the order freezes when that
  *   extraction settles (`stopRequested`, advanceOrder), at most the extraction deadline later;
- * - a live call Bolna already has: Bolna can stop it only while it is queued at its end, so the dealer may still
- *   be talking. It keeps its status, and so its live slot, until Bolna reports the end; the round is over for it,
- *   and R34 still keeps what was said.
+ * - a live call Bolna already has (R42): it is marked `stopRequestedAt` and stopped at Bolna. A call still queued
+ *   there is cancelled; an answered Quote or Haggle call gets the stop event, so its agent says the stop line and
+ *   hangs up within seconds; a ringing call gets the event once it is answered. Until Bolna reports the end it keeps
+ *   its status, and so its live slot; the round is over for it, and R34 still keeps what was said. (An answered
+ *   Match call can't be stopped yet: it ends with its own goodbye.)
  */
 export async function stopOrder(ctx: MutationCtx, order: Doc<"orders">): Promise<boolean> {
   if (!isSweeping(order.status) || order.stopRequested === true) return false;
@@ -492,8 +494,13 @@ export async function stopOrder(ctx: MutationCtx, order: Doc<"orders">): Promise
       if (c.retryAt !== undefined) await ctx.db.patch(c._id, { retryAt: undefined });
       continue;
     }
-    if (c.mode === "live" && c.providerExecutionId !== undefined) await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId: c.providerExecutionId });
-    if (c.mode === "live" && c.status !== "queued") continue;
+    if (c.mode === "live" && c.status !== "queued") {
+      // R42: Bolna has this call. Its stop cancels it if still queued there; an answered Quote or Haggle call gets
+      // the stop event and hangs up after the agent's stop line; a call still ringing gets the event once answered.
+      await ctx.db.patch(c._id, { stopRequestedAt: Date.now() });
+      if (c.providerExecutionId !== undefined) await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId: c.providerExecutionId });
+      continue;
+    }
     await closeCall(ctx, c, "cancelled", { cancelReason: "stopped" });
     if (c.mode === "live") freed = true;
   }

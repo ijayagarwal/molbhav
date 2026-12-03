@@ -40,6 +40,8 @@ class FakeBolna {
   executions = new Map<string, Execution>();
   posts: MakeCallBody[] = [];
   stops: string[] = [];
+  /** Events injected into live calls (R42), in order. */
+  events: { id: string; event: string }[] = [];
   /** What the next POST /call does: "ok", "lost" (Bolna queued it but the response never arrived), "down" (never reached Bolna), or an HTTP status. */
   nextCall: "ok" | "lost" | "down" | number = "ok";
   /** Extraction answers, by a phrase the transcript contains. */
@@ -56,7 +58,18 @@ class FakeBolna {
     const stop = /^\/call\/([^/]+)\/stop$/.exec(url.pathname);
     if (method === "POST" && stop) {
       this.stops.push(stop[1]);
+      // Like the real one (4 Dec 2026): only a call still queued or scheduled at Bolna can be stopped.
+      const e = this.executions.get(stop[1]);
+      if (e !== undefined && e.status !== "queued" && e.status !== "scheduled") return Response.json({ message: "call can't be stopped now" }, { status: 400 });
       return Response.json({ message: "done", status: "stopped", execution_id: stop[1] });
+    }
+    // R42: real-time event injection; only a call with a live conversation takes an event.
+    const ev = /^\/v1\/call\/([^/]+)\/events$/.exec(url.pathname);
+    if (method === "POST" && ev) {
+      const e = this.executions.get(ev[1]);
+      if (e === undefined || e.status !== "in-progress") return Response.json({ detail: "No active call found for this run_id" }, { status: 404 });
+      this.events.push({ id: ev[1], event: String((body as { event: string }).event) });
+      return Response.json({ status: "accepted", event: (body as { event: string }).event, run_id: ev[1] }, { status: 202 });
     }
     const exec = /^\/executions\/([^/]+)$/.exec(url.pathname);
     if (method === "GET" && exec) {
@@ -324,6 +337,36 @@ describe("a live sweep (trial mode, two teammates' phones)", () => {
     // The board never sees provider ids, costs or termination reasons.
     const board = await t.withIdentity({ subject: `${(await order(t, orderId)).ownerUserId}|s` }).query(api.calls.listForOrder, { orderId });
     expect(JSON.stringify(board)).not.toMatch(/00000000-0000|costUsdCents|agent_ended_call/);
+  });
+
+  test("R42: 'सब कॉल रोकिए' ends live calls: an answered call gets the stop event, a ringing one gets it once answered", async () => {
+    const { t, as, start, orderId } = await setup(["A", "B"]);
+    const { callIds } = await start();
+    await run(t, 3000);
+    const [eA, eB] = callIds.map((id) => bolna.forCall(id)!.id);
+    await bolnaSays(t, eA, "ringing");
+    await bolnaSays(t, eA, "in-progress");
+    await bolnaSays(t, eB, "ringing");
+
+    expect(await as.mutation(api.sweep.stopAll, { orderId })).toBe(true);
+    await run(t, 1000);
+    // Bolna refuses to stop either (neither is queued there), so the answered call gets the event at once.
+    expect(bolna.stops.sort()).toEqual([eA, eB].sort());
+    expect(bolna.events).toEqual([{ id: eA, event: "order_stopped" }]);
+    const rows = await calls(t, orderId);
+    expect(rows.every((c) => c.stopRequestedAt !== undefined)).toBe(true);
+    // The board doesn't wait for the phones: the order is over (nothing was still being read).
+    expect((await order(t, orderId)).status).toBe("ready");
+
+    // B answers after the stop: it gets the event as soon as Bolna says so, and no new call starts anywhere.
+    await bolnaSays(t, eB, "in-progress");
+    await run(t, 1000);
+    expect(bolna.events).toEqual([{ id: eA, event: "order_stopped" }, { id: eB, event: "order_stopped" }]);
+    expect(bolna.posts).toHaveLength(2);
+
+    // The agent hangs up after its stop line; the calls end as usual and keep what was said (R34).
+    await bolnaSays(t, eA, "completed", { transcript: `${WELCOME}\nuser: हाँ जी।\nassistant: जी, माफ़ कीजिए, ये ऑर्डर अभी रुक गया है।`, conversation_duration: 21, termination_reason: "end_call_tool" });
+    expect((await calls(t, orderId)).find((c) => c.providerExecutionId === eA)!.status).toBe("completed");
   });
 
   test("a full live slot waits, and the waiting call dials as soon as a live call ends (R2)", async () => {

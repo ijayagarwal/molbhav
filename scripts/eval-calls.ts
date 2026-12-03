@@ -48,7 +48,11 @@ export const SAMPLE_USER_DATA: Record<string, string> = {
 };
 
 export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(/\{([a-z_]+)\}/g, (m, k: string) => (k in values ? values[k]! : m));
+  // Graph agents name variables {{name}} (R42), plain agents {name}.
+  return text.replace(/\{\{([a-z_]+)\}\}|\{([a-z_]+)\}/g, (m, k2: string | undefined, k1: string | undefined) => {
+    const k = (k2 ?? k1)!;
+    return k in values ? values[k]! : m;
+  });
 }
 
 const TRUTH =

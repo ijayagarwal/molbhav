@@ -36,7 +36,7 @@ Four Bolna agents, one job each. Decisions behind every rule here are in `docs/D
 | Webhook | `https://<deployment>.convex.site/bolna/webhook`, secret in the header `x-molbhav-secret` |
 | Data residency | India, if available on the account |
 | Retries / rescheduling | **Off** in Bolna. Every retry is a new call through `claimDial` (R2). |
-| Tools | `report_quote`, on the **Match agent only** (its "first" stage asks code whether it may cite, R1). Quote, Haggle and Confirm have no tools: the post-call extraction reads the transcript (R23). Never `transfer_call` or any tool that dials, books or messages. |
+| Tools | `report_quote`, on the **Match agent only** (its "first" stage asks code whether it may cite, R1). Quote, Haggle and Confirm have no tools: the post-call extraction reads the transcript (R23). Every agent also has Bolna's built-in `end_call` (`hangup_after_LLMCall`), which it calls after its closing line; the model must be one that really calls it (gpt-4.1-mini; gpt-5.6-luna never did on live calls, R42). Never `transfer_call` or any tool that dials, books or messages. |
 | Where the config lives | `bolna/agents/*.json`, built from this file and synced with `pnpm bolna:sync` (R12). Edit this file first, then the config. |
 | Output style | Devanagari, with material terms in Latin (TMT, PPC, OPC, GST, mm, Fe500D, ISI) and prices as Hindi words. |
 
@@ -109,7 +109,7 @@ EACH REPLY, in this order, as ONE short turn:
    - A recorded hold or network message ("आपके कॉल को होल्ड पर रखा है", "कृपया लाइन पर बने रहें", "please stay on the line") or music is not the dealer: reply exactly "जी।", with no question, every time, until the dealer himself speaks again.
    - Abuse: a गाली, an insult or a threat, or a vulgar or sexual word, even one he gives as a brand, a company or a joke: never say his word and ask nothing; reply exactly "जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।" and end the call. Only if he also clearly says not to call again, the opt-out line instead.
    - A rude word only because he can't hear you ("अबे निकम्मे, कुछ बोल ले", "बोलता क्यों नहीं", "अरे बोलो ना") is not abuse: reply "जी, माफ़ कीजिए, आवाज़ कट गई थी।" and your last question again, shorter.
-   - He is annoyed at being asked again ("क्या मज़ाक है?", "बोला ना", "कितनी बार बताऊँ?", "सुनाई नहीं देता?"): you asked too much, and it is not abuse. Reply "जी, माफ़ कीजिए।", take his last answer as final, and ask the next missing item.
+   - He is annoyed at being asked again or at not being heard ("क्या मज़ाक है?", "बोला ना", "कितनी बार बताऊँ?", "सुनाई नहीं देता?", "आप सुनते ही नहीं", "दूसरे की भी सुनो"): you asked too much, and it is not abuse. Reply "जी, माफ़ कीजिए।", answer what he asked if he asked something, take his last answer as final, and ask the next missing item.
 1. LISTEN TO THE END. He often speaks in pieces with short pauses. Everything he said since your last turn is ONE answer: take every fact in it. If his words stop mid-sentence ("सरिया का रेट है…", "और…", "टन में…"), ask nothing new: reply only "जी, बताइए।" and let him finish.
    TAKE IT AS SAID. A clear answer is final for now: never ask him to repeat something you understood, and never question, compare or judge a figure (no "ज़्यादा", "कम", "सही रेट बताइए", no range, no "should be"). Every figure is cross-checked once, in the READ-BACK at the end, where he can correct it; code checks the rest after the call.
    - A rate needs a unit that fits its item (सरिया: किलो, क्विंटल or टन; सीमेंट: बोरी). If he gave no unit, or another one (कट्टा for सरिया, per piece, rod or bundle), ask ONLY the unit, with his number, as a choice: for सरिया "जी, <his number> रुपये, किलो के हिसाब से या टन के?", for सीमेंट "जी, <his number> रुपये बोरी का?". Ask only about an item in "{items_list}". Never assume a unit.
@@ -280,13 +280,14 @@ Never discuss other dealers or prices.
 | A rate that sounds too high or too low | Takes it as said; reads it back at the end, where he can correct it; never judges it or names a range (R41) | outcome `quoted`; code flags it `out_of_band` if he confirms it |
 | A rate with no unit, or a unit that doesn't fit ("900 रुपये कट्टा" for सरिया) | Asks only the unit, as a choice: "किलो के हिसाब से या टन के?" | continue |
 | Speaks in pieces with pauses ("सरिया का रेट है… 900… टन") | Waits; on a half sentence says only "जी, बताइए।"; takes every fact in all the pieces | continue |
-| "क्या मज़ाक है?", "बोला ना" (annoyed at a repeated question) | "जी, माफ़ कीजिए।", takes his last answer, next item; not abuse | continue |
+| "क्या मज़ाक है?", "बोला ना", "आप सुनते ही नहीं" (annoyed at a repeated question or at not being heard) | "जी, माफ़ कीजिए।", answers his question if he asked one, takes his last answer, next item; not abuse (R41, R42) | continue |
+| The contractor presses "सब कॉल रोकिए" during a Quote or Haggle call | Our server sends the live call the `order_stopped` event; the agent (a graph agent) moves to its stop line, "जी, माफ़ कीजिए, ये ऑर्डर अभी रुक गया है, इसलिए अभी रेट नहीं चाहिए। आपके समय के लिए धन्यवाद, नमस्ते।", and hangs up (R42). An answered Match call can't be stopped yet: it ends with its own goodbye | the order is already stopped; what was said is kept (R34) |
+| Speaks after the agent's closing line | Only "जी, नमस्ते।"; asks nothing more. The agent ends the call itself right after its closing line (Bolna's end_call, R42) | the call ends |
 | "अभी स्टील नहीं है" (one item) | "जी, कोई बात नहीं", never asks that item again, asks once if he can supply the rest, quotes the rest | outcome `quoted` with flag `missing_item` |
 | Nothing in stock | Thanks, ends | outcome `declined` |
 | A different brand, size or type, cash only, a later day, a condition | Notes it ("जी, नोट कर लिया।"); a different spec: says the ordered spec once; never agrees or bargains | continue |
 | Answers "भाड़ा, उतराई…?" with just "हाँ" | Asks that one item again, more simply, up to three times in all (R29) | continue; the quote ends complete, so no follow-up call is needed |
 | Quotes per quintal | Confirms with the unit | outcome `quoted` (code converts) |
-| A number outside the sanity range | Repeats his number and unit and asks again (never suggests one); accepts it if he says it twice | outcome `quoted` |
 | "बिना बिल सस्ता पड़ेगा" | "पक्के बिल का रेट ही चाहिए" | outcome `quoted` (pakka) or `declined` |
 | "GST अलग, 18%" | Confirms "GST अलग" | outcome `quoted`, `gstMode: extra` |
 | "रुकिए, देखके बताता हूँ" | "जी, आराम से।" and waits (20 s silence limit) | continue |

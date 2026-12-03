@@ -24,11 +24,13 @@ import {
   fillPlaceholders,
   ROUNDS,
   SARVAM_VOICE,
+  STOPPABLE_ROUNDS,
   withVoice,
   type AgentConfig,
   type BuildOptions,
   type VoiceSpec,
 } from "../lib/bolna/agents";
+import { STOP_EVENT } from "../lib/bolna/stopEvent";
 import type { Round } from "../lib/domain";
 import { parseArgs, readCallScript, readSetting, ROOT, siteUrl } from "./bolnaEnv";
 
@@ -138,6 +140,10 @@ export async function syncAgents(client: BolnaClient, configs: Record<Round, Age
     if (!got.includes(`${site}/bolna/webhook`)) warnings.push("the webhook URL isn't visible through the API: check it in the dashboard (Extractions tab)");
     if (/transfer_call/i.test(got)) warnings.push("the saved agent has a transfer_call tool: remove it now");
     if (/"auto_reschedule":\s*true/.test(got)) warnings.push("auto_reschedule is on: turn it off");
+    // R42: "सब कॉल रोकिए" ends a live call only through the graph agent's stop event.
+    if (STOPPABLE_ROUNDS.includes(round) && !(got.includes("graph_agent") && got.includes(STOP_EVENT))) {
+      warnings.push(`the saved agent isn't a graph agent with the ${STOP_EVENT} event: "सब कॉल रोकिए" can't end its calls`);
+    }
     results.push({ round, id, action, warnings });
   }
   return results;

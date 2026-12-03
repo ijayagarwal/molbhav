@@ -36,14 +36,18 @@ export async function applyOptOut(ctx: MutationCtx, dealerId: Id<"dealers">, now
       cancelled++;
     }
     // Live calls already handed to Bolna but not answered yet are stopped there too (Bolna can stop a call
-    // only while it is queued at its end). A call in progress ends with the agent's own goodbye.
+    // only while it is queued at its end; if he answers anyway, the stop event ends it, R42). A call already in
+    // progress ends with the agent's own goodbye.
     for (const status of ["dialing", "ringing"] as const) {
       const inFlight = await ctx.db
         .query("calls")
         .withIndex("by_dealer_status", (q) => q.eq("dealerId", row._id).eq("status", status))
         .collect();
       for (const call of inFlight) {
-        if (call.mode === "live" && call.providerExecutionId !== undefined) {
+        if (call.mode !== "live") continue;
+        // R42: if he answers anyway, the stop event ends the call (applyExecution).
+        await ctx.db.patch(call._id, { stopRequestedAt: now });
+        if (call.providerExecutionId !== undefined) {
           await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId: call.providerExecutionId });
         }
       }

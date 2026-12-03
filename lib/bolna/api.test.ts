@@ -13,10 +13,23 @@ describe("createBolnaClient", () => {
     const c = createBolnaClient({ apiKey: KEY, allow: SCRIPT_ENDPOINTS, fetchImpl: f });
     await expect(c.makeCall({ agent_id: "a".repeat(36), recipient_phone_number: "+919812345601", user_data: {}, retry_config: { enabled: false } })).rejects.toMatchObject({ code: "not_allowed" });
     await expect(c.stopCall("b".repeat(36))).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(c.sendCallEvent("b".repeat(36), "order_stopped")).rejects.toMatchObject({ code: "not_allowed" });
     await expect(c.getExecution("b".repeat(36))).rejects.toMatchObject({ code: "not_allowed" });
     expect(f).not.toHaveBeenCalled();
     expect(SCRIPT_ENDPOINTS).not.toContain("call.make");
     expect(SCRIPT_ENDPOINTS).not.toContain("call.stop");
+    expect(SCRIPT_ENDPOINTS).not.toContain("call.event");
+  });
+
+  test("R42: a live call gets the stop event at Bolna's event endpoint, with the event name in the body", async () => {
+    const f = fakeFetch(202, { status: "accepted", event: "order_stopped", run_id: "b".repeat(36) });
+    const c = createBolnaClient({ apiKey: KEY, allow: DIAL_ENDPOINTS, fetchImpl: f });
+    await c.sendCallEvent("b".repeat(36), "order_stopped");
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe(`https://api.bolna.ai/v1/call/${"b".repeat(36)}/events`);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ event: "order_stopped", properties: {} });
+    await expect(c.sendCallEvent("../call", "order_stopped")).rejects.toMatchObject({ code: "bad_response" });
   });
 
   test("the Convex client can't create or change agents", async () => {

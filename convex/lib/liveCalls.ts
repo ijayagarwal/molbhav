@@ -201,6 +201,11 @@ export async function applyExecution(ctx: MutationCtx, callId: Id<"calls">, snap
       ...(m.status === "disconnected" ? { endedAt: now } : {}),
     });
     await ctx.scheduler.runAt(deadlineAt, internal.engine.watchdog, { callId });
+    // R42: the contractor stopped the order (or the dealer opted out) before this call was answered; now there is a
+    // live conversation for the stop event to end. Statuses only climb, so this runs at most once per status.
+    if (call.stopRequestedAt !== undefined && (m.status === "ringing" || m.status === "in_progress")) {
+      await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId: snap.id });
+    }
     return "applied";
   }
   const status = m.status as FinalPatch["status"];

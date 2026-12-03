@@ -20,6 +20,7 @@ import { DEMO_ITEMS, DEMO_MATCH_CITED_TOTAL, WEB_CALL_DEMO_ID } from "../lib/bol
 import { isBolnaId, parseExecution, parseExecutionList, type ExecutionSnapshot } from "../lib/bolna/execution";
 import { decideCite, parseReport, reportSlots, reportTotal } from "../lib/bolna/reportQuote";
 import { isFinalStatus, watchdogDecision } from "../lib/bolna/status";
+import { STOP_EVENT } from "../lib/bolna/stopEvent";
 import { buildUserData, UserDataError } from "../lib/bolna/userData";
 import { CITY_AREAS, PRICE_BAND_SEEDS, type City } from "../lib/config";
 import { listGaps } from "../lib/followUp";
@@ -244,6 +245,9 @@ export const recordDial = internalMutation({
       // The watchdog already closed it (or an opt-out landed): stop Bolna's copy while it is still queued there.
       console.error(JSON.stringify({ evt: "bolna_dial_after_close", callId, executionId }));
       await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId });
+    } else if (call.stopRequestedAt !== undefined) {
+      // R42: "सब कॉल रोकिए" came while this dial was in flight.
+      await ctx.scheduler.runAfter(0, internal.bolna.stopCall, { executionId });
     }
     log("bolna_dialed", { callId, executionId });
   },
@@ -269,15 +273,29 @@ export const fetchExecution = internalAction({
   },
 });
 
-/** POST /call/{id}/stop. Bolna stops a call only while it is queued or scheduled there; failures are logged only. */
+/**
+ * Ends a call at Bolna (R42). POST /call/{id}/stop cancels it while Bolna still has it queued or scheduled. An
+ * answered call refuses that (HTTP 400), so it is sent STOP_EVENT instead (POST /v1/call/{id}/events): the Quote and
+ * Haggle agents are graph agents that then say their stop line and hang up. A call that is still ringing has no live
+ * conversation for the event yet; applyExecution sends it again once Bolna reports the call answered
+ * (`stopRequestedAt`). Failures are logged only.
+ */
 export const stopCall = internalAction({
   args: { executionId: v.string() },
   handler: async (_ctx, { executionId }) => {
+    const bolna = client();
     try {
-      await client().stopCall(executionId);
+      await bolna.stopCall(executionId);
       log("bolna_stopped", { executionId });
+      return;
     } catch (e) {
       log("bolna_stop_failed", { executionId, error: e instanceof Error ? e.message : "error" });
+    }
+    try {
+      await bolna.sendCallEvent(executionId, STOP_EVENT);
+      log("bolna_stop_event_sent", { executionId });
+    } catch (e) {
+      log("bolna_stop_event_failed", { executionId, error: e instanceof Error ? e.message : "error" });
     }
   },
 });

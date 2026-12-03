@@ -31,6 +31,11 @@ export type Endpoint =
   | "call.make"
   /** POST /call/{id}/stop: stops a queued or scheduled call (Bolna can't stop one in progress). */
   | "call.stop"
+  /**
+   * POST /v1/call/{id}/events: pushes a named event into a LIVE call (Bolna's real-time event injection, for
+   * graph agents). R42: our Quote and Haggle agents end the call on "order_stopped" (lib/bolna/stopEvent.ts).
+   */
+  | "call.event"
   /** POST /web-call/session: a 2-minute single-use browser session (admin web-call page). */
   | "webcall.session"
   /**
@@ -56,7 +61,7 @@ export const SCRIPT_ENDPOINTS: readonly Endpoint[] = [
   "verified.list",
 ];
 /** What the Convex side may do. */
-export const DIAL_ENDPOINTS: readonly Endpoint[] = ["execution.get", "execution.list", "call.make", "call.stop", "webcall.session"];
+export const DIAL_ENDPOINTS: readonly Endpoint[] = ["execution.get", "execution.list", "call.make", "call.stop", "call.event", "webcall.session"];
 /** What /dealer's number check (convex/dealerOtp.ts) may do: the verified-numbers list and its code. Never dial. */
 export const VERIFY_ENDPOINTS: readonly Endpoint[] = ["verified.list", "verified.add", "verified.check"];
 
@@ -151,6 +156,9 @@ export function createBolnaClient(opts: BolnaClientOptions) {
     /** POST /call. The body is built by convex/bolna.ts after claimDial; retries and rescheduling stay off (R2). */
     makeCall: async (body: MakeCallBody) => request("call.make", "POST", "/call", body, MAKE_CALL_TIMEOUT_MS),
     stopCall: async (executionId: string) => request("call.stop", "POST", `/call/${pathId(executionId)}/stop`),
+    /** Fire-and-forget: Bolna answers 202 once the event is published, 404 when the call isn't live (R42). */
+    sendCallEvent: async (executionId: string, event: string) =>
+      request("call.event", "POST", `/v1/call/${pathId(executionId)}/events`, { event, properties: {} }),
     mintWebCallSession: async (body: { agent_id: string; user_data: Record<string, string> }) => request("webcall.session", "POST", "/web-call/session", body),
     /** The trial's verified numbers (R25). */
     listVerifiedNumbers: async () => request("verified.list", "GET", "/phone-numbers/verified/all"),

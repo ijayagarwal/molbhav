@@ -52,14 +52,23 @@ function fixedLines(config: { agent_config: { agent_welcome_message: string; tas
   const tools = (task.tools_config.api_tools as { tools: { pre_call_message: string }[] } | null)?.tools ?? [];
   // Single-language agents (2 Dec 2026, Bolna #1092): no multi-language block, so no handoff lines; read them if one comes back.
   const langs = (task.tools_config.multilingual_config as { languages: Record<string, { handoff_message?: string }> } | null)?.languages ?? {};
-  return [config.agent_config.agent_welcome_message, ...Object.values(online), ...tools.map((t) => t.pre_call_message), ...Object.values(langs).map((l) => l.handoff_message ?? "")].filter((s) => s !== "");
+  // R42: a graph agent's static nodes (the stop line) are spoken word for word too.
+  const nodes = (task.tools_config.llm_agent as { llm_config?: { nodes?: { static_message?: string }[] } } | undefined)?.llm_config?.nodes ?? [];
+  return [
+    config.agent_config.agent_welcome_message,
+    ...Object.values(online),
+    ...tools.map((t) => t.pre_call_message),
+    ...Object.values(langs).map((l) => l.handoff_message ?? ""),
+    ...nodes.map((n) => n.static_message ?? ""),
+  ].filter((s) => s !== "");
 }
 
 describe("the synced agent configs in bolna/agents/ (R18, hard rule 3)", () => {
   test("there are four, and each welcome is the doc's", () => {
     expect(SYNCED.map((s) => s.agent)).toEqual(["quote", "haggle", "match", "confirm"]);
     const docWelcomes = welcomes().map((w) => w.text);
-    for (const { config } of SYNCED) expect(docWelcomes).toContain(config.agent_config.agent_welcome_message.replace(/\s+/g, " "));
+    // Graph agents (R42) write variables as {{name}}; the doc writes {name}.
+    for (const { config } of SYNCED) expect(docWelcomes).toContain(config.agent_config.agent_welcome_message.replace(/\{\{([a-z_]+)\}\}/g, "{$1}").replace(/\s+/g, " "));
   });
   test.each(SYNCED)("$agent: the welcome's first sentence says AI and रिकॉर्ड", ({ config }) => {
     const first = firstSentence(config.agent_config.agent_welcome_message);

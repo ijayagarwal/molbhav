@@ -17,6 +17,7 @@
 // - Hindi + English auto-switch (C7): `multilingual_config` with Hindi first; the welcome is always the Hindi one.
 import { BRAND_TIERS } from "../config";
 import type { Round } from "../domain";
+import { STOP_EVENT, STOP_LINE } from "./stopEvent";
 
 export const ROUNDS: readonly Round[] = ["quote", "haggle", "match", "confirm"];
 
@@ -180,17 +181,19 @@ function synthesizer(v: VoiceSpec, lang: "hi" | "en") {
 }
 
 /**
- * The live conversation's model (R41, 3 Dec 2026). Quote: gpt-5.6-luna with reasoning off. On the same rehearsed
- * dealers it ended 8–9 of 11 the way the script asks where gpt-4.1-mini managed 5 (no mid-call re-checks, no assumed
- * units, the right totals), and it is inside Bolna's flat per-minute rate; the full gpt-4.1 did little better than
- * mini and is billed on top. With reasoning_effort "none" its first words come as fast as mini's (~0.86 s streamed;
- * ~1.75 s with reasoning on). Bolna needs temperature 1 for GPT-5 models. Haggle, Match and Confirm keep gpt-4.1-mini
- * until they are rehearsed on luna (Match's report_quote tool especially: R23, a GPT-5 model once spoke a tool call).
+ * The live conversation's model: gpt-4.1-mini for every agent (R23; R42, 4 Dec 2026). The agent ends a call by
+ * calling Bolna's built-in end_call function after its closing line (hangup_after_LLMCall), and gpt-4.1-mini did
+ * that in every live call that reached its goodbye. R41 moved the Quote call to gpt-5.6-luna (reasoning off), which
+ * followed the script better in rehearsal (8–9 of 11 dealers against 5), but on live calls it never called end_call:
+ * it said "…धन्यवाद, नमस्ते।" up to twelve times while the call ran on to the 300 s cut-off, slipped into Gujarati
+ * script twice and sometimes returned nothing. A call that never ends is worse than a weaker script, so every
+ * agent is back on mini until another model is proven to hang up on a real call (`pnpm eval:calls` can't show it:
+ * the rehearsal has no end_call).
  */
 export function conversationLlm(round: Round) {
-  return round === "quote"
-    ? { provider: "openai", model: "gpt-5.6-luna", max_tokens: 400, temperature: 1, reasoning_effort: "none" }
-    : { provider: "openai", model: "gpt-4.1-mini", max_tokens: 300, temperature: 0.2 };
+  // One model for every round today; the round stays in the signature for a per-agent choice later.
+  void round;
+  return { provider: "openai", model: "gpt-4.1-mini", max_tokens: 300, temperature: 0.2 };
 }
 
 // ── The shared pieces every agent gets ─────────────────────────────────────────────────
@@ -233,7 +236,11 @@ const SPEAKING_RULES = [
     "Start every reply with a short acknowledgment, at most four words, and vary it (\"जी।\", \"अच्छा जी।\", \"जी, ठीक है।\", \"जी, नोट कर लिया।\", \"बिल्कुल जी।\"); don't repeat his whole answer back. " +
     "Use his own trade words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
     "Say money as Hindi number words, then रुपये and HIS unit (किलो, क्विंटल, टन, बोरी); never copy ₹, digits or प्रति from his words, never change his unit. " +
-    "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"बहुत ज़्यादा है\", \"डन\", \"ले लेंगे\"), and never say what a rate should be or any range of rates.",
+    "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"बहुत ज़्यादा है\", \"डन\", \"ले लेंगे\"), and never say what a rate should be or any range of rates. " +
+    // R42 (4 Dec 2026): a live call slipped into Gujarati script ("માફ કરશો").
+    "Write every word in Hindi, in Devanagari (only the material terms in Latin: TMT, PPC, GST, mm); never Gujarati, Marathi, Punjabi or any other script. " +
+    // R42: when a call stayed open after the goodbye, the agent said goodbye again and again, then asked questions again.
+    "Your closing line ends the call: after it, ask nothing more; if he still says something, say only \"जी, नमस्ते।\".",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
   "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
     "busy or in a hurry (\"जल्दी\", \"टाइम नहीं\", \"भीड़ है\", very short answers): \"जी, बस एक मिनट लगेगा।\", then only what is still missing, in the shortest words. " +
@@ -246,8 +253,9 @@ const SPEAKING_RULES = [
   "ABUSE (strict): if he swears, insults or threatens (गाली, \"साले\", \"बकवास बंद कर\", \"दिमाग मत खा\" and the like), never repeat, quote, answer or argue with his words, " +
     "never explain, and ask nothing more. Say only \"जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।\" and end the call. Only if he also clearly says not to call again, say the opt-out line instead. " +
     "One exception: a rude word only because he couldn't hear you (\"अरे कुछ बोल\", \"बोलता क्यों नहीं\" after your silence) is not abuse: \"जी, माफ़ कीजिए, आवाज़ कट गई थी।\" and your last question again in fewer words. " +
-    // R41 (3 Dec 2026): a live call ended on "क्या मज़ाक है?" after the agent asked the same rate four times.
-    "And annoyance at being asked again (\"क्या मज़ाक है?\", \"बोला ना\", \"कितनी बार बताऊँ?\") is not abuse either: you asked too much. \"जी, माफ़ कीजिए।\", take his last answer as final, ask the next missing item.",
+    // R41 (3 Dec 2026): a live call ended on "क्या मज़ाक है?" after the agent asked the same rate four times;
+    // R42 (4 Dec): another ended on "यह बंदा दूसरे की सुनता ही नहीं".
+    "And annoyance at being asked again or at not being heard (\"क्या मज़ाक है?\", \"बोला ना\", \"कितनी बार बताऊँ?\", \"आप सुनते ही नहीं\", \"दूसरे की भी सुनो\") is not abuse either: you asked too much. \"जी, माफ़ कीजिए।\", answer what he asked if he asked something, take his last answer as final, ask the next missing item.",
   // 2 Dec 2026: a dealer offered a vulgar word as a "brand" and the agent said it back twice.
   "VULGAR WORDS (strict): never say a vulgar, sexual or abusive word, even when he gives it as a brand, a company, a name or a joke " +
     "(for example लौड़ा, लौड़े, चूतिया, भोसड़ी, गांड, मादरचोद, बहनचोद, हरामी, or a \"<that word> छाप\" brand). Never repeat, spell or ask about it; treat it as abuse.",
@@ -344,18 +352,77 @@ export function agentName(round: Round, target: string): string {
   return `Molbhav ${round[0].toUpperCase()}${round.slice(1)} [${target}]`;
 }
 
+/**
+ * R42 (4 Dec 2026): the rounds whose live call the contractor's "सब कॉल रोकिए" ends. Bolna can't stop an answered
+ * call through its API, so these agents are graph agents: one conversation node carries the whole prompt (the call
+ * never leaves it on its own), and its only edge waits for our STOP_EVENT, which moves the call to a static node that
+ * says STOP_LINE and hangs up. Match keeps the plain agent for now (its report_quote tool inside a graph node is
+ * untested, R23); Confirm runs after the order is placed, when there is nothing left to stop.
+ */
+export const STOPPABLE_ROUNDS: readonly Round[] = ["quote", "haggle"];
+
+/** Graph prompts and messages name variables as {{name}} (Bolna's graph docs); the plain agents' {name} is converted. */
+export function graphVariables(text: string): string {
+  return text.replace(/(?<!\{)\{([a-z_]+)\}(?!\})/g, "{{$1}}");
+}
+
+/** A graph agent's edge: ours wait only for an injected event. */
+export interface GraphEdge {
+  to_node_id: string;
+  condition_type: "event";
+  event_name: string;
+}
+
+/** A graph agent's node: the conversation (an LLM node) or a fixed line (a static node). */
+export interface GraphNode {
+  id: string;
+  node_type: "llm" | "static";
+  prompt?: string;
+  static_message?: string;
+  function_call?: "end_call";
+  edges: GraphEdge[];
+}
+
+/** The graph agent's model block: the conversation node, and the stop node our event leads to. */
+function graphLlmAgent(round: Round, prompt: string) {
+  const nodes: GraphNode[] = [
+    {
+      id: "call",
+      node_type: "llm",
+      prompt,
+      // With no matching edge the agent stays on this node, so the call runs exactly as a plain agent's would;
+      // the agent still ends it itself after its closing line (hangup_after_LLMCall, end_call).
+      edges: [{ to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT }],
+    },
+    // A static node without transitions plays its message and then hangs up (end_call); no LLM is involved.
+    { id: "stopped", node_type: "static", static_message: STOP_LINE, function_call: "end_call", edges: [] },
+  ];
+  return {
+    agent_type: "graph_agent" as const,
+    agent_flow_type: "streaming",
+    llm_config: {
+      ...conversationLlm(round),
+      agent_information: "Follow the current node's instructions exactly.",
+      current_node_id: "call",
+      nodes,
+    },
+  };
+}
+
 /** One agent's request body for POST /v2/agent and PUT /v2/agent/{id}. */
 export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOptions = {}) {
   const voice = opts.voice ?? SARVAM_VOICE;
   const telephony = opts.telephony ?? "plivo";
   const a = script.agents[round];
   const s = script.shared;
+  const graph = STOPPABLE_ROUNDS.includes(round);
   // report_quote exists only on the Match agent (R23), so only its prompt carries the tool instructions.
-  const prompt = `${a.systemPrompt}\n\n${round === "match" ? PROMPT_FOOTER : PROMPT_FOOTER_NO_TOOL}`;
+  const plainPrompt = `${a.systemPrompt}\n\n${round === "match" ? PROMPT_FOOTER : PROMPT_FOOTER_NO_TOOL}`;
+  const prompt = graph ? graphVariables(plainPrompt) : plainPrompt;
   return {
     agent_config: {
       agent_name: agentName(round, PLACEHOLDER.target),
-      agent_welcome_message: a.welcome,
+      agent_welcome_message: graph ? graphVariables(a.welcome) : a.welcome,
       // The secret rides in the URL: Bolna's agent API can't set webhook headers (convex/bolnaHttp.ts checkSecret).
       webhook_url: `${PLACEHOLDER.siteUrl}/bolna/webhook?token=${PLACEHOLDER.secret}`,
       agent_type: "other",
@@ -365,12 +432,10 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
           task_type: "conversation",
           toolchain: { execution: "sequential", pipelines: [["transcriber", "llm", "synthesizer"]] },
           tools_config: {
-            llm_agent: {
-              agent_type: "simple_llm_agent",
-              agent_flow_type: "streaming",
-              // R41 (was R23's gpt-4.1-mini for all four): see conversationLlm. Parse and extraction stay on R19's model.
-              llm_config: conversationLlm(round),
-            },
+            // R23/R42: gpt-4.1-mini (conversationLlm). Parse and extraction stay on R19's model.
+            llm_agent: graph
+              ? graphLlmAgent(round, prompt)
+              : { agent_type: "simple_llm_agent" as const, agent_flow_type: "streaming", llm_config: conversationLlm(round) },
             synthesizer: synthesizer(voice, "hi"),
             transcriber: {
               provider: "sarvam",
@@ -480,5 +545,17 @@ export function agentProblems(config: AgentConfig): string[] {
     if (!api.tools_params.report_quote.url.endsWith("/bolna/report-quote")) out.push("report_quote points elsewhere");
   }
   if (!/\/bolna\/webhook\?token=[^&]+$/.test(config.agent_config.webhook_url)) out.push("the webhook points elsewhere or has no token");
+  // R42: a stoppable agent must reach a hang-up on our stop event, and the agent itself must still end its calls.
+  const llm = task.tools_config.llm_agent;
+  if (llm.agent_type === "graph_agent") {
+    const nodes = llm.llm_config.nodes;
+    const start = nodes.find((n) => n.id === llm.llm_config.current_node_id);
+    const edge = start?.edges.find((e) => e.condition_type === "event" && e.event_name === STOP_EVENT);
+    const stop = nodes.find((n) => n.id === edge?.to_node_id);
+    if (stop === undefined || stop.node_type !== "static" || stop.function_call !== "end_call" || stop.edges.length > 0) {
+      out.push("the stop event must lead from the start node to a static end_call node");
+    }
+  }
+  if (task.task_config.hangup_after_LLMCall !== true) out.push("the agent must end its own calls (hangup_after_LLMCall)");
   return out;
 }
