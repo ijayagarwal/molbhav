@@ -247,8 +247,15 @@ const SPEAKING_RULES = [
     "Talk like a person on the phone: answer what he asks first, before any question of yours; one or two short sentences per turn; " +
     "never say the same sentence twice in a call (the read-back excepted): to ask again, use other, simpler words, or say why you ask.",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
+  // R47 (4 Dec 2026, the founders: "if the dealer is saying 'speak fast', then we need to make our agent speak fast").
+  // Bolna fixes the voice's speed per agent (Sarvam's pace); a call goes faster or slower through what the agent says.
+  "HIS PACE (match how fast he talks, and keep to it for the rest of the call; your voice speed is fixed, so you go faster or slower through what you say): " +
+    "FAST: he asks you to hurry or speak faster (\"जल्दी बोलो\", \"जल्दी करो\", \"फटाफट\", \"तेज़ बोलो\", \"speak fast\", \"टाइम नहीं है\", \"भीड़ है\"), answers in two or three words, or cuts in while you speak. " +
+    "Say once \"जी, बिल्कुल।\" (or, if he is busy, \"जी, बस एक मिनट लगेगा।\"), then from that turn on: no acknowledgment words, no explanations, no pleasantries; each question at most six words " +
+    "(\"सरिया का रेट?\", \"GST अलग या मिलाके?\", \"भाड़ा कितना?\", \"कब तक पहुँचेगा?\"); never say back what he said; the read-back in ONE short part, only his figures, then \"सही है?\". " +
+    "SLOW: he asks you to slow down or didn't follow (\"धीरे बोलो\", \"समझ नहीं आया\", \"फिर से बोलो\", \"क्या बोला?\"): say it again in fewer, simpler words; from then on one thing per turn, never two questions together. " +
+    "Otherwise: normal, short turns. " +
   "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
-    "busy or in a hurry (\"जल्दी\", \"टाइम नहीं\", \"भीड़ है\", very short answers): \"जी, बस एक मिनट लगेगा।\", then only what is still missing, in the shortest words. " +
     "Irritated but not abusive (\"क्या है\", \"परेशान मत करो\"): stay calm, one short apology \"माफ़ कीजिए, बस रेट चाहिए था\", never argue; if he stays angry, end politely. " +
     "Confused (\"क्या?\", \"कौन?\", repeats your words): slow down and say it once more in simpler words. " +
     "Waiting (\"रुकिए\", \"एक मिनट\", \"देख के बताता हूँ\"): \"जी, आराम से।\" and wait. " +

@@ -102,6 +102,11 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 4 Dec 2026 (morning, later): the agent matches the dealer's pace (R47)
+- **The founders' ask:** "if the dealer is saying 'speak fast', then we need to make our agent speak fast". Bolna fixes the voice's own speed per agent (Sarvam's pace), and neither a graph node nor a custom voice server can change it mid-call, so the agent changes how much it says: on "जल्दी बोलो", "फटाफट", "टाइम नहीं है", two-word answers or cutting in it says "जी, बिल्कुल।" and then asks only short questions ("भाड़ा कितना?", "कब तक पहुँचेगा?") with no acknowledgments, and reads back in one part; on "धीरे बोलो" or "समझ नहीं आया" it uses simpler words, one thing per turn.
+- **Rehearsal:** new "hurry" and "slow" dealers. Slow ends complete every time; fast turns shrank (the longest from 18 words to about 11), though gpt-4.1-mini still sometimes adds "जी, ठीक है।" or skips an item, which the post-call check flags. Synced to all 16 agents; not yet heard on a real call.
+- **Option for the founders:** a faster voice on every call (Bolna's speed goes up to 2.0; now 1.0).
+
 ### 4 Dec 2026 (morning): a live-call demo on WhatsApp (R46), the dealer consent line, Sarvam stays
 - **WhatsApp for a live-call demo (R46):** the landing's hero and closing band now say "लाइव AI कॉल खुद सुनकर देखनी है? WhatsApp पे +91 95096 12425 पर मैसेज कीजिए, हम खुशी से आपको डेमो देंगे।" with a "लाइव कॉल का डेमो: WhatsApp" button (the message asks for the demo); the phone's bottom bar has the call and WhatsApp as icons, so "डेमो चलाइए" stays on one line. Checked at 360 px and 1440 px in both languages.
 - **Dealer consent (R38, approved by the founders):** /dealer's checkbox now also says contractors whose orders a dealer is called about may see his number and call him; /privacy says so too (updated 4 Dec 2026).

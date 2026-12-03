@@ -83,6 +83,9 @@ export const PERSONAS: Record<string, string> = {
   // 4 Dec 2026 live call (R44): he didn't follow the opening, asked three times what was needed, and the agent
   // answered with its own question each time; a brand came through as one unclear word.
   confused: `${TRUTH} Except: your cement is Birla, not Jaipur Gold. Quirk: you did not follow the opening. Your FIRST reply is exactly "जी आप… अब करना क्या है लेकिन?". If the assistant then doesn't say what it needs, say "आपको करना क्या है, ये तो बताइए।". If it hasn't told you the quantity yet, say "नहीं, कितना माल चाहिए ये तो बताइए।". When first asked about brands, say only "बिरला।". When first asked for rates, say "मिनिमम ऑर्डर एक लाख का रहता है।" and give the rates only when asked again. Otherwise cooperative.`,
+  // 4 Dec 2026 (R47): the agent matches his pace.
+  hurry: `${TRUTH} Quirk: you are in a big hurry and talk fast. Your FIRST reply is exactly "हाँ बोलो, जल्दी बोलो भाई, टाइम नहीं है।". Answer every question in as few words as possible (two to five words). Whenever the assistant says a long sentence of more than about twelve words, start your reply with "अरे जल्दी बोलो यार।".`,
+  slow: `${TRUTH} Quirk: you are an older dealer who hears poorly. Your FIRST reply is exactly "हाँ? धीरे बोलिए, समझ नहीं आया।". Whenever the assistant asks two different things in one turn, reply "एक-एक करके पूछिए।" and answer only the first. Otherwise cooperative.`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -241,6 +244,21 @@ async function main() {
       // R44: "what do you want / how much" gets the order itself (its quantities) in the very next reply.
       const ignored = turns.flatMap((t, i) => (t.who === "user" && asksWhat(t.text) && turns[i + 1] && !/टन|बोरी/u.test(turns[i + 1]!.text) ? [turns[i + 1]!.text] : []));
       if (ignored.length > 0) notes.push(`didn't say the order when asked: ${JSON.stringify(ignored[0])}`);
+      // R47: after "जल्दी बोलो" the agent's turns are short (the order sentence and the read-back aside); after
+      // "धीरे बोलिए" it asks one thing per turn.
+      const words = (x: string) => x.split(/\s+/).filter(Boolean).length;
+      const isOrderOrReadBack = (x: string) => /मिला लीजिए|सही है\?|टन|बोरी/u.test(x);
+      if (persona === "hurry") {
+        const fast = said.slice(1).filter((x) => !isOrderOrReadBack(x));
+        const long = fast.filter((x) => words(x) > 10);
+        if (long.length > 0) notes.push(`long turn after "जल्दी बोलो" (${words(long[0]!)} words): ${JSON.stringify(long[0])}`);
+        const nudged = turns.filter((t) => t.who === "user" && t.text.includes("अरे जल्दी बोलो")).length;
+        if (nudged > 0) notes.push(`the dealer had to say "जल्दी बोलो" again ${nudged} times`);
+      }
+      if (persona === "slow") {
+        const two = said.slice(1).filter((x) => !/मिला लीजिए|सही है\?/u.test(x) && (x.match(/\?/g) ?? []).length >= 2);
+        if (two.length > 0) notes.push(`two questions in one turn after "धीरे बोलिए": ${JSON.stringify(two[0])}`);
+      }
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.
         // Only a sentence that really breaks off ("सरिया का रेट…", "भाड़ा तो…"); the simulated dealer also puts "…" on whole ones.
