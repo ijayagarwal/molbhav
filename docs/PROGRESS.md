@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 2 Dec 2026
+**Last updated:** 3 Dec 2026
 
 ---
 
@@ -100,6 +100,13 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 (Phase 9).
 
 ## 4. Session log (what happened, newest first)
+
+### 3 Dec 2026: the agent listens to the end and cross-checks once, in the read-back (R41)
+- **From four live calls today (prod, Sarvam voice):** dealers speak in pieces with 1–2 s pauses and the agent answered half sentences and got talked over; it asked "एक बार फिर बताएँगे?" up to four times for a figure already said, told one dealer his ₹1200 cement rate was "बहुत ज्यादा" and should be "ढाई सौ से पाँच सौ के बीच" (a judgment and a suggested range), assumed a unit he never said, and hung up on "क्या मज़ाक है?" as if it were abuse. The calls that reached the closing read-back went well: the dealer corrected GST there and the call closed.
+- **Changed:** the agent waits longer before answering (700 ms + 800 ms, was 500 + 400) and says only "जी, बताइए।" to a half sentence; takes every clear answer as said; mid-call asks only a missing unit (as a choice), words it truly didn't catch (once) or which of two figures to write; never judges, compares or names a range (the ranges are gone from the call data); annoyance gets "जी, माफ़ कीजिए।" and the next item; the read-back says back every figure as he said it, even an odd one, and is the one place he confirms or corrects. The online check waits 12 s. An odd rate he confirms is still flagged by code after the call.
+- **Smarter model for the Quote call:** gpt-5.6-luna with reasoning off. Same 11 rehearsed dealers: 8–9 end the way the script asks with every total right, against 5 for gpt-4.1-mini; first words as fast (~0.9 s); no extra cost (inside Bolna's flat rate; the full gpt-4.1 was barely better and billed on top). Haggle, Match and Confirm keep gpt-4.1-mini until rehearsed.
+- **Rehearsal:** three new dealers from today's calls (insists on an odd rate, no units, speaks in pieces), checks for judging words, ranges, a mid-call "सही है?" and repeated asks, a cement-only mode (no सरिया, R35), and the read-back now comes in two short parts (items, then terms).
+- **Deployed:** production (www.callagent.dev) and all 16 Bolna agents synced and read back (Quote on gpt-5.6-luna with reasoning off, temperature 1; every agent on the new turn timing and 12 s online check; no rate range in any prompt). 1,295 unit tests pass. Not yet heard on a live call. Committed locally, not pushed.
 
 ### 2 Dec 2026 (late night): ElevenLabs single-language (R40), dealer numbers after a call (R38), one call gets everything (R39)
 - **ElevenLabs was still silent after the evening fix** (three browser calls at ~22:15: welcome played, 0 ms of replies). The cause was Bolna's, and matches its open issue bolna-ai/bolna#1092: any agent with a multi-language block (ours was switched off, but present) runs a voice pool that reads its voice socket only once; the welcome plays from a saved clip, so the ElevenLabs socket sat idle ~20 s, ElevenLabs closed it, and after the reconnect nothing read the audio. Our agents now have no multi-language block at all (Hindi-only stands, R23). The ElevenLabs sets moved to Turbo v2.5 (Bolna's standard production model) for the welcome's rhythm: on the demo welcome Flash ran the last clause on and paused unevenly; Turbo paused at every comma and longest at the sentence end. Not yet heard on a call.
