@@ -15,6 +15,6 @@ describe("eval:calls sample order", () => {
   });
 
   test("the R37 personas are part of the rehearsal", () => {
-    expect(Object.keys(PERSONAS)).toEqual(expect.arrayContaining(["hold", "unheard", "vulgar", "abusive", "optout"]));
+    expect(Object.keys(PERSONAS)).toEqual(expect.arrayContaining(["hold", "unheard", "vulgar", "abusive", "optout", "insists", "nounit", "pieces"]));
   });
 });

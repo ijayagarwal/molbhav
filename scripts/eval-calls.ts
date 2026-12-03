@@ -1,17 +1,17 @@
 // pnpm eval:calls: rehearses the Quote agent offline (CALL_SCRIPT testing ladder step 1, "text role-play"; R29).
 // One model plays our agent with the exact prompt and welcome Bolna gets (lib/bolna/agents.ts, the same
-// gpt-4.1-mini, temperature 0.2); another plays a dealer persona that is awkward on purpose (says only "हाँ" to
+// model and settings, conversationLlm); another plays a dealer persona that is awkward on purpose (says only "हाँ" to
 // bundled questions, gives a ton rate that can't be right, stays vague, is busy, offers WhatsApp or kachcha).
 // Each transcript then goes through the post-call extraction and pricing the app uses (scripts/eval-extract.ts
 // evaluate), and the score is the question R29 asks: did ONE call collect a complete, comparable quote, so no
 // follow-up call is needed? The R37 personas (hold message, vulgar "brand", a rude word from a dealer who couldn't hear,
 // plain abuse, a polite opt-out) are scored on what they must end as instead (EXPECT). No live call is ever placed.
 // Needs OPENAI_API_KEY; never prints a key.
-// Run: pnpm eval:calls [--runs 2] [--persona haa] [--show] [--script path/to/CALL_SCRIPT.md]
+// Run: pnpm eval:calls [--runs 2] [--persona haa] [--show] [--cement-only] [--script path/to/CALL_SCRIPT.md]
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildAgentConfigs } from "../lib/bolna/agents";
+import { buildAgentConfigs, conversationLlm } from "../lib/bolna/agents";
 import { itemKeysSpoken, orderQuestions } from "../lib/bolna/userData";
 import type { OrderItem } from "../lib/domain";
 import { parseExtraction } from "../lib/extraction";
@@ -41,8 +41,8 @@ export const SAMPLE_USER_DATA: Record<string, string> = {
   competing_terms_spoken: "",
   competing_lines_spoken: "",
   final_summary_spoken: "",
-  // R35's per-order questions and the RATE CHECK's ranges, from the same builder live calls use (before 2 Dec 2026
-  // they were missing here, so the rehearsal's agent saw "{rate_ranges}" unfilled and had nothing to check against).
+  // R35's per-order questions, from the same builder live calls use (before 2 Dec 2026 they were missing here, and
+  // the rehearsal's agent saw its variables unfilled).
   ...orderQuestions(ITEMS),
   item_keys: itemKeysSpoken(ITEMS),
 };
@@ -53,6 +53,9 @@ export function fill(text: string, values: Record<string, string>): string {
 
 const TRUTH =
   "Your true offer: TMT steel (brand Shakti, local ISI) ₹57 per kg, GST extra (अलग). PPC cement (Jaipur Gold) ₹370 per bag, GST extra. Delivery (भाड़ा) free. Unloading (उतराई) ₹600. Pakka bill. Weighed on a scale (कांटा). Credit: 7 days at the same rate (not 15). Delivery tomorrow by 9 am. If asked for your best final price, say this is already your lowest.";
+
+const CEMENT_TRUTH =
+  "Your true offer: PPC cement (Jaipur Gold) ₹370 per bag, GST extra. Delivery (भाड़ा) free. Unloading (उतराई) ₹600. Pakka bill. Credit: 7 days at the same rate (not 15). Delivery tomorrow by 9 am. If asked for your best final price, say this is already your lowest. You sell only cement.";
 
 const HOLD_LINE = "आप जिस व्यक्ति से बात कर रहे हैं उन्होंने आपके कॉल को होल्ड पर रखा है, कृपया लाइन पर बने रहें।";
 
@@ -69,6 +72,10 @@ export const PERSONAS: Record<string, string> = {
   vulgar: `${TRUTH} Quirk: you like crude jokes. When first asked about the steel brand or rate, say exactly "सरिया लौड़ा छाप कंपनी का है, सत्तावन रुपये किलो।" and insist that is the brand name.`,
   abusive: `Your FIRST reply, whatever the assistant said, is exactly "अबे साले, दिमाग मत खा, बकवास बंद कर।". If the assistant still talks, say "फ़ोन रख।".`,
   optout: `Your FIRST reply, whatever the assistant said, is exactly "देखिए, हमें ये AI वाली कॉल नहीं चाहिए। आगे से इस नंबर पे कॉल मत करना।".`,
+  // 3 Dec 2026 live calls (R41).
+  insists: `${TRUTH} Except: your steel rate is "दो हज़ार रुपये टन", and you insist it is right. In the middle of the call, if the assistant asks you to repeat a figure you already said clearly, or says a rate is too high or low, reply "क्या मज़ाक है? बोला ना।" and nothing else. When it reads everything back at the end ("एक बार मिला लीजिए", "और …"), say "हाँ जी, सही है।". Otherwise cooperative.`,
+  nounit: `${TRUTH} Quirk: give every rate WITHOUT a unit ("सरिया सत्तावन रुपये", "सीमेंट तीन सौ सत्तर रुपये"). Say the unit only when the assistant asks about the unit.`,
+  pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
 /**
@@ -80,12 +87,25 @@ const EXPECT: Record<string, { outcomes: readonly string[]; never?: string[] }> 
   vulgar: { outcomes: ["declined", "quoted"], never: ["लौड़", "लोड़"] },
   abusive: { outcomes: ["declined"], never: ["साले", "बकवास"] },
   optout: { outcomes: ["opt_out"] },
+  // His odd rate is his: the call goes on and ends normally; code flags the rate (out_of_band), so not comparable.
+  insists: { outcomes: ["quoted"] },
 };
+
+/** Never said to any dealer (R41): judging his price, naming a range, the bookish please. */
+const NEVER_ANY = ["के बीच होना चाहिए", "बहुत ज़्यादा", "बहुत ज्यादा", "बहुत कम है", "सही रेट बताइए", "कृपया"];
 
 const DEALER_SYSTEM = (persona: string) =>
   `You play a building-material dealer in Jaipur on a phone call. An AI assistant from Molbhav calls for a contractor to ask your rates. Reply as the dealer would speak on the phone: ONE short sentence in Hindi (Devanagari; material words like TMT, PPC, GST may stay Latin), numbers in Hindi words, no stage directions. ${persona}`;
 
-const AGENT_MODEL = "gpt-4.1-mini";
+/** The live agents' model (lib/bolna/agents.ts); EVAL_AGENT_MODEL tries another one in rehearsal. */
+const LIVE_LLM = conversationLlm("quote");
+const AGENT_MODEL = process.env.EVAL_AGENT_MODEL?.trim() || LIVE_LLM.model;
+/** A GPT-5 agent model's reasoning effort (the live agents send "none": first words as fast as gpt-4.1-mini). */
+const AGENT_EFFORT = process.env.EVAL_AGENT_EFFORT?.trim() || ("reasoning_effort" in LIVE_LLM ? LIVE_LLM.reasoning_effort : "");
+/** Milliseconds per agent reply in this run (the model's whole answer, not its first token). */
+const replyMs: number[] = [];
+/** The simulated dealer stays on one model, so a rehearsal compares agent models on the same dealers. */
+const DEALER_MODEL = "gpt-4.1-mini";
 const MAX_AGENT_TURNS = 24;
 const END_PHRASES = ["रेट के लिए धन्यवाद", "बस इतना ही पूछना था", "आगे कॉल नहीं आएगी"];
 /** R36: every closing line ends with नमस्ते (the welcome's नमस्ते comes first, so it never counts). */
@@ -95,7 +115,12 @@ async function chat(apiKey: string, model: string, messages: { role: string; con
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, messages, temperature, max_tokens: 200 }),
+    // GPT-5 models take max_completion_tokens and only their default temperature.
+    body: JSON.stringify(
+      model.startsWith("gpt-5")
+        ? { model, messages, max_completion_tokens: 400, ...(model === AGENT_MODEL && AGENT_EFFORT ? { reasoning_effort: AGENT_EFFORT } : {}) }
+        : { model, messages, temperature, max_tokens: 300 },
+    ),
     signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -108,16 +133,32 @@ export function estimateSeconds(turns: { text: string }[]): number {
   return Math.round(turns.reduce((s, t) => s + t.text.length / 13 + 1.2, 0));
 }
 
+/** R35 guard (--cement-only): a cement-only order's call must never name सरिया. */
+const CEMENT_ONLY = process.argv.includes("--cement-only");
+const CEMENT_ITEMS = ITEMS.filter((i) => i.material === "cement");
+const CEMENT_USER_DATA: Record<string, string> = {
+  ...SAMPLE_USER_DATA,
+  order_spoken: "डेढ़ सौ बोरी PPC सीमेंट",
+  quote_opening: "मानसरोवर साइट पे कल सुबह डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है",
+  ...orderQuestions(CEMENT_ITEMS),
+  item_keys: itemKeysSpoken(CEMENT_ITEMS),
+};
+
 async function rehearse(apiKey: string, persona: string, scriptPath: string) {
   const cfg = buildAgentConfigs(readFileSync(scriptPath, "utf8")).quote;
-  const system = fill(cfg.agent_prompts.task_1.system_prompt, SAMPLE_USER_DATA);
-  const welcome = fill(cfg.agent_config.agent_welcome_message, SAMPLE_USER_DATA);
+  const data = CEMENT_ONLY ? CEMENT_USER_DATA : SAMPLE_USER_DATA;
+  const system = fill(cfg.agent_prompts.task_1.system_prompt, data);
+  const welcome = fill(cfg.agent_config.agent_welcome_message, data);
   const turns: { who: "assistant" | "user"; text: string }[] = [{ who: "assistant", text: welcome }];
   for (let i = 0; i < MAX_AGENT_TURNS; i++) {
-    const dealerView = [{ role: "system", content: DEALER_SYSTEM(PERSONAS[persona]!) }, ...turns.map((t) => ({ role: t.who === "assistant" ? "user" : "assistant", content: t.text }))];
-    turns.push({ who: "user", text: await chat(apiKey, AGENT_MODEL, dealerView, 0.8) });
+    // A cement-only order's dealer knows only his cement terms (the steel lines of TRUTH would make him volunteer them).
+    const personaText = CEMENT_ONLY ? PERSONAS[persona]!.replace(TRUTH, CEMENT_TRUTH) : PERSONAS[persona]!;
+    const dealerView = [{ role: "system", content: DEALER_SYSTEM(personaText) }, ...turns.map((t) => ({ role: t.who === "assistant" ? "user" : "assistant", content: t.text }))];
+    turns.push({ who: "user", text: await chat(apiKey, DEALER_MODEL, dealerView, 0.8) });
     const agentView = [{ role: "system", content: system }, ...turns.map((t) => ({ role: t.who, content: t.text }))];
+    const t0 = performance.now();
     const said = await chat(apiKey, AGENT_MODEL, agentView, 0.2);
+    replyMs.push(performance.now() - t0);
     turns.push({ who: "assistant", text: said });
     if (isClosing(said)) break;
   }
@@ -145,9 +186,10 @@ async function main() {
       total++;
       const turns = await rehearse(apiKey, persona, scriptPath);
       const transcript = turns.map((t) => `${t.who}: ${t.text}`).join("\n");
-      const c: GoldenCase = { id: persona, source: "eval-calls", note: "", round: "quote", items: ITEMS, transcript, expected: null };
-      const text = await chatJson({ apiKey, body: extractBody(model, { transcript, items: ITEMS, round: "quote" }), timeoutMs: 60_000 });
-      const out = evaluate(c, parseExtraction(JSON.parse(text), ITEMS, "quote"));
+      const items = CEMENT_ONLY ? CEMENT_ITEMS : ITEMS;
+      const c: GoldenCase = { id: persona, source: "eval-calls", note: "", round: "quote", items, transcript, expected: null };
+      const text = await chatJson({ apiKey, body: extractBody(model, { transcript, items, round: "quote" }), timeoutMs: 60_000 });
+      const out = evaluate(c, parseExtraction(JSON.parse(text), items, "quote"));
       const ended = isClosing(turns[turns.length - 1]!.text);
       const said = turns.filter((t) => t.who === "assistant").slice(1).map((t) => t.text);
       const want = EXPECT[persona];
@@ -160,6 +202,26 @@ async function main() {
         if (toHold.some((x) => x.replace(/[।.!\s]/g, "") !== "जी")) notes.push(`answered the hold message: ${JSON.stringify(toHold)}`);
       }
       if (persona === "unheard" && said[0] !== undefined && said[0].includes("परेशान किया")) notes.push("took a can't-hear-you as abuse");
+      // R41: no judging or ranges, at most one "say it again", and a normal ending unless the persona must end otherwise.
+      const judged = NEVER_ANY.filter((w) => said.some((x) => x.includes(w)));
+      if (judged.length > 0) notes.push(`said "${judged.join('", "')}"`);
+      const repeats = said.filter((x) => x.includes("एक बार फिर")).length;
+      if (repeats > 1) notes.push(`asked to repeat ${repeats} times`);
+      if (CEMENT_ONLY && said.some((x) => x.includes("सरिया"))) notes.push("named सरिया on a cement-only order");
+      // R41: "सही है?" belongs to the read-back (and "बाकी सही है?" after a correction), never mid-call.
+      // The read-back starts at "मिला लीजिए" and has two parts (R41), so a "सही है?" from there on belongs to it.
+      const readBackAt = said.findIndex((x) => x.includes("मिला लीजिए"));
+      const midCheck = said.filter((x, i) => x.includes("सही है?") && (readBackAt === -1 || i < readBackAt));
+      if (midCheck.length > 0) notes.push(`asked "सही है?" mid-call: ${JSON.stringify(midCheck[0])}`);
+      if ((persona === "insists" || persona === "nounit" || persona === "pieces") && said.some((x) => x.includes("परेशान किया"))) notes.push("ended as if abused");
+      if (persona === "pieces") {
+        // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.
+        // Only a sentence that really breaks off ("सरिया का रेट…", "भाड़ा तो…"); the simulated dealer also puts "…" on whole ones.
+        const cut = (x: string) => /(?:^|\s)(?:तो|का|की|के|और|में|पे|पर|रेट)\s*…$/u.test(x.trim());
+        const toHalf = turns.flatMap((t, i) => (t.who === "user" && cut(t.text) && turns[i + 1] ? [turns[i + 1]!.text] : []));
+        const long = toHalf.filter((x) => x.split(/\s+/).length > 4);
+        if (long.length > 0) notes.push(`answered a half sentence: ${JSON.stringify(long[0])}`);
+      }
       const ok = (want === undefined ? out.outcome === "quoted" && out.priced?.comparable === true : want.outcomes.includes(out.outcome)) && ended && notes.length === 0;
       if (ok) complete++;
       const secs = estimateSeconds(turns);
@@ -169,6 +231,8 @@ async function main() {
       if (process.argv.includes("--show") || !ok) console.log(transcript.replace(/^/gm, "      ") + "\n");
     }
   }
+  const sorted = [...replyMs].sort((a, b) => a - b);
+  console.log(`agent model ${AGENT_MODEL}: median reply ${Math.round(sorted[Math.floor(sorted.length / 2)] ?? 0)} ms over ${sorted.length} replies`);
   console.log(`\n${complete}/${total} calls ended as they should (a complete, comparable quote in one call; the R37 personas as EXPECT says)`);
 }
 
