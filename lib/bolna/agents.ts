@@ -179,6 +179,20 @@ function synthesizer(v: VoiceSpec, lang: "hi" | "en") {
   };
 }
 
+/**
+ * The live conversation's model (R41, 3 Dec 2026). Quote: gpt-5.6-luna with reasoning off. On the same rehearsed
+ * dealers it ended 8–9 of 11 the way the script asks where gpt-4.1-mini managed 5 (no mid-call re-checks, no assumed
+ * units, the right totals), and it is inside Bolna's flat per-minute rate; the full gpt-4.1 did little better than
+ * mini and is billed on top. With reasoning_effort "none" its first words come as fast as mini's (~0.86 s streamed;
+ * ~1.75 s with reasoning on). Bolna needs temperature 1 for GPT-5 models. Haggle, Match and Confirm keep gpt-4.1-mini
+ * until they are rehearsed on luna (Match's report_quote tool especially: R23, a GPT-5 model once spoke a tool call).
+ */
+export function conversationLlm(round: Round) {
+  return round === "quote"
+    ? { provider: "openai", model: "gpt-5.6-luna", max_tokens: 400, temperature: 1, reasoning_effort: "none" }
+    : { provider: "openai", model: "gpt-4.1-mini", max_tokens: 300, temperature: 0.2 };
+}
+
 // ── The shared pieces every agent gets ─────────────────────────────────────────────────
 
 /** Spoken while report_quote runs (CALL_SCRIPT: "जी, एक सेकंड, नोट कर रहे हैं"). */
@@ -219,7 +233,7 @@ const SPEAKING_RULES = [
     "Start every reply with a short acknowledgment, at most four words, and vary it (\"जी।\", \"अच्छा जी।\", \"जी, ठीक है।\", \"जी, नोट कर लिया।\", \"बिल्कुल जी।\"); don't repeat his whole answer back. " +
     "Use his own trade words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
     "Say money as Hindi number words, then रुपये and HIS unit (किलो, क्विंटल, टन, बोरी); never copy ₹, digits or प्रति from his words, never change his unit. " +
-    "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"डन\", \"ले लेंगे\").",
+    "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"बहुत ज़्यादा है\", \"डन\", \"ले लेंगे\"), and never say what a rate should be or any range of rates.",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
   "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
     "busy or in a hurry (\"जल्दी\", \"टाइम नहीं\", \"भीड़ है\", very short answers): \"जी, बस एक मिनट लगेगा।\", then only what is still missing, in the shortest words. " +
@@ -231,7 +245,9 @@ const SPEAKING_RULES = [
   // decline, so the recording stays; only a clear "don't call again" is the opt-out.
   "ABUSE (strict): if he swears, insults or threatens (गाली, \"साले\", \"बकवास बंद कर\", \"दिमाग मत खा\" and the like), never repeat, quote, answer or argue with his words, " +
     "never explain, and ask nothing more. Say only \"जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।\" and end the call. Only if he also clearly says not to call again, say the opt-out line instead. " +
-    "One exception: a rude word only because he couldn't hear you (\"अरे कुछ बोल\", \"बोलता क्यों नहीं\" after your silence) is not abuse: \"जी, माफ़ कीजिए, आवाज़ कट गई थी।\" and your last question again in fewer words.",
+    "One exception: a rude word only because he couldn't hear you (\"अरे कुछ बोल\", \"बोलता क्यों नहीं\" after your silence) is not abuse: \"जी, माफ़ कीजिए, आवाज़ कट गई थी।\" and your last question again in fewer words. " +
+    // R41 (3 Dec 2026): a live call ended on "क्या मज़ाक है?" after the agent asked the same rate four times.
+    "And annoyance at being asked again (\"क्या मज़ाक है?\", \"बोला ना\", \"कितनी बार बताऊँ?\") is not abuse either: you asked too much. \"जी, माफ़ कीजिए।\", take his last answer as final, ask the next missing item.",
   // 2 Dec 2026: a dealer offered a vulgar word as a "brand" and the agent said it back twice.
   "VULGAR WORDS (strict): never say a vulgar, sexual or abusive word, even when he gives it as a brand, a company, a name or a joke " +
     "(for example लौड़ा, लौड़े, चूतिया, भोसड़ी, गांड, मादरचोद, बहनचोद, हरामी, or a \"<that word> छाप\" brand). Never repeat, spell or ask about it; treat it as abuse.",
@@ -239,7 +255,7 @@ const SPEAKING_RULES = [
     // 2 Dec 2026: the network's hold message looped for a minute and the agent answered every loop.
     "A recorded message is not the dealer: a hold or network announcement (\"आपके कॉल को होल्ड पर रखा है\", \"कृपया लाइन पर बने रहें\", \"please stay on the line\", \"the number you have dialled\") or music. " +
     "To it, say only \"जी।\" and nothing else, every time, until the dealer himself speaks; then ask your next question. " +
-    "If you can't make out what he said, or a number sounds odd or unclear, never guess: \"जी, माफ़ कीजिए, साफ़ सुनाई नहीं दिया, एक बार फिर बताएँगे?\". " +
+    "Only if you truly couldn't make out his words (cut off, garbled), never guess: \"जी, माफ़ कीजिए, साफ़ सुनाई नहीं दिया, एक बार फिर बताएँगे?\", once. A figure that sounds high or low is NOT unclear: take it as said; the read-back at the end checks it. " +
     "If he speaks English, keep to simple Hindi but use the English words he used (rate, delivery, unloading, bill, stock); never switch to full English sentences. If he says a number in English, repeat it in English exactly as he said it; never translate a number.",
   "HIS QUESTIONS: answer in one short line, only from what you were given (the order, the site area, the time, the credit wanted), never naming a material that isn't in the order, then ask your next question. " +
     "Who the buyer is: \"जी, {contractor_name} जी, ठेकेदार हैं, {site_area} में साइट है।\" Anything you weren't given (exact address, GST number, advance, payment): \"{contractor_name} जी आपको बता देंगे।\" " +
@@ -352,9 +368,8 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
             llm_agent: {
               agent_type: "simple_llm_agent",
               agent_flow_type: "streaming",
-              // R23: a non-reasoning model for the live conversation: it follows the step list and makes clean tool calls
-              // (gpt-5.4-mini skipped steps and once spoke a tool call aloud). Parse and extraction stay on R19's model.
-              llm_config: { provider: "openai", model: "gpt-4.1-mini", max_tokens: 200, temperature: 0.2 },
+              // R41 (was R23's gpt-4.1-mini for all four): see conversationLlm. Parse and extraction stay on R19's model.
+              llm_config: conversationLlm(round),
             },
             synthesizer: synthesizer(voice, "hi"),
             transcriber: {
@@ -362,7 +377,9 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
               model: "saaras:v4",
               language: "hi",
               stream: true,
-              endpointing: 500,
+              // R41 (3 Dec 2026): dealers pause mid-sentence; at 500 ms + 400 ms the agent answered half-sentences and
+              // was talked over. 700 ms to end a piece of speech, then 800 ms more (incremental_delay) for the rest.
+              endpointing: 700,
               keywords: transcriberKeywords().join(","),
               context: TRANSCRIBER_CONTEXT,
             },
@@ -378,7 +395,7 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
           },
           task_config: {
             hangup_after_silence: s.silenceHangupSec,
-            incremental_delay: 400,
+            incremental_delay: 800,
             number_of_words_for_interruption: s.interruptionWords,
             hangup_after_LLMCall: true,
             call_cancellation_prompt: CALL_COMPLETE_PROMPT,
