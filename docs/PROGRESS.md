@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 3 Dec 2026
+**Last updated:** 4 Dec 2026
 
 ---
 
@@ -102,11 +102,18 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 4 Dec 2026 (night): calls end when they should; "सब कॉल रोकिए" ends a live call (R42)
+- **From tonight's three live calls (prod, 00:02–01:21 IST):** the agent said its goodbye but the call never closed. It repeated "…धन्यवाद, नमस्ते।" seven times in one call until the dealer hung up, and twelve times in another (asking questions again in between) until the 5-minute cut-off. Earlier calls had ended through Bolna's `end_call`, which the model calls itself; on gpt-5.6-luna (R41) it never did. Luna also slipped into Gujarati script twice. "सब कॉल रोकिए" was pressed twice during live calls: both times Bolna refused our stop (HTTP 400, it only cancels queued calls) and the call went on.
+- **Fixed, live on all 16 agents:** every agent is back on gpt-4.1-mini, which hung up in every call that reached its goodbye. The script now says: Hindi in Devanagari only; nothing more after the closing line; "आप सुनते ही नहीं" is annoyance, not abuse (a call had ended on it).
+- **"सब कॉल रोकिए" now ends answered calls:** the Quote and Haggle agents are graph agents (Bolna's only way to act on a live call), with the same script plus one event. The stop sends `order_stopped` to every live call; the agent says "जी, माफ़ कीजिए, ये ऑर्डर अभी रुक गया है, इसलिए अभी रेट नहीं चाहिए। आपके समय के लिए धन्यवाद, नमस्ते।" and hangs up. A call still ringing at the stop gets it once answered. An answered Match call still ends with its own goodbye (graph Match comes after a test).
+- **Verified:** Bolna stored all 16 agents as built (read back); 1,299 unit tests pass, including the whole stop path against a fake Bolna that refuses to stop answered calls like the real one; production deployed (www.callagent.dev). **Not yet verified:** a real call through the graph agent, and the stop event on it.
+- **Mail:** jay@callagent.dev works: the founders added Zoho's mail records at Spaceship after the 3 Dec check.
+
 ### 3 Dec 2026 (night): pushed; callagent.dev moved to Spaceship and checked live
 - **Pushed** the R41 work to `main` (`5d5d5c4`, `9fef88d`, `7340954`). The site already ran exactly this code (deployed at 22:40 IST).
 - **Domain:** the founders moved callagent.dev to Spaceship (registrar and DNS; the registry changed at 23:36 IST). Its records point straight at Vercel and DNSSEC checks out. Checked at ~23:55 IST from this Mac and eleven public resolvers: callagent.dev redirects to www.callagent.dev, which answers 200 from Vercel Mumbai with valid certificates; every page and route answers as expected; home, /app and /privacy render with no console errors at 360 and 1440 px, and the app connects to production Convex.
 - **Right after the move**, resolvers that still remembered name.com's old servers got name.com's parked page instead, or, with DNSSEC, no answer (Jio's did for ~15 minutes, so the site looked down from a Jio connection). That clears as their memory runs out: all should have the new records by ~02:40 IST at the latest.
-- **For the founders:** there are no mail records at Spaceship, so `jay@callagent.dev` (the contact on the site and on /privacy) receives no mail. Add the mail service's records at Spaceship, or tell us another address to show.
+- **Mail:** at ~23:55 IST there were no mail records at Spaceship yet; the founders added Zoho's soon after (4 Dec), and `jay@callagent.dev` receives mail.
 
 ### 3 Dec 2026: the agent listens to the end and cross-checks once, in the read-back (R41)
 - **From four live calls today (prod, Sarvam voice):** dealers speak in pieces with 1–2 s pauses and the agent answered half sentences and got talked over; it asked "एक बार फिर बताएँगे?" up to four times for a figure already said, told one dealer his ₹1200 cement rate was "बहुत ज्यादा" and should be "ढाई सौ से पाँच सौ के बीच" (a judgment and a suggested range), assumed a unit he never said, and hung up on "क्या मज़ाक है?" as if it were abuse. The calls that reached the closing read-back went well: the dealer corrected GST there and the call closed.

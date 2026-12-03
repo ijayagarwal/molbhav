@@ -31,7 +31,7 @@ Other Convex env (names only):
 - Records (verified 3 Dec 2026): apex `A 216.198.79.1`; `www` `CNAME 17411aab5358513a.vercel-dns-017.com` (Vercel's project-specific target). Keep them unproxied: Vercel must see the visitor directly.
 - DNSSEC is on: the registry's DS (key 37697) matches the key Spaceship signs with. If the DNS host ever changes again, update or remove the DS **before** the move, or validating resolvers fail the whole domain.
 - HTTPS: Let's Encrypt certificates issued and renewed by Vercel (valid to 15 Feb 2027 on 3 Dec); `.dev` is HTTPS-only in every browser.
-- No mail records (MX) exist, so `jay@callagent.dev` (the site footer's and /privacy's contact) receives no mail until the founders add them.
+- Mail: Zoho (MX `mx.zoho.in`, `mx2.zoho.in`, `mx3.zoho.in`; SPF `v=spf1 include:zoho.in ~all`), added at Spaceship after the move; `jay@callagent.dev` (the site footer's and /privacy's contact) receives mail.
 
 ## GitHub
 - Repo: https://github.com/ijayagarwal/molbhav (private). CI: `.github/workflows/ci.yml` (typecheck, lint, test) on every push to `main` and every PR.
