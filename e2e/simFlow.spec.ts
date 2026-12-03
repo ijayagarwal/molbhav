@@ -76,5 +76,43 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expect(page.getByRole("button", { name: L("पर्ची भेजिए", "Share the parchi") })).toBeVisible();
   await expectNoHorizontalScroll(page);
 
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/placed-top-${lang}.png` });
+
+  // R43: once placed, every call stays one tap away: the dealer the order went to first, with his confirm call,
+  // then everyone else; the link under the hero jumps there, and each call opens its whole conversation.
+  const calls = page.getByRole("region", { name: L("रिकॉर्डिंग और बातचीत", "Recordings and conversations") });
+  await page.getByRole("link", { name: L("रिकॉर्डिंग और बातचीत सुनिए", "Hear the recordings and conversations") }).click();
+  await expect(calls).toBeInViewport();
+  const chosen = calls.getByRole("listitem").first();
+  await expect(chosen).toContainText(L("अग्रवाल स्टील्स", "Agarwal Steels"));
+  await expect(chosen).toContainText(L("ऑर्डर इन्हें दिया", "Ordered from them"));
+  await expect(chosen).toContainText(L("पक्का करने की कॉल", "Confirm call"));
+  await expect(calls).toContainText(L("फ़ोन नहीं उठाया", "Didn't pick up"));
+  await expect(calls).toContainText(L("डेमो कॉल की रिकॉर्डिंग नहीं होती", "Demo calls have no recording"));
+  const talk = chosen.locator("details").first();
+  await talk.locator("summary").click();
+  await expect(talk).toHaveAttribute("open", "");
+  await expectNoHorizontalScroll(page);
+  // The jump lands the heading below the phone's sticky top bar, not under it.
+  const heading = calls.getByRole("heading", { name: L("रिकॉर्डिंग और बातचीत", "Recordings and conversations") });
+  await expect
+    .poll(
+      () =>
+        heading.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2);
+          return hit !== null && (hit === el || el.contains(hit));
+        }),
+      { message: "the heading is drawn on top, not covered by the sticky top bar", timeout: 5_000 },
+    )
+    .toBe(true);
+  // The desk scrolls inside its column, so these are viewport shots (a full-page shot would show one slice).
+  if (process.env.E2E_SHOTS) {
+    await heading.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/placed-calls-${lang}.png` });
+    await calls.getByRole("listitem").filter({ hasText: L("गुप्ता हार्डवेयर", "Gupta Hardware") }).first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/placed-calls-more-${lang}.png` });
+  }
+
   expect(errors).toEqual([]);
 });

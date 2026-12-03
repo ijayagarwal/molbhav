@@ -75,13 +75,17 @@ export function CallNoteBody({ status, mood, summary, points, placeholder, liste
 
 /**
  * One dealer's calls under the dealer's name, as one card; the calls inside are CallNotes. `contact` sits next to
- * the name: the one-tap call link (DealerCallLink) or a line saying why there is no number (R38).
+ * the name: the one-tap call link (DealerCallLink) or a line saying why there is no number (R38). `badge` sits
+ * under the name: on Placed, the NoteTag saying the order went to this dealer (R43).
  */
-export function CallNoteGroup({ dealer, contact, children }: { dealer: string; contact?: ReactNode; children: ReactNode }) {
+export function CallNoteGroup({ dealer, contact, badge, children }: { dealer: string; contact?: ReactNode; badge?: ReactNode; children: ReactNode }) {
   return (
     <li className="flex flex-col gap-3 rounded-card bg-card p-4 ring-1 ring-rule">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 className="min-w-0 break-words font-display text-title-2">{dealer}</h3>
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <h3 className="min-w-0 break-words font-display text-title-2">{dealer}</h3>
+          {badge ?? null}
+        </div>
         {contact ?? null}
       </div>
       <ol className="flex flex-col">{children}</ol>

@@ -491,6 +491,11 @@ export const en: Record<DictKey, string> = {
   "placed.share": "Share the parchi",
   "placed.deliverBy": "Delivery: {when}",
   "placed.undone": "Order stopped",
+  "placed.callsTitle": "Recordings and conversations",
+  "placed.callsLink": "Hear the recordings and conversations",
+  "placed.callsSub": "The full conversation with every dealer. If anything is disputed later, you can play a dealer their own words. Recordings are deleted 30 days after the call.",
+  "placed.callsSubDemo": "What was said on every demo call. Demo calls have no recording.",
+  "calls.empty": "No call was made for this order.",
 
   "error.pageTitle": "This page couldn't open",
   "error.pageHint": "Something went wrong on our side. Try again, or go home.",
@@ -711,6 +716,8 @@ export const en: Record<DictKey, string> = {
   "notes.mood.irritated": "Seemed irritated",
   "notes.mood.rude": "Rude",
   "notes.mood.abusive": "Used abusive language",
+  "notes.chosen": "Ordered from them",
+  "notes.purged": "The recording and the conversation were deleted 30 days after the call.",
   "rec.loading": "Opening the recording…",
   "rec.error": "The recording didn't play · try again",
 

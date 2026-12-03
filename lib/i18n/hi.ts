@@ -500,6 +500,11 @@ export const hi = {
   "placed.share": "पर्ची भेजिए",
   "placed.deliverBy": "डिलीवरी: {when}",
   "placed.undone": "ऑर्डर रोक दिया",
+  "placed.callsTitle": "रिकॉर्डिंग और बातचीत",
+  "placed.callsLink": "रिकॉर्डिंग और बातचीत सुनिए",
+  "placed.callsSub": "हर dealer से हुई पूरी बातचीत। बाद में कोई बात अटके, तो dealer को उनकी अपनी बात सुना सकते हैं। रिकॉर्डिंग कॉल के 30 दिन बाद मिट जाती है।",
+  "placed.callsSubDemo": "हर डेमो कॉल में क्या बात हुई। डेमो कॉल की रिकॉर्डिंग नहीं होती।",
+  "calls.empty": "इस ऑर्डर के लिए कोई कॉल नहीं हुई।",
 
   // App error page (app/(product)/app/error.tsx); never blames the user (V5).
   "error.pageTitle": "ये पेज नहीं खुल पाया",
@@ -724,6 +729,8 @@ export const hi = {
   "notes.mood.irritated": "नाराज़ लगे",
   "notes.mood.rude": "रूखा बर्ताव",
   "notes.mood.abusive": "गाली-गलौज की",
+  "notes.chosen": "ऑर्डर इन्हें दिया",
+  "notes.purged": "कॉल के 30 दिन बाद रिकॉर्डिंग और बातचीत मिट गई।",
   "rec.loading": "रिकॉर्डिंग खुल रही है…",
   "rec.error": "रिकॉर्डिंग नहीं चल पाई · फिर से चलाइए",
 

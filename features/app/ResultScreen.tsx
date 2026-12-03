@@ -7,44 +7,36 @@
 // (V7) unless the contractor turned that off. Every number comes from lib/result.ts → lib/pricing.ts.
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
-import { CallNote, CallNoteGroup, DealerCallLink } from "@/components/mb/CallNote";
 import { CheckBold, PhoneBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
 import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
-import { mmss } from "@/components/mb/PlayerBar";
 import { Tally } from "@/components/mb/Tally";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { earcons } from "@/lib/client/earcons";
 import { haptics } from "@/lib/client/haptics";
 import { usePrefs } from "@/lib/client/prefs";
-import { noteMood, noteStatus } from "@/lib/callSummary";
 import { DELIVER_BY } from "@/lib/config";
 import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
-import { spacedPhone } from "@/lib/profile";
 import { formatPaise, formatRate } from "@/lib/numbers";
 import { displayRatePerBase, lineBreakdown } from "@/lib/pricing";
 import { resultSummaryText } from "@/lib/readback";
 import { buildResult, type ResultQuote } from "@/lib/result";
-import { parseTurns } from "@/lib/transcript";
 import { ShareSheet } from "@/features/share/ShareSheet";
 import { AppFrame } from "./AppFrame";
+import { CallNotesSection } from "./CallNotesSection";
 import { DecisionSection } from "./DecisionSection";
 import { FollowUpSection } from "./FollowUpSection";
 import { speak } from "@/lib/client/speak";
 import { OrderLoading, OrderMissing } from "./OrderStates";
 import { useOrderScreen } from "./useOrderScreen";
-
-// The recordings of live calls (Phase 8C, B6; DESIGN §12.7 item 5), loaded only when there are some (§20).
-const CallRecording = dynamic(() => import("./CallRecording").then((m) => m.CallRecording));
 
 const SET_ASIDE_NOTICE: Record<"terms_changed" | "declined" | "not_reached", DictKey> = {
   terms_changed: "placed.termsChanged",
@@ -96,17 +88,6 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     const d = data?.dealers.find((x) => x._id === dealerId);
     return d ? (lang === "hi" ? (d.nameHi ?? d.name) : d.name) : "";
   };
-  // R38: next to each dealer's name, the one-tap call link, or why there is no number.
-  const contactLine = (dealerId: string): ReactNode => {
-    const c = contacts?.find((x) => x.dealerId === dealerId);
-    if (c === undefined) return undefined;
-    if (c.kind === "number") {
-      const display = spacedPhone(c.phone);
-      return <DealerCallLink phone={c.phone} display={display} label={t("notes.call")} ariaLabel={t("notes.callAria", { name: nameOf(dealerId), number: display })} />;
-    }
-    return <p className="text-meta text-ink-2">{t(c.kind === "demo" ? "notes.noNumberDemo" : "notes.noNumberOptedOut")}</p>;
-  };
-
   // The winner's ching, haptic and spoken summary, once (DESIGN §9 motion 7, V7).
   const winnerId = view?.winner?._id;
   useEffect(() => {
@@ -184,27 +165,6 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const special = Boolean(s?.regularIsCheapest) || view.onlyOne;
   const regular = view.regular;
   const regularStanding = regular ? view.ranked.find((q) => q.dealerId === regular.dealerId) : undefined;
-
-  // §12.7 item 5: every call of a comparable dealer that has a stored recording (live only: sim has none),
-  // in the table's order, each dealer's calls oldest first. Confirm calls belong to Placed.
-  // R34: every finished call, whatever came of it (a decline, a rude dealer, a dropped line), with its note,
-  // its recording and the conversation. Ranked dealers first, in their order; then everyone else.
-  const rankOf = (dealerId: string) => {
-    const i = view.ranked.findIndex((q) => q.dealerId === dealerId);
-    return i === -1 ? view.ranked.length : i;
-  };
-  const notes = data.calls
-    .map((c) => ({ call: c, status: noteStatus(c) }))
-    .filter((x) => x.status !== null)
-    .sort((a, b) => rankOf(a.call.dealerId) - rankOf(b.call.dealerId) || a.call._creationTime - b.call._creationTime);
-  // One card per dealer with that dealer's calls inside, oldest first (audit, 2 Dec 2026: the name once, not on
-  // every call). The sort above already puts each dealer's calls together, in the table's order.
-  const noteGroups: { dealerId: string; notes: typeof notes }[] = [];
-  for (const n of notes) {
-    const g = noteGroups.find((x) => x.dealerId === n.call.dealerId);
-    if (g) g.notes.push(n);
-    else noteGroups.push({ dealerId: n.call.dealerId, notes: [n] });
-  }
 
   const confirmButton = winner ? (
     <PrimaryButton icon={<CheckBold className="size-6" />} onClick={() => go(winner._id)} disabled={placing !== null} aria-busy={placing === winner._id}>
@@ -347,59 +307,17 @@ export function ResultScreen({ orderId }: { orderId: string }) {
         nameOf={nameOf}
       />
 
-      {notes.length > 0 ? (
-        <section className="flex flex-col gap-2" aria-labelledby="result-notes">
-          <h2 id="result-notes" className="font-display text-title-2">
-            {t("notes.title")}
-          </h2>
-          <p className="text-meta text-ink-2">{t(data.order.mode === "sim" ? "notes.subDemo" : "notes.sub")}</p>
-          <ul className="flex flex-col gap-3">
-            {noteGroups.map((group) => (
-              <CallNoteGroup key={group.dealerId} dealer={nameOf(group.dealerId)} contact={contactLine(group.dealerId)}>
-                {group.notes.map(({ call, status }) => {
-                  const mood = call.summary ? noteMood(call.summary.mood) : null;
-                  const live = call.mode === "live";
-                  return (
-                    <CallNote
-                      key={call._id}
-                      dealer={nameOf(call.dealerId)}
-                      meta={[t(`round.${call.round}` as DictKey), call.durationSec ? mmss(call.durationSec) : null].filter(Boolean).join(" · ")}
-                      status={status ? { label: t(`notes.st.${status.key}` as DictKey), tone: status.tone } : undefined}
-                      mood={mood ? { label: t(`notes.mood.${mood.key}` as DictKey), tone: mood.tone } : undefined}
-                      summary={call.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined}
-                      points={call.summary?.points.map((p) => (lang === "hi" ? p.hi : p.en))}
-                      placeholder={call.summaryState === "pending" ? t("notes.pending") : call.summaryState === "failed" ? t("notes.failed") : undefined}
-                      listen={
-                        call.summary
-                          ? {
-                              label: t("notes.listen"),
-                              onListen: () => {
-                                const sum = call.summary!;
-                                const text = [lang === "hi" ? sum.hi : sum.en, ...sum.points.map((p) => (lang === "hi" ? p.hi : p.en))].join(" । ");
-                                speak(text, lang);
-                              },
-                            }
-                          : undefined
-                      }
-                      recording={
-                        live && call.hasRecording ? (
-                          <CallRecording callId={call._id} variant="row" durationS={call.durationSec} title={nameOf(call.dealerId)} meta={t(`round.${call.round}` as DictKey)} />
-                        ) : live && call.transcript ? (
-                          // Say why there is no player: an opt-out deletes the dealer's recordings (R15), the words stay (R36).
-                          // Demo calls have none at all; the section's sub-line says so once (notes.subDemo).
-                          <p className="text-meta text-ink-2">{t(call.outcome === "opted_out" ? "notes.recOptedOut" : "notes.recPending")}</p>
-                        ) : undefined
-                      }
-                      transcript={call.transcript ? parseTurns(call.transcript).map((x) => ({ speaker: x.speaker, text: x.text })) : undefined}
-                      labels={{ showTalk: t("notes.showTalk"), agent: t("call.agent"), dealer: t("call.dealer") }}
-                    />
-                  );
-                })}
-              </CallNoteGroup>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {/* §12.7 item 5, R34: every finished call, whatever came of it, with its note, its recording and the
+          conversation; ranked dealers first, in the table's order, then everyone else (CallNotesSection). */}
+      <CallNotesSection
+        id="result-notes"
+        heading={t("notes.title")}
+        sub={t(data.order.mode === "sim" ? "notes.subDemo" : "notes.sub")}
+        calls={data.calls}
+        dealers={data.dealers}
+        contacts={contacts}
+        dealerOrder={view.ranked.map((q) => q.dealerId)}
+      />
 
       {confirmButton ? <DeskActionBar>{confirmButton}</DeskActionBar> : null}
       <ShareSheet orderId={order._id} open={sharing} onClose={() => setSharing(false)} />

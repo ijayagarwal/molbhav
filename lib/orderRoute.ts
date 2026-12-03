@@ -2,7 +2,7 @@
 import type { DictKey } from "./i18n/getDict";
 
 export type OrderStatus = "draft" | "confirmed" | "sweeping" | "haggling" | "matching" | "ready" | "placing" | "placed" | "cancelled" | "failed";
-export type OrderScreen = "confirm" | "dealers" | "sweep" | "result" | "placed" | null;
+export type OrderScreen = "confirm" | "dealers" | "sweep" | "result" | "placed" | "calls" | null;
 
 export function screenFor(status: OrderStatus): OrderScreen {
   switch (status) {
@@ -19,6 +19,10 @@ export function screenFor(status: OrderStatus): OrderScreen {
     case "placing":
     case "placed":
       return "placed";
+    // R43: a closed order still shows what was said on its calls (recordings for 30 days, B6).
+    case "cancelled":
+    case "failed":
+      return "calls";
     default:
       return null;
   }

@@ -313,6 +313,10 @@ Primary "{dealer} को confirm कीजिए" (by tap or voice; see §13 voi
 Placing the order is the one irreversible action, so it has an undo window before the confirm call dials (`UNDO_WINDOW_SEC`: 120 s normally, 5 s in demo pace).
 1. **Confirming:** "dealer से पक्का कर रहे हैं" with a countdown and a large "रद्द करना है?" (cancel) button. Then the confirm call runs, shown as a single DealerRow.
 2. **Placed:** big hara check, "ऑर्डर पक्का", dealer confirmation recording link, delivery time, "Parchi share kijiye".
+3. **Recordings and conversations (R43):** below the share and home buttons, "रिकॉर्डिंग और बातचीत": every finished call of the order, one card per dealer (the same `CallNoteGroup`/`CallNote` as Result's "हर कॉल का हाल"): how each call ended, the note, the recording (live calls; 30 days) and "पूरी बातचीत पढ़िए". The dealer the order went to comes first with a hara `NoteTag` "ऑर्डर इन्हें दिया" and his confirm call last in his card; then the ranked dealers, then the rest. The "dealer confirmation recording link" of item 2 is a neel text link under the hero, "रिकॉर्डिंग और बातचीत सुनिए" (56 px tall), that jumps to this section; the section keeps an 80 px scroll margin so the phone's sticky top bar never covers its heading. Sub-line: what the section is for (playing a dealer his own words later) and the 30-day deletion; in demo mode, that demo calls have no recording. Recordings are never offered as a download: they are deleted 30 days after the call, as every call tells the dealer.
+
+### 12.10 A closed order's calls (`/app/order/[id]/calls`, R43)
+A cancelled or failed order opens a read-only screen instead of sending its link home: the order's items as the title (the phone's top bar; a title-1 heading on the desk), its status ("रद्द", "नहीं हो पाया") as a label, then the same "रिकॉर्डिंग और बातचीत" section (ranked dealers first) and "होम पे जाइए". Empty state: "इस ऑर्डर के लिए कोई कॉल नहीं हुई।" in a card (a draft replaced before any call).
 
 ### 12.9 Presenter view (desktop, `/present`)
 Left: the real app in an iframe (`/app?embed=1`, demo contractor, sim) inside a simple device frame. Right: the pipeline strip (Mic → STT → Samjha → Calls → Rates → Molbhav → Match → Result), lighting up from that session's order state; the event log (Plex Mono, newest first); stats (time to first quote, saving vs his dealer's first rate, live call cost for admins); and "Reset demo" (admin, demo rows only).
@@ -450,6 +454,13 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `result.setAsideDeclined` | Dealer ने मना किया · अगला सबसे सस्ता देखिए | The dealer said no · see the next cheapest |
 | `result.setAsideNotReached` | Dealer से बात नहीं हो पाई · अगला सबसे सस्ता देखिए | Couldn't reach the dealer · see the next cheapest |
 | `placed.chooseAnother` | अगला सबसे सस्ता देखिए | See the next cheapest |
+| `placed.callsTitle` | रिकॉर्डिंग और बातचीत | Recordings and conversations |
+| `placed.callsLink` | रिकॉर्डिंग और बातचीत सुनिए | Hear the recordings and conversations |
+| `placed.callsSub` | हर dealer से हुई पूरी बातचीत। बाद में कोई बात अटके, तो dealer को उनकी अपनी बात सुना सकते हैं। रिकॉर्डिंग कॉल के 30 दिन बाद मिट जाती है। | The full conversation with every dealer. If anything is disputed later, you can play a dealer their own words. Recordings are deleted 30 days after the call. |
+| `placed.callsSubDemo` | हर डेमो कॉल में क्या बात हुई। डेमो कॉल की रिकॉर्डिंग नहीं होती। | What was said on every demo call. Demo calls have no recording. |
+| `notes.chosen` | ऑर्डर इन्हें दिया | Ordered from them |
+| `notes.purged` | कॉल के 30 दिन बाद रिकॉर्डिंग और बातचीत मिट गई। | The recording and the conversation were deleted 30 days after the call. |
+| `calls.empty` | इस ऑर्डर के लिए कोई कॉल नहीं हुई। | No call was made for this order. |
 | `result.placeFailed` | ऑर्डर नहीं हो पाया · फिर से कोशिश कीजिए | Couldn't place this order · please try again |
 | `error.pageTitle` | ये पेज नहीं खुल पाया | This page couldn't open |
 | `error.pageHint` | हमारी तरफ़ से कुछ गड़बड़ हुई। फिर से कोशिश कीजिए, या होम पे जाइए। | Something went wrong on our side. Try again, or go home. |

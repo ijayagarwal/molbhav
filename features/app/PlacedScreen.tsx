@@ -6,12 +6,15 @@
 // check, "ऑर्डर पक्का", the parchi and share. A confirm call that doesn't connect: "dealer से बात नहीं हो
 // पाई" with one retry (R15) and "अगला सबसे सस्ता देखिए". If the dealer changes terms or says no, the order goes
 // back to Result with the runner-up (the engine sets that offer aside).
+// Once placed (R43): "रिकॉर्डिंग और बातचीत", every call of the order, one card per dealer, the dealer the order
+// went to first with his confirm call, so the contractor can play a dealer his own words later; a link under the
+// hero jumps there. Before R43 a placed order had no way back to its calls (Result redirects here).
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DealerRow } from "@/components/mb/DealerRow";
-import { CheckBold, ReplayBold, XBold } from "@/components/mb/icons";
+import { CheckBold, ReplayBold, SpeakerHighBold, XBold } from "@/components/mb/icons";
 import { Parchi } from "@/components/mb/Parchi";
 import { api } from "@/convex/_generated/api";
 import { ShareSheet } from "@/features/share/ShareSheet";
@@ -21,6 +24,7 @@ import type { DeliverBy } from "@/lib/domain";
 import { useT } from "@/lib/i18n/useT";
 import { initials } from "@/lib/initials";
 import { AppFrame } from "./AppFrame";
+import { CallNotesSection } from "./CallNotesSection";
 import { OrderLoading, OrderMissing } from "./OrderStates";
 import { useNow } from "./useNow";
 import { useOrderScreen } from "./useOrderScreen";
@@ -30,6 +34,8 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
   const router = useRouter();
   const order = useOrderScreen(orderId, "placed");
   const data = useQuery(api.board.get, order ? { orderId: order._id } : "skip");
+  // R38: each real dealer this order's calls reached, with his number (owner only), for the calls section.
+  const contacts = useQuery(api.contacts.dealerContacts, order?.status === "placed" ? { orderId: order._id } : "skip");
   const undo = useMutation(api.placing.undoPlace);
   const retry = useMutation(api.placing.retryConfirm);
   const chooseAnother = useMutation(api.placing.chooseAnother);
@@ -107,6 +113,10 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
           <h1 className="font-display text-title-1 text-hara">{t("placed.title")}</h1>
           <p className="text-body">{dealerName}</p>
           {when ? <p className="text-body text-ink-2">{t("placed.deliverBy", { when })}</p> : null}
+          <a href="#placed-calls" className="inline-flex min-h-14 items-center gap-2 px-2 text-label text-neel touch-manipulation">
+            <SpeakerHighBold aria-hidden="true" className="size-5" />
+            {t("placed.callsLink")}
+          </a>
         </section>
       ) : (
         <section className="flex flex-col gap-3" aria-live="polite">
@@ -193,6 +203,19 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
           <SecondaryButton onClick={() => router.push("/app")}>{t("order.home")}</SecondaryButton>
           <ShareSheet orderId={order._id} open={sharing} onClose={() => setSharing(false)} />
         </div>
+      ) : null}
+
+      {placed ? (
+        <CallNotesSection
+          id="placed-calls"
+          heading={t("placed.callsTitle")}
+          sub={t(data.order.mode === "sim" ? "placed.callsSubDemo" : "placed.callsSub")}
+          calls={data.calls}
+          dealers={data.dealers}
+          contacts={contacts}
+          dealerOrder={[...(dealer ? [dealer._id] : []), ...(data.order.ranking ?? []).flatMap((qid) => data.quotes.filter((q) => q._id === qid).map((q) => q.dealerId as string))]}
+          chosenDealerId={dealer?._id}
+        />
       ) : null}
     </AppFrame>
   );
