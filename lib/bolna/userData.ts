@@ -171,13 +171,17 @@ export function orderQuestions(items: readonly OrderItem[]): OrderQuestions {
 
 /**
  * `quote_opening`: what the Quote agent's welcome says after the disclosure sentence, without the closing "?"
- * (the welcome template in CALL_SCRIPT.md adds it). A normal quote call names the site, the time and the order
- * and asks for stock, exactly as the welcome always did; a follow-up (R28) says only that a few things were
- * left from the last call.
+ * (the welcome template in CALL_SCRIPT.md adds it). A normal quote call says only why it calls: the site and the
+ * materials, and asks whether he can talk (R44, 4 Dec 2026: the whole order in the opening made it 15 seconds
+ * long, the dealer talked over it and asked three times what was needed); the agent says the order in its first
+ * reply, once he is listening. A follow-up (R28) says only that a few things were left from the last call.
  */
-export function quoteOpening(w: { siteAreaHi: string; deliverSpoken: string; orderSpoken: string; items: readonly OrderItem[] }, followUp: boolean): string {
+export function quoteOpening(w: { siteAreaHi: string; items: readonly OrderItem[] }, followUp: boolean): string {
   if (followUp) return followUpOpening(w.items);
-  return `${join([`${w.siteAreaHi} साइट पे`, w.deliverSpoken, w.orderSpoken], " ")} चाहिए, स्टॉक में है`;
+  const steel = w.items.some((i) => i.material === "tmt_steel");
+  const cement = w.items.some((i) => i.material === "cement");
+  const materials = steel && cement ? "सरिया और सीमेंट" : steel ? "सरिया" : cement ? "सीमेंट" : "माल";
+  return `${w.siteAreaHi} साइट के लिए ${materials} का रेट चाहिए था, अभी दो मिनट बात हो सकती है`;
 }
 
 export interface UserDataInput {
@@ -234,7 +238,7 @@ export function buildUserData(i: UserDataInput): UserData {
     site_area: i.siteAreaHi,
     deliver_by: deliverSpoken,
     order_spoken: orderSpoken,
-    quote_opening: i.round === "quote" ? quoteOpening({ siteAreaHi: i.siteAreaHi, deliverSpoken, orderSpoken, items: i.items }, followUp) : "",
+    quote_opening: i.round === "quote" ? quoteOpening({ siteAreaHi: i.siteAreaHi, items: i.items }, followUp) : "",
     is_followup: followUp ? "हाँ" : "",
     followup_ask: followUp ? followUpSpoken(i.followUp!.gaps, i.items, "hi") : "",
     item_keys: itemKeysSpoken(i.items),

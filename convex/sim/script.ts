@@ -174,8 +174,7 @@ function quoteQA(f: QuoteFacts, ctx: ScriptContext, opts: { askStock: boolean })
   for (const [i, l] of f.lines.filter((x) => x.inStock !== "no").entries()) {
     if (i > 0) out.push({ speaker: "agent", text: `और ${MATERIAL_HI[materialOf(ctx.items, l.orderItemId)]} का?` });
     out.push(mark({ speaker: "dealer", text: dealerRateLine(l, ctx.items) }, l.gstMode === "unknown" ? ["rate"] : ["rate", "gst"]));
-    out.push({ speaker: "agent", text: `मतलब ${rateSpoken(l)}, सही?` });
-    out.push({ speaker: "dealer", text: "हाँ जी।" });
+    // No "मतलब …, सही?" after each rate: since R41 every figure is cross-checked once, in the read-back.
   }
   out.push({ speaker: "agent", text: "पक्के बिल पे, GST मिलाके, साइट पे उतार के, सब मिलाके कितना होगा?" });
   const termSlots: Slot[] = [];
@@ -377,7 +376,13 @@ export function buildScript(out: PersonaOutcome, ctx: ScriptContext): SimScript 
   if (ctx.followUp !== undefined) return { answered: true, lines: followUpScript(out, ctx, ctx.followUp.gaps) };
 
   const lines: ScriptLine[] = [{ speaker: "agent", text: welcome(ctx.round, w) }];
+  // R44: the Quote welcome only says why it calls; the agent's first reply says the order and asks the stock.
+  const orderFirst = (): ScriptLine[] => [
+    { speaker: "dealer", text: "हाँ जी, बोलिए।" },
+    { speaker: "agent", text: `जी, ${join([w.deliverSpoken, `${w.siteAreaHi} साइट पे`, w.orderSpoken], " ")} चाहिए। पूरा माल मिल जाएगा?` },
+  ];
   if (out.kind === "declined") {
+    if (ctx.round === "quote" && out.reason === "no_stock") lines.push(...orderFirst());
     lines.push({ speaker: "dealer", text: out.reason === "no_stock" ? "अभी स्टील नहीं है जी।" : "अभी नहीं हो पाएगा जी।" });
     lines.push({ speaker: "agent", text: "जी, धन्यवाद।" });
     return { answered: true, lines };
@@ -411,6 +416,7 @@ export function buildScript(out: PersonaOutcome, ctx: ScriptContext): SimScript 
   // quoted
   const f = out.facts;
   if (ctx.round === "quote") {
+    lines.push(...orderFirst());
     lines.push(...quoteQA(f, ctx, { askStock: false }));
     lines.push({ speaker: "agent", text: "रेट के लिए धन्यवाद जी।" });
     return { answered: true, lines };

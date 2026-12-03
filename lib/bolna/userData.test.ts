@@ -116,9 +116,13 @@ describe("buildUserData (CALL_SCRIPT variables, S3)", () => {
     expect(itemKeysSpoken([ITEMS[0], { ...ITEMS[0], id: "steel_2", diameterMm: 16 }])).toBe("steel = बारह mm सरिया, steel_2 = सोलह mm सरिया");
   });
 
-  test("R28: a normal quote call opens as always; a follow-up asks only its gaps", () => {
+  test("R28, R44: a normal quote call opens with only why it calls; a follow-up asks only its gaps", () => {
     const normal = buildUserData(BASE);
-    expect(normal.quote_opening).toBe(`मानसरोवर साइट पे कल सुबह ${normal.order_spoken} चाहिए, स्टॉक में है`);
+    // R44: the site and the materials, and whether he can talk; never the quantities (they come in the first reply).
+    expect(normal.quote_opening).toBe("मानसरोवर साइट के लिए सरिया और सीमेंट का रेट चाहिए था, अभी दो मिनट बात हो सकती है");
+    expect(normal.quote_opening).not.toContain(normal.order_spoken);
+    expect(buildUserData({ ...BASE, items: ITEMS.filter((i) => i.material === "cement") }).quote_opening).toBe("मानसरोवर साइट के लिए सीमेंट का रेट चाहिए था, अभी दो मिनट बात हो सकती है");
+    expect(buildUserData({ ...BASE, items: ITEMS.filter((i) => i.material === "tmt_steel") }).quote_opening).toBe("मानसरोवर साइट के लिए सरिया का रेट चाहिए था, अभी दो मिनट बात हो सकती है");
     expect(normal.is_followup).toBe("");
     expect(normal.followup_ask).toBe("");
     const gaps = [

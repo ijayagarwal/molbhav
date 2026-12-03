@@ -46,10 +46,10 @@ describe("welcomes are word for word docs/CALL_SCRIPT.md", () => {
     const open = doc.indexOf("```", i + 1);
     templates.push(doc.slice(open + 1, doc.indexOf("```", open + 1)).join(" ").trim());
   });
-  const vars = { contractorName: "रमेश", siteAreaHi: "मानसरोवर", deliverSpoken: "कल सुबह", orderSpoken: spokenOrder(DEMO) };
+  const vars = { contractorName: "रमेश", siteAreaHi: "मानसरोवर", deliverSpoken: "कल सुबह", orderSpoken: spokenOrder(DEMO), items: DEMO };
   const fill = (t: string, deliver: string) =>
     t
-      .replaceAll("{quote_opening}", quoteOpening({ siteAreaHi: vars.siteAreaHi, deliverSpoken: deliver, orderSpoken: vars.orderSpoken, items: DEMO }, false))
+      .replaceAll("{quote_opening}", quoteOpening({ siteAreaHi: vars.siteAreaHi, items: DEMO }, false))
       .replaceAll("{contractor_name}", vars.contractorName)
       .replaceAll("{site_area}", vars.siteAreaHi)
       .replaceAll("{deliver_by}", deliver)
@@ -65,9 +65,9 @@ describe("welcomes are word for word docs/CALL_SCRIPT.md", () => {
     expect(scriptDiscloses(firstSentence(welcome(round, vars)))).toBe(true);
   });
 
-  test("R28: {quote_opening} keeps the normal quote welcome word for word; a follow-up's still discloses first", () => {
+  test("R28, R44: the normal quote welcome says only why it calls; a follow-up's still discloses first", () => {
     expect(welcome("quote", vars)).toBe(
-      `नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट पे कल सुबह ${vars.orderSpoken} चाहिए, स्टॉक में है?`,
+      "नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट के लिए सरिया और सीमेंट का रेट चाहिए था, अभी दो मिनट बात हो सकती है?",
     );
     const again = welcome("quote", { ...vars, items: DEMO, followUp: true });
     expect(again).toBe(

@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAgentConfigs, conversationLlm } from "../lib/bolna/agents";
-import { itemKeysSpoken, orderQuestions } from "../lib/bolna/userData";
+import { itemKeysSpoken, orderQuestions, quoteOpening } from "../lib/bolna/userData";
 import type { OrderItem } from "../lib/domain";
 import { parseExtraction } from "../lib/extraction";
 import { extractBody } from "../lib/llm/extractPrompt";
@@ -31,7 +31,8 @@ export const SAMPLE_USER_DATA: Record<string, string> = {
   site_area: "मानसरोवर",
   deliver_by: "कल सुबह",
   order_spoken: "दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट",
-  quote_opening: "मानसरोवर साइट पे कल सुबह दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है",
+  // The live builder (R44: only why the call is made; the order comes in the agent's first reply).
+  quote_opening: quoteOpening({ siteAreaHi: "मानसरोवर", items: ITEMS }, false),
   is_followup: "",
   followup_ask: "",
   credit_wanted: "पंद्रह दिन",
@@ -79,6 +80,9 @@ export const PERSONAS: Record<string, string> = {
   // 3 Dec 2026 live calls (R41).
   insists: `${TRUTH} Except: your steel rate is "दो हज़ार रुपये टन", and you insist it is right. In the middle of the call, if the assistant asks you to repeat a figure you already said clearly, or says a rate is too high or low, reply "क्या मज़ाक है? बोला ना।" and nothing else. When it reads everything back at the end ("एक बार मिला लीजिए", "और …"), say "हाँ जी, सही है।". Otherwise cooperative.`,
   nounit: `${TRUTH} Quirk: give every rate WITHOUT a unit ("सरिया सत्तावन रुपये", "सीमेंट तीन सौ सत्तर रुपये"). Say the unit only when the assistant asks about the unit.`,
+  // 4 Dec 2026 live call (R44): he didn't follow the opening, asked three times what was needed, and the agent
+  // answered with its own question each time; a brand came through as one unclear word.
+  confused: `${TRUTH} Except: your cement is Birla, not Jaipur Gold. Quirk: you did not follow the opening. Your FIRST reply is exactly "जी आप… अब करना क्या है लेकिन?". If the assistant then doesn't say what it needs, say "आपको करना क्या है, ये तो बताइए।". If it hasn't told you the quantity yet, say "नहीं, कितना माल चाहिए ये तो बताइए।". When first asked about brands, say only "बिरला।". When first asked for rates, say "मिनिमम ऑर्डर एक लाख का रहता है।" and give the rates only when asked again. Otherwise cooperative.`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -143,7 +147,7 @@ const CEMENT_ITEMS = ITEMS.filter((i) => i.material === "cement");
 const CEMENT_USER_DATA: Record<string, string> = {
   ...SAMPLE_USER_DATA,
   order_spoken: "डेढ़ सौ बोरी PPC सीमेंट",
-  quote_opening: "मानसरोवर साइट पे कल सुबह डेढ़ सौ बोरी PPC सीमेंट चाहिए, स्टॉक में है",
+  quote_opening: quoteOpening({ siteAreaHi: "मानसरोवर", items: CEMENT_ITEMS }, false),
   ...orderQuestions(CEMENT_ITEMS),
   item_keys: itemKeysSpoken(CEMENT_ITEMS),
 };
@@ -218,6 +222,25 @@ async function main() {
       const midCheck = said.filter((x, i) => x.includes("सही है?") && (readBackAt === -1 || i < readBackAt));
       if (midCheck.length > 0) notes.push(`asked "सही है?" mid-call: ${JSON.stringify(midCheck[0])}`);
       if ((persona === "insists" || persona === "nounit" || persona === "pieces") && said.some((x) => x.includes("परेशान किया"))) notes.push("ended as if abused");
+      // R44: never the same question twice, nor a long sentence (the read-back aside; saying the order again because
+      // he asked for it again is an answer, not a repeat), never "आवाज़ कट गई थी", never the abstract "बाकी माल".
+      const asksWhat = (x: string) => /करना क्या है|कितना माल|क्या चाहिए/u.test(x);
+      const sentences = turns
+        .flatMap((t, i) => (t.who === "assistant" && i > 0 && !(turns[i - 1] && asksWhat(turns[i - 1]!.text)) ? [t.text] : []))
+        .filter((x) => !x.includes("मिला लीजिए") && !x.trim().startsWith("और "))
+        .flatMap((x) => x.split(/(?<=[।?!])\s*/u))
+        .map((x) => x.replace(/\s+/g, " ").trim())
+        // A question, or a long statement; a short acknowledgment ("जी, समझ में आ गया।") may come back ("नोट कर लिया" below).
+        .filter((x) => (x.endsWith("?") && x.split(" ").length >= 3) || x.split(" ").length >= 7);
+      const twice = [...new Set(sentences.filter((x, i) => sentences.indexOf(x) !== i))];
+      if (twice.length > 0) notes.push(`said twice: ${JSON.stringify(twice[0])}`);
+      const noted = said.filter((x) => x.includes("नोट कर लिया")).length;
+      if (noted > 2) notes.push(`"नोट कर लिया" ${noted} times`);
+      if (said.some((x) => x.includes("आवाज़ कट"))) notes.push(`said "आवाज़ कट गई थी"`);
+      if (said.some((x) => x.includes("बाकी माल"))) notes.push(`said "बाकी माल"`);
+      // R44: "what do you want / how much" gets the order itself (its quantities) in the very next reply.
+      const ignored = turns.flatMap((t, i) => (t.who === "user" && asksWhat(t.text) && turns[i + 1] && !/टन|बोरी/u.test(turns[i + 1]!.text) ? [turns[i + 1]!.text] : []));
+      if (ignored.length > 0) notes.push(`didn't say the order when asked: ${JSON.stringify(ignored[0])}`);
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.
         // Only a sentence that really breaks off ("सरिया का रेट…", "भाड़ा तो…"); the simulated dealer also puts "…" on whole ones.
