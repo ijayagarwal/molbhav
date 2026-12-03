@@ -11,7 +11,7 @@ import { LiveDot, SectionHead, Waveform } from "@/features/marketing/LandingBits
 import { SiteFooter, SiteHeader } from "@/features/marketing/SiteChrome";
 import { WaitlistForm } from "@/features/marketing/WaitlistForm";
 import { WhatsAppLink } from "@/features/marketing/WhatsAppLink";
-import { TEAM_MEMBERS, contactEmails, contactPhone, whatsappDigits } from "@/features/marketing/contact";
+import { TEAM_MEMBERS, contactEmails, contactPhone, whatsappDigits, whatsappDisplay, whatsappLink } from "@/features/marketing/contact";
 import { format } from "@/lib/i18n/format";
 import { formatPaise, formatRate } from "@/lib/numbers";
 import { getServerDict } from "@/lib/i18n/server";
@@ -40,6 +40,26 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WRAP = "mx-auto w-full max-w-[1200px] px-4 lg:px-8";
+
+/**
+ * The live-call demo offer (the founders, 4 Dec 2026): the sentence with the founder's WhatsApp number in it as a
+ * click-to-chat link. Renders nothing without a number.
+ */
+function DemoNote({ template, message, className }: { template: string; message: string; className: string }) {
+  const href = whatsappLink(message);
+  const number = whatsappDisplay();
+  if (href === null || number === null) return null;
+  const [before, after = ""] = template.split("{number}");
+  return (
+    <p className={className}>
+      {before}
+      <a href={href} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap font-mono font-semibold underline underline-offset-4">
+        {number}
+      </a>
+      {after}
+    </p>
+  );
+}
 
 export default async function LandingPage({ searchParams }: PageProps<"/">) {
   const { lang, t } = await getServerDict();
@@ -109,8 +129,9 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
                   <Waveform live={false} className="text-ink" />
                   {t["landing.navHear"]}
                 </a>
-                <WhatsAppLink text={t["landing.whatsappText"]} label={t["landing.whatsapp"]} variant="secondary" />
+                <WhatsAppLink text={t["landing.demoWhatsappText"]} label={t["landing.demoWhatsapp"]} variant="secondary" />
               </div>
+              <DemoNote template={t["landing.liveDemoNote"]} message={t["landing.demoWhatsappText"]} className="max-w-[60ch] text-body text-ink" />
               <ul className="flex flex-wrap gap-x-5 gap-y-2">
                 {[t["landing.trust1"], t["landing.trust2"], t["landing.trust3"]].map((x) => (
                   <li key={x} className="flex items-center gap-2 text-label text-ink-2">
@@ -427,7 +448,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
               {hasWhatsApp ? (
                 <div className="flex flex-col gap-3">
-                  <WhatsAppLink text={t["landing.whatsappText"]} label={t["waitlist.whatsapp"]} variant="secondary" />
+                  <DemoNote template={t["landing.liveDemoNote"]} message={t["landing.demoWhatsappText"]} className="max-w-[52ch] text-body" />
+                  <WhatsAppLink text={t["landing.demoWhatsappText"]} label={t["landing.demoWhatsapp"]} variant="secondary" className="w-fit" />
                   <span className="text-label">{t["waitlist.orForm"]}</span>
                 </div>
               ) : null}
@@ -443,18 +465,19 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
       <SiteFooter t={t} linkedin />
 
-      {/* Phones: the demo and a call to the team stay one tap away while scrolling (R30). */}
+      {/* Phones: the demo, a call and WhatsApp to the team stay one tap away while scrolling (R30, 4 Dec 2026). */}
       <nav aria-label={t["landing.callUs"]} className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-rule bg-paper px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         <Link href="/try" className="press-paint inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-card border-2 border-ink bg-haldi px-3 text-label shadow-paint">
           <MicBold aria-hidden="true" className="size-5" />
           {t["landing.stickyDemo"]}
         </Link>
+        {/* Call and WhatsApp (a live-call demo, 4 Dec 2026) as 56 px icons, so "डेमो चलाइए" keeps its one line at 360 px. */}
         {phone !== null ? (
-          <a href={phone.href} className="inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-3 text-label">
+          <a href={phone.href} aria-label={t["landing.stickyCall"]} className="inline-flex size-14 shrink-0 items-center justify-center rounded-card border-[1.5px] border-ink bg-card text-ink">
             <PhoneBold aria-hidden="true" className="size-5" />
-            {t["landing.stickyCall"]}
           </a>
         ) : null}
+        <WhatsAppLink text={t["landing.demoWhatsappText"]} label={t["landing.demoWhatsapp"]} variant="icon" className="shrink-0" />
       </nav>
     </div>
   );

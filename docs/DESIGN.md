@@ -559,6 +559,9 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `landing.navDealers` | Dealers के लिए | For dealers |
 | `landing.whatsapp` | WhatsApp पे बात कीजिए | Chat on WhatsApp |
 | `landing.whatsappText` | नमस्ते, मोलभाव के बारे में जानना है। | Hi, I'd like to know about Molbhav. |
+| `landing.demoWhatsapp` | लाइव कॉल का डेमो: WhatsApp | Live call demo on WhatsApp |
+| `landing.demoWhatsappText` | नमस्ते, मुझे मोलभाव की लाइव AI कॉल का डेमो देखना है। | Hi, I'd like a demo of Molbhav's live AI call. |
+| `landing.liveDemoNote` | लाइव AI कॉल खुद सुनकर देखनी है? WhatsApp पे {number} पर मैसेज कीजिए, हम खुशी से आपको डेमो देंगे। | Want to experience a live AI call? Message us on WhatsApp at {number} and we'll gladly give you a demo. |
 | `landing.dealersTitle` | Dealers के लिए: असली ऑर्डर, असली quantity | For dealers: real orders, real quantities |
 | `landing.dealersBody` | हर कॉल के पीछे असली ठेकेदार का असली ऑर्डर और साइट होती है। छोटी कॉल, काम के समय में। अपनी दुकान जोड़िए, हमारी टीम आपसे बात करेगी। | Behind every call is a real contractor with a real order and a real site. Short calls, during working hours. Add your shop and our team will talk to you. |
 | `landing.dealersCta` | अपनी दुकान जोड़िए | Add your shop |
@@ -609,7 +612,7 @@ Always the respectful "aap" form; no gendered first-person verbs; the app speaks
 | `dealer.areaPick` | इलाका चुनिए | Choose an area |
 | `dealer.materials` | क्या बेचते हैं? | What do you sell? |
 | `dealer.notice` | हम दुकान का नाम, इलाका, सामान और नंबर रखेंगे। आपका नंबर किसी ठेकेदार को नहीं दिखाते। कभी भी कहिए, हम ये जानकारी मिटा देंगे। | We'll keep the shop name, area, materials and number. We never show your number to contractors. Ask any time and we'll delete it. |
-| `dealer.consent` | मैं सहमत हूँ कि मोलभाव की टीम मुझसे संपर्क करे, और बात पक्की होने के बाद ठेकेदारों के ऑर्डर का रेट पूछने के लिए AI कॉल करे। कॉल रिकॉर्ड होंगी। | I agree that the Molbhav team may contact me and, once we've agreed, make AI calls to ask rates for contractors' orders. Calls are recorded. |
+| `dealer.consent` | मैं सहमत हूँ कि मोलभाव की टीम मुझसे संपर्क करे, और बात पक्की होने के बाद ठेकेदारों के ऑर्डर का रेट पूछने के लिए AI कॉल करे। कॉल रिकॉर्ड होंगी, और जिन contractors के ऑर्डर के लिए मुझे कॉल आएगी, वे मेरा नंबर देखकर मुझे कॉल कर सकते हैं। | I agree that the Molbhav team may contact me and, once we've agreed, make AI calls to ask rates for contractors' orders. Calls are recorded, and contractors whose orders I'm called about may see my number and call me. (The last clause approved by the founders on 4 Dec 2026, R38.) |
 | `dealer.submit` | दुकान जोड़िए | Add my shop |
 | `dealer.doneTitle` | धन्यवाद, दुकान जुड़ गई | Thank you, your shop is added |
 | `dealer.done` | हमारी टीम जल्द आपसे बात करेगी। उससे पहले कोई AI कॉल नहीं आएगी। | Our team will talk to you soon. No AI call comes before that. |
@@ -816,7 +819,7 @@ Breakpoints: base under 640 (phone) · `sm` 640 · `md` 768 (tablet) · `lg` 102
    10. FAQ (native details, 56 px rows).
    11. Team and contact (names, phone, emails).
    12. Waitlist.
-   R31 merges the sandbox, team and waitlist into one closing night band (try the demo, call us, the team, the waitlist form). Phones also get a fixed bottom bar: "डेमो चलाइए" and "कॉल कीजिए". The proof band of G1 (real spread-test figures and one recording made with the dealer's consent) is still not rendered until that material exists.
+   R31 merges the sandbox, team and waitlist into one closing night band (try the demo, call us, the team, the waitlist form). Phones also get a fixed bottom bar: "डेमो चलाइए", and since 4 Dec 2026 the call and WhatsApp (a live-call demo) as two 56 px icon buttons with their names as labels, so "डेमो चलाइए" keeps one line at 360 px. The hero and the closing band offer a live AI call demo on the founder's WhatsApp (`landing.liveDemoNote`, the number as a click-to-chat link; R46). The proof band of G1 (real spread-test figures and one recording made with the dealer's consent) is still not rendered until that material exists.
 
    Until AI calls to real dealers are live, the page says the Jaipur pilot is run by our team and never claims live AI calls (G2). `design/reference/Landing.html` and `LandingPhone.html` word "How it works" as if AI calls were live ("Molbhav calls nearby dealers at once…"); until Stage 2, write it as what the team does in the pilot. The R30 strings (`landing.*`) need the native speaker's review.
 2. **Sandbox (`/try`, G3):**

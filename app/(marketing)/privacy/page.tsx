@@ -15,7 +15,7 @@ import { getServerDict } from "@/lib/i18n/server";
 // (bolna/agents: Plivo, Sarvam or ElevenLabs, OpenAI) as processors; recordings 30 days, call log 1 year (§6.11);
 // read-back audio is streamed, never stored (the ttsCache table has no writer); contractor order audio never
 // stored (B6); numbers are kept to call people back, and only their keyed hashes in limits and call counts. The
-// team's contact comes from NEXT_PUBLIC_CONTACT_EMAIL and NEXT_PUBLIC_WHATSAPP_NUMBER, and Bolna's residency
+// team's contact comes from NEXT_PUBLIC_CONTACT_EMAIL and NEXT_PUBLIC_WHATSAPP_NUMBER (else the founder's, R46), and Bolna's residency
 // setting is a placeholder, all in features/marketing/contact.ts for the founders to fill in.
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerDict();
@@ -69,6 +69,7 @@ export default async function PrivacyPage() {
             items={[
               t["privacy.storeContractor"],
               t["privacy.storeQuotes"],
+              t["privacy.storeDealerNumber"],
               t["privacy.storeRecordings"],
               t["privacy.storeAudio"],
               t["privacy.storeHashes"],
