@@ -21,6 +21,9 @@ export default defineConfig({
           include: ["convex/**/*.test.ts"],
           exclude: ["convex/_generated/**"],
           environment: "edge-runtime",
+          // Whole simulated orders run here (convex-test): about 1 s on a laptop, over the 5 s default on a shared CI
+          // runner (an engine test timed out on GitHub on 4 Dec 2026). 20 s still catches a real hang.
+          testTimeout: 20_000,
           server: { deps: { inline: ["convex-test"] } },
         },
       },
