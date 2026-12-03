@@ -10,5 +10,8 @@ export const STOP_EVENT = "order_stopped";
 /**
  * What the agent says before it hangs up (CALL_SCRIPT.md, situations: "सब कॉल रोकिए"). Static audio, cached by
  * Bolna when the agent is saved, so it names no variable. Respectful आप form, no gendered first-person verb.
+ * Short on purpose (4 Dec 2026, after the first live stop): Bolna plays it only after the agent finishes the
+ * sentence it is saying (an event that arrives mid-speech waits for the end of the utterance), so every second of
+ * this line adds to the contractor's wait; the longer first version took about 8 s.
  */
-export const STOP_LINE = "जी, माफ़ कीजिए, ये ऑर्डर अभी रुक गया है, इसलिए अभी रेट नहीं चाहिए। आपके समय के लिए धन्यवाद, नमस्ते।";
+export const STOP_LINE = "जी, माफ़ कीजिए, ये ऑर्डर अभी रुक गया है। धन्यवाद, नमस्ते।";
