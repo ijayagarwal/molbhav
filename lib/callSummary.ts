@@ -26,7 +26,26 @@ export interface CallSummary {
   points: SummaryPoint[];
   mood: Mood;
   reason: NoQuoteReason;
-  source: "llm" | "sim";
+  source: "llm" | "sim" | "code";
+}
+
+/**
+ * R48: the note of an answered call where the dealer never said a word, written in code. An LLM asked to summarise
+ * such a transcript (only our welcome and "जी, आप लाइन पे हैं?") made something up ("asked the caller to stay on the
+ * line", 4 Dec 2026).
+ */
+export const SILENT_CALL_NOTE: CallSummary = {
+  hi: "कॉल लगी, पर उधर से कोई नहीं बोला।",
+  en: "The call connected, but nobody spoke on the other end.",
+  points: [],
+  mood: "neutral",
+  reason: "other",
+  source: "code",
+};
+
+/** True when the transcript has at least one line the dealer said (our welcome alone doesn't count). */
+export function dealerSaidSomething(transcript: string | undefined): boolean {
+  return (transcript ?? "").split("\n").some((l) => /^user:\s*\S/.test(l.trim()));
 }
 
 export const SUMMARY_LIMITS = { text: 420, point: 140, points: 4 } as const;
@@ -250,7 +269,7 @@ export type NoteTone = "good" | "warn" | "bad" | "muted";
 
 export type NoteStatusKey =
   | "quoted" | "declined" | "callback" | "opted_out" | "no_quote" | "confirmed" | "terms_changed" | "disclosure_failed" | "talked"
-  | "no_answer" | "busy" | "dropped" | "not_connected" | "stopped";
+  | "no_answer" | "busy" | "dropped" | "not_connected" | "stopped" | "silent";
 
 interface NoteCall {
   status: string;
@@ -275,6 +294,8 @@ export function noteStatus(c: NoteCall): { key: NoteStatusKey; tone: NoteTone } 
   const talked = (c.transcript ?? "").trim().length > 0 || (c.durationSec ?? 0) > 0;
   switch (c.status) {
     case "completed":
+      // R48: picked up, but he never said a word (a live call; sim transcripts always have his lines).
+      if ((c.transcript ?? "").trim() !== "" && !dealerSaidSomething(c.transcript)) return { key: "silent", tone: "muted" };
       return (c.outcome !== undefined ? OUTCOME_STATUS[c.outcome] : undefined) ?? { key: "talked", tone: "muted" };
     case "no_answer":
       return { key: "no_answer", tone: "muted" };

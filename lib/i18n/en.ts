@@ -715,6 +715,7 @@ export const en: Record<DictKey, string> = {
   "notes.st.dropped": "Call dropped midway",
   "notes.st.not_connected": "Couldn't connect",
   "notes.st.stopped": "Call stopped",
+  "notes.st.silent": "Picked up, but nobody spoke",
   "notes.mood.friendly": "Friendly",
   "notes.mood.busy": "In a hurry",
   "notes.mood.irritated": "Seemed irritated",

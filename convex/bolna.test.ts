@@ -533,6 +533,15 @@ describe("POST /bolna/webhook", () => {
     expect(call).toMatchObject({ status: "completed", outcome: "quoted", summaryState: "done", summary: { en: "The dealer gave the full rate.", mood: "friendly", source: "llm" } });
   });
 
+  test("R48: an answered call where the dealer never spoke: no quote and a note written in code, no LLM guess", async () => {
+    const { t, callId, executionId } = await dialed();
+    await answered(t, executionId, [WELCOME, "assistant: जी, आप लाइन पे हैं?"].join("\n"));
+    await run(t, 2000);
+    const call = (await t.run(async (ctx) => await ctx.db.get(callId)))!;
+    expect(call).toMatchObject({ status: "completed", outcome: "no_quote", extract: "done", summaryState: "done", summary: { source: "code", en: "The call connected, but nobody spoke on the other end." } });
+    expect(await quotes(t, call.orderId)).toHaveLength(0);
+  });
+
   test("R34: a call that talked and then failed keeps its transcript and gets a note; a rude dealer is marked", async () => {
     const { t, callId, executionId } = await dialed();
     await bolnaSays(t, executionId, "ringing");

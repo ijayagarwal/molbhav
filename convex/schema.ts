@@ -22,6 +22,7 @@ const flag = v.union(
   v.literal("no_bill"), v.literal("weight_unknown"), v.literal("brand_unknown"),
   v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"),
   v.literal("stock_unknown"), v.literal("lump_sum_mismatch"),
+  v.literal("unpriced_surcharge"), v.literal("unpriced_discount"), // R48
 );
 // telephony lifecycle only (R4); rank table in §6.3
 const callStatus = v.union(
@@ -55,7 +56,8 @@ export const callSummary = v.object({
     v.literal("none"), v.literal("no_stock"), v.literal("declined"), v.literal("busy"), v.literal("callback"), v.literal("opted_out"),
     v.literal("rude"), v.literal("wrong_number"), v.literal("not_a_dealer"), v.literal("cut_off"), v.literal("other"),
   ),
-  source: v.union(v.literal("llm"), v.literal("sim")),
+  // "code": written without an LLM (R48: an answered call where the dealer never spoke).
+  source: v.union(v.literal("llm"), v.literal("sim"), v.literal("code")),
 });
 
 export const consent = v.union(v.literal("test_ok"), v.literal("opted_in"), v.literal("unknown"), v.literal("opted_out"));

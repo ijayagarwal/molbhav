@@ -728,6 +728,7 @@ export const hi = {
   "notes.st.dropped": "कॉल बीच में कट गई",
   "notes.st.not_connected": "कॉल नहीं लग पाई",
   "notes.st.stopped": "कॉल रोक दी गई",
+  "notes.st.silent": "फ़ोन उठा, पर कोई नहीं बोला",
   "notes.mood.friendly": "अच्छे से बात की",
   "notes.mood.busy": "जल्दी में थे",
   "notes.mood.irritated": "नाराज़ लगे",

@@ -7,7 +7,9 @@ import {
   figuresSaid,
   isAffirmation,
   isReadBackQuestion,
+  isRealBrand,
   parseExtraction,
+  settleUnpriced,
   readBackConfirmedIn,
   toFacts,
   type Extraction,
@@ -265,5 +267,55 @@ describe("transcript checks (C4)", () => {
   test("S5 through checkCall: a rate before the disclosure fails it", () => {
     const transcript = "assistant: नमस्ते जी, रमेश जी के लिए रेट चाहिए।\nuser: सत्तावन रुपये किलो।\nassistant: ये AI कॉल है और रिकॉर्ड हो रही है।";
     expect(checkCall(transcript, { lines: [], outcome: "quoted", saidFinal: false, confidence: 0.9 }).disclosure).toBe(false);
+  });
+});
+
+describe("R48: what the live calls of 4–6 Dec showed", () => {
+  test("a type, a grade or 'पक्की कंपनी' is not a brand; a company name is", () => {
+    for (const b of ["TMT", "TMT कंपनी का", "पक्की कंपनी", "PPC", "लोकल ISI", "Fe500D", "branded", "अच्छी कंपनी का"]) expect(isRealBrand(b), b).toBe(false);
+    for (const b of ["शक्ति", "शक्ति TMT", "Shakti TMT", "J Square", "अल्ट्राटेक कंपनी", "Jaipur Gold", "नंदिनी कंपनी"]) expect(isRealBrand(b), b).toBe(true);
+  });
+
+  test("the brand 'TMT' is dropped (brand_unknown follows), a real one kept", () => {
+    const ex = parseExtraction(
+      { outcome: "quoted", lines: [{ orderItemId: "steel", rate: 50, rateUnit: "kg", gstMode: "extra", brandOffered: "TMT", inStock: "yes" }, { orderItemId: "cement", rate: 350, rateUnit: "bag", gstMode: "extra", brandOffered: "शक्ति", inStock: "yes" }], billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 },
+      ITEMS,
+    );
+    expect(ex.lines.find((l) => l.orderItemId === "steel")?.brandOffered).toBeUndefined();
+    expect(ex.lines.find((l) => l.orderItemId === "cement")?.brandOffered).toBe("शक्ति");
+  });
+
+  test("a charge said per quintal or per bag becomes the order's total; a total stays as said", () => {
+    const ex = parseExtraction(
+      { outcome: "quoted", lines: [], deliveryCharge: 550, deliveryChargeBasis: "total", unloadingCharge: 350, unloadingChargeBasis: "per_quintal", billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 },
+      ITEMS,
+    );
+    expect(ex.deliveryCharge).toBe(550);
+    expect(ex.unloadingCharge).toBe(350 * (ITEMS.reduce((kg, i) => kg + (i.unit === "bag" ? (i.quantity ?? 0) * 50 : (i.quantity ?? 0) * 1000), 0) / 100));
+    const noBasis = parseExtraction({ outcome: "quoted", lines: [], unloadingCharge: 600, billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 }, ITEMS);
+    expect(noBasis.unloadingCharge).toBe(600);
+  });
+
+  test("percentages he never priced are kept by kind, once each; unknown kinds are dropped", () => {
+    const ex = parseExtraction(
+      { outcome: "quoted", lines: [], unpricedTerms: [{ kind: "discount", said: "10% डिस्काउंट" }, { kind: "credit_surcharge", said: "उधार पे 10% ब्याज" }, { kind: "discount", said: "और" }, { kind: "bribe", said: "x" }], billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 },
+      ITEMS,
+    );
+    expect(ex.unpriced).toEqual(["discount", "credit_surcharge"]);
+    // Every quoted item has its credit rate in rupees: the credit interest is priced.
+    const priced = parseExtraction(
+      { outcome: "quoted", lines: [{ orderItemId: "steel", rate: 51, rateUnit: "kg", gstMode: "extra", brandOffered: "Shakti", inStock: "yes", creditRate: 58 }, { orderItemId: "cement", rate: 333, rateUnit: "bag", gstMode: "extra", brandOffered: "Jaipur Gold", inStock: "yes", creditRate: 378 }], unpricedTerms: [{ kind: "credit_surcharge", said: "उधार पे दो प्रतिशत" }], billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 },
+      ITEMS,
+    );
+    expect(priced.unpriced).toBeUndefined();
+    // A discount he turned into rupee rates when asked is priced; one he never did stays.
+    const ex2 = parseExtraction(
+      { outcome: "quoted", lines: [{ orderItemId: "steel", rate: 51, rateUnit: "kg", gstMode: "extra", brandOffered: "Shakti", inStock: "yes" }, { orderItemId: "cement", rate: 333, rateUnit: "bag", gstMode: "extra", brandOffered: "Jaipur Gold", inStock: "yes" }], unpricedTerms: [{ kind: "discount", said: "दस प्रतिशत डिस्काउंट" }], billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 0.9 },
+      ITEMS,
+    );
+    const asked = "assistant: सबसे कम आखिरी रेट?\nuser: दस प्रतिशत डिस्काउंट मिल जाएगा।\nassistant: जी, उसके बाद सरिया का रेट कितने रुपये होगा?\nuser: सरिया इक्यावन रुपये किलो, सीमेंट तीन सौ तैंतीस रुपये बोरी।";
+    expect(settleUnpriced(asked, ex2).unpriced).toBeUndefined();
+    expect(settleUnpriced("assistant: सबसे कम आखिरी रेट?\nuser: दस प्रतिशत डिस्काउंट मिल जाएगा।", ex2).unpriced).toEqual(["discount"]);
+    expect(toFacts({ terms: ex, round: "quote", confidence: 0.9, readBackConfirmed: true, ratesInTranscript: true }).unpriced).toEqual(["discount", "credit_surcharge"]);
   });
 });

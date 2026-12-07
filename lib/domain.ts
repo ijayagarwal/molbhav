@@ -55,7 +55,14 @@ export type Flag =
   | "rate_not_in_transcript"
   | "out_of_band"
   | "stock_unknown"
-  | "lump_sum_mismatch";
+  | "lump_sum_mismatch"
+  // R48: a price change he said only as a percentage, never as a rupee figure (a surcharge or credit interest
+  // raises the real price, so the quote can't win; a discount lowers it, so it only stops a citation).
+  | "unpriced_surcharge"
+  | "unpriced_discount";
+
+/** R48: what a percentage the dealer gave without a rupee figure does to his price. */
+export type UnpricedKind = "discount" | "surcharge" | "credit_surcharge";
 
 export interface OrderItem {
   id: string;

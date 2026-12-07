@@ -8,13 +8,16 @@ import { spokenItem } from "../numbers";
 import type { ExtractedTerms } from "../extraction";
 
 /** Bump when the prompt or schema changes, so extractCache never serves an answer to an older prompt. */
-export const EXTRACT_PROMPT_VERSION = 4;
+export const EXTRACT_PROMPT_VERSION = 5;
 
 export const EXTRACT_SYSTEM_PROMPT = `You read a phone call transcript between Molbhav's AI assistant ("assistant") and a building-material dealer ("user"), plus the order items with ids.
 Extract ONLY what the dealer said. Never compute totals. Never fill a value the dealer did not say.
 Per item: rate as spoken and its unit; gstMode for that line ("included" if "GST milake/with GST", "extra" if "GST alag/plus GST", else "unknown"); brand and tier offered; stock (yes/partial/no/unknown); credit rate if different from cash.
 lumpSumTotal: an all-in total only if the dealer said one as a single figure, with what it includes (gst, delivery, unloading) and lumpSumScope: "order" if it is for the whole order, "partial" if for part of it (e.g. only the steel). Never add numbers up yourself.
-deliveryCharge / unloadingCharge (bhada / utarai or hamali): a number (0 if they said free or included); null if not said.
+deliveryCharge / unloadingCharge (bhada / utarai or hamali): the number as he said it (0 if they said free or included); null if not said. deliveryChargeBasis / unloadingChargeBasis: "total" for one amount for the whole delivery (also "per trip/gaadi"), "per_quintal", "per_ton" or "per_bag" (bori, katta) when he said it per unit ("उतराई 300 रुपये क्विंटल" → 300, per_quintal). Code works out the total; never multiply yourself.
+brandOffered is a company name only. TMT, ISI, Fe500D, PPC, OPC, "लोकल", "पक्की कंपनी", "अच्छी कंपनी", "branded" or a word you can't make out are not brands: null. tierOffered comes only from what he said about the type ("लोकल", "ISI", "branded"), never from the company's name: null if he said nothing about it.
+unpricedTerms: ONLY a price change he said as a percentage or condition and NEVER followed with the new rate in rupees anywhere later in the call: kind "discount" (e.g. "10% डिस्काउंट मिलेगा"), "credit_surcharge" (interest or extra for credit, "उधार पे 10% ब्याज"), or "surcharge" (any other extra). When the assistant asked the rupee rate after a percentage and he gave it ("सरिया इक्यावन रुपये किलो"), that change is priced: put the new figures in the lines (rate, or creditRate for credit) and do NOT list it here. Empty if none.
+A dealer turn that is only a list of trade words with opposite answers ("हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग, मिलाके, सहित", "GST अलग, GST मिलाके") is speech-to-text noise on the line, not his answer: ignore it.
 deliveryEtaText, deliveryBy (today/tomorrow_morning/tomorrow/day_after/this_week/flexible, or null), creditDays, billType (pakka/kachcha/unknown), weightBasis (kanta/standard/unknown), validityText.
 first: in a match call only, the same fields (lines, lumpSumTotal, charges, GST modes) as the dealer said them BEFORE the assistant cited any other number. Code computes his first total from it.
 outcome: quoted (the dealer gave a rate or a total; in quote, haggle and match calls this stays "quoted" even when he agrees with the read-back) | declined (no rate: he refused, wouldn't talk, got angry, rude or abusive, or ended the talk) | callback | opt_out | no_quote | terms_changed and confirmed (ONLY when call is "confirm": confirmed = every relayed term matched; terms_changed = something differs). callbackWhenText if given.
@@ -51,13 +54,19 @@ const TERMS = {
   lumpSumIncludes: nullable({ type: "ARRAY", items: enumOf(["gst", "delivery", "unloading"]) }),
   lumpSumScope: nullable(enumOf(["order", "partial"])),
   deliveryCharge: nullable(NUM),
+  deliveryChargeBasis: nullable(enumOf(["total", "per_quintal", "per_ton", "per_bag"])),
   unloadingCharge: nullable(NUM),
+  unloadingChargeBasis: nullable(enumOf(["total", "per_quintal", "per_ton", "per_bag"])),
   deliveryEtaText: nullable(STR),
   deliveryBy: nullable(enumOf(["today", "tomorrow_morning", "tomorrow", "day_after", "this_week", "flexible"])),
   creditDays: nullable(NUM),
   billType: enumOf(["pakka", "kachcha", "unknown"]),
   weightBasis: enumOf(["kanta", "standard", "unknown"]),
   validityText: nullable(STR),
+  unpricedTerms: nullable({
+    type: "ARRAY",
+    items: { type: "OBJECT", properties: { kind: enumOf(["discount", "surcharge", "credit_surcharge"]), said: STR }, required: ["kind", "said"] },
+  }),
 } as const;
 
 /** §8.2 (OpenAPI subset, `nullable` style; strictSchema() makes it OpenAI strict JSON Schema). */

@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PRICE_BAND_SEEDS } from "../lib/config";
 import type { OrderItem, Round } from "../lib/domain";
-import { checkCall, parseExtraction, toFacts, type ExtractedTerms, type Extraction } from "../lib/extraction";
+import { checkCall, parseExtraction, settleUnpriced, toFacts, type ExtractedTerms, type Extraction } from "../lib/extraction";
 import { extractBody } from "../lib/llm/extractPrompt";
 import { chatJson, openaiKey, openaiModel } from "../lib/llm/openai";
 import { priceQuote, type PricedQuote, type PricingContext, type QuoteFacts } from "../lib/pricing";
@@ -50,8 +50,10 @@ export interface Outcome {
 }
 
 /** What the app would make of an extraction for this case: the same checks, inheritance and pricing. */
-export function evaluate(c: GoldenCase, ex: Extraction): Outcome {
-  if (ex.outcome !== "quoted") return { outcome: ex.outcome };
+export function evaluate(c: GoldenCase, raw: Extraction): Outcome {
+  if (raw.outcome !== "quoted") return { outcome: raw.outcome };
+  // As the live job does (convex/extract.ts): percentages he turned into rupees are priced (R48).
+  const ex = settleUnpriced(c.transcript, raw);
   const ctx = pricingCtx(c.items);
   const checks = checkCall(c.transcript, ex, c.citedRupees);
   // Confidence is the model's own; a fixed value keeps it from changing flags in the score.

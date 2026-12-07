@@ -170,7 +170,8 @@ export function repriceBase(q: Doc<"quotes">): QuoteFacts {
 
 /** Flags the stored row can't reproduce from its facts and a merge doesn't resolve: they stay (R17). */
 export function carriedFlags(q: Pick<Doc<"quotes">, "flags">, rateConfirmed: boolean): Flag[] {
-  return rateConfirmed ? [] : q.flags.filter((f) => f === "outlier" || f === "lump_sum_mismatch");
+  // R48: a percentage he never turned into rupees isn't in the stored facts either, so it stays until he says the rate again.
+  return rateConfirmed ? [] : q.flags.filter((f) => f === "outlier" || f === "lump_sum_mismatch" || f === "unpriced_surcharge" || f === "unpriced_discount");
 }
 
 /** Drops undefined values, so optional fields are absent rather than undefined. */

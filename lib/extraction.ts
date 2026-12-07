@@ -14,10 +14,11 @@ import type {
   StockState,
   Tier,
   Unit,
+  UnpricedKind,
   WeightBasis,
 } from "./domain";
 import { candidateAmounts } from "./numbers";
-import type { QuoteFacts } from "./pricing";
+import { chargeForOrder, type ChargeBasis, type QuoteFacts } from "./pricing";
 import { disclosureMade, parseTurns, type Turn } from "./transcript";
 
 // ── Types ──────────────────────────────────────────────────────────────────────────────
@@ -38,6 +39,8 @@ export interface ExtractedTerms {
   billType?: BillType;
   weightBasis?: WeightBasis;
   validityText?: string;
+  /** R48: percentages he gave in this call without a rupee figure (a discount, a surcharge, interest on credit). */
+  unpriced?: UnpricedKind[];
 }
 
 export interface Extraction extends ExtractedTerms {
@@ -60,6 +63,26 @@ const BILLS: readonly BillType[] = ["pakka", "kachcha", "unknown"];
 const WEIGHTS: readonly WeightBasis[] = ["kanta", "standard", "unknown"];
 const DELIVER: readonly DeliverBy[] = ["today", "tomorrow_morning", "tomorrow", "day_after", "this_week", "flexible"];
 const PARTS: readonly LumpSumPart[] = ["gst", "delivery", "unloading"];
+const BASES: readonly ChargeBasis[] = ["total", "per_quintal", "per_ton", "per_bag"];
+const UNPRICED: readonly UnpricedKind[] = ["discount", "surcharge", "credit_surcharge"];
+
+/**
+ * Words a dealer says for a type, a grade or a promise, not a company (CALL_SCRIPT: "TMT, ISI, Fe500D, PPC, OPC or
+ * लोकल is a type, not a company"). Live calls on 4 and 5 Dec 2026 stored "TMT" and "पक्की कंपनी" as brands, so such
+ * a quote looked complete; code now reads them as no brand (brand_unknown), whatever the model wrote (R48).
+ */
+const NOT_BRAND_WORDS = new Set([
+  "tmt", "टीएमटी", "isi", "आईएसआई", "fe500", "fe500d", "fe550", "fe550d", "fe", "500", "500d", "550", "550d", "ppc", "पीपीसी", "opc", "ओपीसी",
+  "लोकल", "local", "branded", "ब्रांडेड", "ब्रांड", "brand", "कंपनी", "कम्पनी", "company", "co", "पक्की", "पक्का", "pakki", "pakka", "अच्छी",
+  "अच्छा", "बढ़िया", "बढ़िया", "badhiya", "achhi", "original", "ओरिजिनल", "असली", "कोई", "भी", "any", "सरिया", "सीमेंट", "cement", "steel", "स्टील",
+  "का", "की", "के", "वाला", "वाली", "वाले", "होगा", "होगी", "है", "the",
+]);
+
+/** A brand only when some word of it is more than a type, grade or "पक्की कंपनी" (R48). */
+export function isRealBrand(brand: string): boolean {
+  const words = brand.normalize("NFC").toLowerCase().replace(/[.,।()'"-]/g, " ").split(/\s+/).filter(Boolean);
+  return words.some((w) => !NOT_BRAND_WORDS.has(w));
+}
 /** Display-only text from a call is kept short and never reaches an agent (S3, R7). */
 const MAX_TEXT = 80;
 
@@ -90,7 +113,7 @@ function mapLine(raw: unknown, itemIds: ReadonlySet<string>): QuoteLine | null {
   if ((rate === undefined || rate === 0) && inStock !== "no") return null;
   const line: QuoteLine = { orderItemId, rate: rate ?? 0, rateUnit, gstMode: oneOf(raw.gstMode, GST_MODES) ?? "unknown", inStock };
   const brand = text(raw.brandOffered);
-  if (brand !== undefined) line.brandOffered = brand;
+  if (brand !== undefined && isRealBrand(brand)) line.brandOffered = brand;
   const tier = oneOf(raw.tierOffered, TIERS);
   if (tier !== undefined) line.tierOffered = tier;
   const creditRate = amount(raw.creditRate);
@@ -98,7 +121,8 @@ function mapLine(raw: unknown, itemIds: ReadonlySet<string>): QuoteLine | null {
   return line;
 }
 
-function mapTerms(raw: Raw, itemIds: ReadonlySet<string>): ExtractedTerms {
+function mapTerms(raw: Raw, items: readonly OrderItem[]): ExtractedTerms {
+  const itemIds = new Set(items.map((i) => i.id));
   const lines: QuoteLine[] = [];
   for (const l of Array.isArray(raw.lines) ? raw.lines : []) {
     const line = mapLine(l, itemIds);
@@ -117,14 +141,28 @@ function mapTerms(raw: Raw, itemIds: ReadonlySet<string>): ExtractedTerms {
   const set = <K extends keyof ExtractedTerms>(k: K, val: ExtractedTerms[K] | undefined) => {
     if (val !== undefined) terms[k] = val;
   };
-  set("deliveryCharge", amount(raw.deliveryCharge));
-  set("unloadingCharge", amount(raw.unloadingCharge));
+  // R48: a charge said per quintal, ton or bag becomes what it comes to for this order (lib/pricing.ts).
+  const charge = (value: unknown, basis: unknown) => {
+    const a = amount(value);
+    return a === undefined ? undefined : chargeForOrder(a, oneOf(basis, BASES) ?? "total", items);
+  };
+  set("deliveryCharge", charge(raw.deliveryCharge, raw.deliveryChargeBasis));
+  set("unloadingCharge", charge(raw.unloadingCharge, raw.unloadingChargeBasis));
   set("deliveryEtaText", text(raw.deliveryEtaText));
   set("deliveryBy", oneOf(raw.deliveryBy, DELIVER));
   set("creditDays", days(raw.creditDays));
   set("billType", oneOf(raw.billType, BILLS));
   set("weightBasis", oneOf(raw.weightBasis, WEIGHTS));
   set("validityText", text(raw.validityText));
+  const unpriced = Array.isArray(raw.unpricedTerms)
+    ? raw.unpricedTerms.map((u) => oneOf(isObj(u) ? u.kind : u, UNPRICED)).filter((k): k is UnpricedKind => k !== undefined)
+    : [];
+  // Interest on credit is priced once every quoted item has its credit rate in rupees (the model listed it anyway
+  // in a rehearsal where the dealer gave both).
+  const quoted = lines.filter((l) => l.inStock !== "no");
+  const creditPriced = quoted.length > 0 && quoted.every((l) => l.creditRate !== undefined);
+  const kept = [...new Set(unpriced)].filter((k) => !(k === "credit_surcharge" && creditPriced));
+  if (kept.length > 0) terms.unpriced = kept;
   return terms;
 }
 
@@ -134,10 +172,9 @@ function mapTerms(raw: Raw, itemIds: ReadonlySet<string>): ExtractedTerms {
  * non-numeric figures are ignored, text is trimmed, and confidence is clamped to 0..1.
  */
 export function parseExtraction(raw: unknown, items: readonly OrderItem[], round?: Round): Extraction {
-  const itemIds = new Set(items.map((i) => i.id));
   const r = isObj(raw) ? raw : {};
   const conf = typeof r.confidence === "number" && Number.isFinite(r.confidence) ? Math.min(1, Math.max(0, r.confidence)) : 0;
-  const terms = mapTerms(r, itemIds);
+  const terms = mapTerms(r, items);
   let outcome = oneOf(r.outcome, OUTCOMES) ?? "no_quote";
   // "confirmed" and "terms_changed" only exist on a confirm call. Code, not the LLM, decides: elsewhere a
   // dealer agreeing with the read-back ("हाँ जी, सही है") is still a quote if he said a figure.
@@ -152,7 +189,36 @@ export function parseExtraction(raw: unknown, items: readonly OrderItem[], round
   };
   const when = text(r.callbackWhenText);
   if (when !== undefined) out.callbackWhenText = when;
-  if (isObj(r.first)) out.first = mapTerms(r.first, itemIds);
+  if (isObj(r.first)) out.first = mapTerms(r.first, items);
+  return out;
+}
+
+// R48: a percentage the model listed as unpriced although he said the new rate in rupees later in the call (the
+// agent asks for it). Each kind is looked for in his turns; a later turn of his that says one of his quoted rates
+// (the cash rate for a discount or surcharge, the credit rate for credit interest) settles it.
+const PERCENT = /%|प्रतिशत|परसेंट|पर्सेंट|percent/iu;
+const KIND_WORDS: Record<UnpricedKind, RegExp> = {
+  discount: /डिस्काउंट|छूट|कम|discount|less/iu,
+  credit_surcharge: /उधार|ब्याज|क्रेडिट|credit|interest/iu,
+  surcharge: /ज़्यादा|ज्यादा|extra|अलग|ऊपर/iu,
+};
+
+/** The extraction with every percentage he later turned into a rupee rate taken off its unpriced list. */
+export function settleUnpriced(transcript: string, ex: Extraction): Extraction {
+  if (ex.unpriced === undefined || ex.unpriced.length === 0) return ex;
+  const turns = parseTurns(transcript);
+  const cash = new Set(ex.lines.filter((l) => l.inStock !== "no").map((l) => l.rate));
+  const credit = new Set(ex.lines.flatMap((l) => (l.creditRate === undefined ? [] : [l.creditRate])));
+  const kept = ex.unpriced.filter((kind) => {
+    const at = turns.findIndex((t) => t.speaker === "dealer" && PERCENT.test(t.text) && KIND_WORDS[kind].test(t.text));
+    if (at < 0) return true;
+    const rates = kind === "credit_surcharge" ? credit : cash;
+    return !turns.slice(at + 1).some((t) => t.speaker === "dealer" && candidateAmounts(t.text).some((a) => rates.has(a)));
+  });
+  if (kept.length === ex.unpriced.length) return ex;
+  const out: Extraction = { ...ex };
+  if (kept.length > 0) out.unpriced = kept;
+  else delete out.unpriced;
   return out;
 }
 
@@ -217,6 +283,7 @@ export function toFacts(i: FactsInput): QuoteFacts {
     readBackConfirmed: i.readBackConfirmed,
     ratesInTranscript: i.ratesInTranscript,
   };
+  if (terms.unpriced !== undefined && terms.unpriced.length > 0) facts.unpriced = [...terms.unpriced];
   const lumpFrom = lumpSaid ? terms : earlier;
   if (lumpFrom?.lumpSumTotal !== undefined) {
     facts.lumpSumTotal = lumpFrom.lumpSumTotal;

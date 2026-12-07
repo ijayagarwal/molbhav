@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSummaryText, isRudeMood, mentionsPrice, noteMood, noteStatus, parseSummary, simSummary } from "./callSummary";
+import { cleanSummaryText, dealerSaidSomething, isRudeMood, mentionsPrice, noteMood, noteStatus, parseSummary, simSummary } from "./callSummary";
 
 describe("mentionsPrice", () => {
   it.each([
@@ -119,5 +119,15 @@ describe("noteStatus and noteMood", () => {
     expect(noteMood("neutral")).toBeNull();
     expect(noteMood("abusive")).toEqual({ key: "abusive", tone: "bad" });
     expect(noteMood("friendly")?.tone).toBe("good");
+  });
+});
+
+describe("R48: an answered call where the dealer never spoke", () => {
+  const silent = "assistant: नमस्ते जी, ये मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है।\nassistant: जी, आप लाइन पे हैं?\n";
+  it("its status says so, instead of an outcome a model guessed", () => {
+    expect(dealerSaidSomething(silent)).toBe(false);
+    expect(dealerSaidSomething(`${silent}user: हाँ जी`)).toBe(true);
+    expect(noteStatus({ status: "completed", outcome: "declined", transcript: silent, durationSec: 35 })).toEqual({ key: "silent", tone: "muted" });
+    expect(noteStatus({ status: "completed", outcome: "declined", transcript: `${silent}user: नहीं चाहिए`, durationSec: 35 })?.key).toBe("declined");
   });
 });

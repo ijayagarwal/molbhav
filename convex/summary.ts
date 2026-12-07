@@ -12,7 +12,7 @@
 // with the transcript at 30 days (convex/retention.ts). Jobs carry no round: a note never changes an order.
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { v } from "convex/values";
-import { isRudeMood, parseSummary } from "../lib/callSummary";
+import { dealerSaidSomething, isRudeMood, parseSummary, SILENT_CALL_NOTE } from "../lib/callSummary";
 import { openaiKey } from "../lib/llm/openai";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -30,6 +30,11 @@ export async function enqueueSummary(ctx: MutationCtx, call: Doc<"calls">): Prom
   if (call.mode !== "live") return;
   if ((call.transcript ?? "").trim().length < MIN_SUMMARY_TRANSCRIPT_CHARS) return;
   if (call.summaryState === "pending" || call.summaryState === "done") return;
+  // R48: nobody spoke, so there is nothing for an LLM to summarise (it made something up on 4 Dec 2026).
+  if (!dealerSaidSomething(call.transcript)) {
+    await ctx.db.patch(call._id, { summary: SILENT_CALL_NOTE, summaryState: "done" });
+    return;
+  }
   await ctx.db.patch(call._id, { summaryState: "pending" });
   await llmPool.enqueueAction(ctx, internal.summary.run, { callId: call._id }, { onComplete: internal.summary.onComplete, context: { callId: call._id } });
 }
@@ -41,7 +46,7 @@ export const info = internalQuery({
     const call = await ctx.db.get(callId);
     if (call === null || call.mode !== "live" || call.summaryState === "done") return null;
     const transcript = (call.transcript ?? "").trim();
-    if (transcript.length < MIN_SUMMARY_TRANSCRIPT_CHARS) return null;
+    if (transcript.length < MIN_SUMMARY_TRANSCRIPT_CHARS || !dealerSaidSomething(transcript)) return null;
     return { transcript, round: call.round };
   },
 });

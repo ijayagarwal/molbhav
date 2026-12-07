@@ -15,6 +15,7 @@ import type {
   Tier,
   Unit,
   WeightBasis,
+  UnpricedKind,
 } from "./domain";
 
 // ── Inputs ─────────────────────────────────────────────────────────────────────────────
@@ -42,6 +43,8 @@ export interface QuoteFacts {
   creditDays?: number;
   billType: BillType;
   weightBasis: WeightBasis;
+  /** R48: percentages he gave without a rupee figure (said in this call). */
+  unpriced?: UnpricedKind[];
   confidence: number;
   /** A dealer "हाँ" right after the agent's read-back, found in code (C4). */
   readBackConfirmed: boolean;
@@ -86,6 +89,31 @@ const roundPaise = (paise: number): number => Math.floor(paise + 0.5);
 export const roundToRupee = (paise: number): number => Math.floor((paise + 50) / 100) * 100;
 
 const KG_PER: Record<Exclude<Unit, "bag">, number> = { kg: 1, quintal: 100, ton: 1000 };
+/** Cement is sold in 50 kg bags (§9, lib/parse.ts). */
+const KG_PER_BAG = 50;
+
+/** How a delivery or unloading charge was said: one amount, or per quintal, ton or bag (R48). */
+export type ChargeBasis = "total" | "per_quintal" | "per_ton" | "per_bag";
+
+/**
+ * A charge said per quintal, ton or bag ("उतराई तीन सौ रुपये क्विंटल", "हमाली पाँच रुपये कट्टा"), as the rupees it
+ * comes to for this order (R48: a live call stored "350 per quintal" as a flat 350). Per quintal or ton counts the
+ * whole order's weight (steel as ordered, cement at 50 kg a bag); per bag counts the cement bags. Undefined when it
+ * can't be worked out honestly: an item without a quantity, or "per bag" on an order with no bags.
+ */
+export function chargeForOrder(amountRupees: number, basis: ChargeBasis, items: readonly OrderItem[]): number | undefined {
+  if (basis === "total") return amountRupees;
+  if (items.some((i) => i.quantity === undefined || i.unit === undefined)) return undefined;
+  let units: number;
+  if (basis === "per_bag") {
+    units = items.filter((i) => i.unit === "bag").reduce((n, i) => n + (i.quantity ?? 0), 0);
+  } else {
+    const kg = items.reduce((n, i) => n + (i.unit === "bag" ? (i.quantity ?? 0) * KG_PER_BAG : (i.quantity ?? 0) * KG_PER[i.unit as Exclude<Unit, "bag">]), 0);
+    units = kg / (basis === "per_quintal" ? 100 : 1000);
+  }
+  if (!(units > 0)) return undefined;
+  return roundPaise(toPaise(amountRupees) * units) / 100;
+}
 
 /** Exclusion flags: any of these and the quote can't win (§9 comparable, R1, R6). */
 const NOT_COMPARABLE: ReadonlySet<Flag> = new Set<Flag>([
@@ -104,6 +132,7 @@ const NOT_COMPARABLE: ReadonlySet<Flag> = new Set<Flag>([
   "rate_not_in_transcript",
   "lump_sum_mismatch",
   "out_of_band", // R17: a rate outside the dated band can't win either
+  "unpriced_surcharge", // R48: the real price is higher than any total we can compute
 ]);
 
 const ALL_IN: readonly LumpSumPart[] = ["gst", "delivery", "unloading"];
@@ -321,6 +350,10 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   if (!facts.readBackConfirmed) flags.add("not_read_back");
   if (!facts.ratesInTranscript) flags.add("rate_not_in_transcript");
   if (outOfBand) flags.add("out_of_band");
+  // R48: a percentage he never turned into rupees. Credit interest counts only when the contractor wants credit.
+  const unpriced = facts.unpriced ?? [];
+  if (unpriced.includes("surcharge") || (unpriced.includes("credit_surcharge") && ctx.wantsCredit)) flags.add("unpriced_surcharge");
+  if (unpriced.includes("discount")) flags.add("unpriced_discount");
   for (const f of carried) flags.add(f);
 
   return finish(landed, [...flags], facts, ctx, totalSource);
@@ -366,7 +399,7 @@ function finish(landed: Landed, flags: Flag[], facts: QuoteFacts, ctx: PricingCo
 const FLAG_ORDER: readonly Flag[] = [
   "gst_unclear", "delivery_unknown", "unloading_unknown", "missing_item", "partial_stock", "stock_unknown",
   "low_confidence", "tier_mismatch", "no_bill", "weight_unknown", "brand_unknown", "unit_mismatch",
-  "not_read_back", "rate_not_in_transcript", "out_of_band", "lump_sum_mismatch", "outlier",
+  "not_read_back", "rate_not_in_transcript", "out_of_band", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount",
 ];
 function sortFlags(flags: Flag[]): Flag[] {
   return [...new Set(flags)].sort((a, b) => FLAG_ORDER.indexOf(a) - FLAG_ORDER.indexOf(b));

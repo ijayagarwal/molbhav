@@ -11,11 +11,13 @@
 import { vOnCompleteArgs } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { callbackDelayMs } from "../lib/callback";
-import { checkCall, parseExtraction, toFacts, type Extraction } from "../lib/extraction";
+import { checkCall, parseExtraction, settleUnpriced, toFacts, type Extraction } from "../lib/extraction";
+import { dealerSaidSomething } from "../lib/callSummary";
 import { followUpSpoken, listGaps } from "../lib/followUp";
 import { EXTRACT_PROMPT_VERSION } from "../lib/llm/extractPrompt";
 import { openaiModel } from "../lib/llm/openai";
 import { priceQuote, type QuoteFacts } from "../lib/pricing";
+import type { Flag } from "../lib/domain";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
@@ -78,6 +80,12 @@ export const begin = internalMutation({
     if (call.mode === "sim" && simExtract() === "groundtruth") {
       const sim = await simCallInput(ctx, call, order);
       return { kind: "ready", extraction: JSON.stringify(extractionFromPersona(personaCall(sim.input), call.round)) };
+    }
+
+    // R48: an answered live call where the dealer never spoke is no quote, decided in code (the model called one
+    // "declined" on 4 Dec 2026, and its note invented a reason).
+    if (call.mode === "live" && !dealerSaidSomething(call.transcript)) {
+      return { kind: "ready", extraction: JSON.stringify({ outcome: "no_quote", lines: [], billType: "unknown", weightBasis: "unknown", saidFinal: false, confidence: 0 }) };
     }
 
     const cited = call.citedQuoteId === undefined ? null : await ctx.db.get(call.citedQuoteId);
@@ -144,7 +152,7 @@ export const apply = internalMutation({
     const call = await ctx.db.get(callId);
     const order = call === null ? null : await ctx.db.get(call.orderId);
     if (!jobOpen(call, order, roundSeq) || order === null) return;
-    await applyExtraction(ctx, order, call, parseExtraction(JSON.parse(extraction), order.items, call.round));
+    await applyExtraction(ctx, order, call, settleUnpriced(call.transcript ?? "", parseExtraction(JSON.parse(extraction), order.items, call.round)));
   },
 });
 
@@ -221,9 +229,13 @@ export async function applyExtraction(ctx: MutationCtx, order: Doc<"orders">, ca
   const pctx = await pricingContext(ctx, order);
   let facts: QuoteFacts;
   let first: { total: number; comparable: boolean } | undefined;
+  let carried: Flag[] = [];
   if (call.round === "haggle") {
     // §6.6 2a: start from the same dealer's earlier quote; only what he said now changes.
     const prev = await earlierQuote(ctx, order, call);
+    // R48: a percentage he never priced stays with his quote (the stored facts don't carry it; a follow-up that
+    // confirms the rate clears it, convex/followUp.ts carriedFlags).
+    if (prev !== null) carried = prev.flags.filter((f) => f === "unpriced_surcharge" || f === "unpriced_discount");
     facts = toFacts({
       terms: ex,
       round: "haggle",
@@ -249,7 +261,7 @@ export async function applyExtraction(ctx: MutationCtx, order: Doc<"orders">, ca
     return;
   }
 
-  const priced = priceQuote(facts, pctx);
+  const priced = priceQuote(facts, pctx, carried);
   // The held regular dealer's fallback quote call (nothing was citable) is his first rate too (P2).
   if (call.round === "quote" && call.dealerId === order.matchDealerId) first = { total: priced.landed.total, comparable: priced.comparable };
   const lumpSaid = facts.lumpSumSaidThisCall && facts.lumpSumTotal !== undefined;

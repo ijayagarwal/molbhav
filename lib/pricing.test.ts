@@ -17,6 +17,7 @@ import {
   type PricingContext,
   type QuoteFacts,
   extraCostPaise,
+  chargeForOrder,
 } from "./pricing";
 
 const NOW = Date.UTC(2026, 10, 15);
@@ -436,5 +437,34 @@ describe("displayRatePerBase (audit, 2 Dec 2026)", () => {
     expect(displayRatePerBase({ rate: 5750, rateUnit: "quintal" })).toEqual({ rate: 57.5, unit: "kg" });
     expect(displayRatePerBase({ rate: 56.5, rateUnit: "kg" })).toEqual({ rate: 56.5, unit: "kg" });
     expect(displayRatePerBase({ rate: 370, rateUnit: "bag" })).toEqual({ rate: 370, unit: "bag" });
+  });
+});
+
+describe("R48: charges said per quintal, ton or bag", () => {
+  // 2 ton steel + 150 bags of 50 kg = 9,500 kg = 95 quintals = 9.5 ton; 150 bags.
+  test("work out to the order's weight or bags, in paise", () => {
+    expect(chargeForOrder(600, "total", ITEMS)).toBe(600);
+    expect(chargeForOrder(350, "per_quintal", ITEMS)).toBe(33250);
+    expect(chargeForOrder(300, "per_ton", ITEMS)).toBe(2850);
+    expect(chargeForOrder(5, "per_bag", ITEMS)).toBe(750);
+    expect(chargeForOrder(2.5, "per_bag", ITEMS)).toBe(375);
+  });
+  test("can't be worked out honestly: per bag with no bags, or an item without a quantity", () => {
+    expect(chargeForOrder(5, "per_bag", [ITEMS[0]])).toBeUndefined();
+    expect(chargeForOrder(350, "per_quintal", [{ ...ITEMS[0], quantity: undefined }])).toBeUndefined();
+  });
+});
+
+describe("R48: a percentage he never turned into rupees", () => {
+  test("a surcharge can't win; credit interest only when the contractor wants credit; a discount only stops a citation", () => {
+    const base = facts({ lines: [steel(57, "kg", "extra"), cement(370, "extra")], deliveryCharge: 0, unloadingCharge: 600, creditDays: 7 });
+    expect(priceQuote(base, CTX)).toMatchObject({ comparable: true, citable: true });
+    const sur = priceQuote({ ...base, unpriced: ["surcharge"] }, CTX);
+    expect(sur.flags).toContain("unpriced_surcharge");
+    expect(sur.comparable).toBe(false);
+    expect(priceQuote({ ...base, unpriced: ["credit_surcharge"] }, CTX).flags).not.toContain("unpriced_surcharge");
+    expect(priceQuote({ ...base, unpriced: ["credit_surcharge"] }, { ...CTX, wantsCredit: true })).toMatchObject({ comparable: false });
+    const disc = priceQuote({ ...base, unpriced: ["discount"] }, CTX);
+    expect(disc).toMatchObject({ comparable: true, citable: false, flags: ["unpriced_discount"] });
   });
 });

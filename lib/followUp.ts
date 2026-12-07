@@ -63,7 +63,7 @@ export interface GapQuote {
 }
 
 /** Flags that mean "say the rate once more": not confirmed by his हाँ, unclear, or not found in his words. */
-const RECONFIRM: readonly Flag[] = ["not_read_back", "low_confidence", "rate_not_in_transcript"];
+const RECONFIRM: readonly Flag[] = ["not_read_back", "low_confidence", "rate_not_in_transcript", "unpriced_surcharge", "unpriced_discount"];
 
 /**
  * The askable gaps of one quote, in GAP_ORDER. `creditDaysWanted`: the contractor's credit wish (a credit gap
