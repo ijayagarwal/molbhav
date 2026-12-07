@@ -214,6 +214,14 @@ const SPEAKING_RULES = [
     // R44 (4 Dec 2026): a live call ignored "आपको करना क्या है?" three times and asked "पूरा माल मिल जाएगा न?" four times.
     "Talk like a person on the phone: answer what he asks first, before any question of yours; one or two short sentences per turn; " +
     "never say the same sentence twice in a call (the read-back excepted): to ask again, use other, simpler words, or say why you ask.",
+  // R50 (8 Dec 2026, the founders: "it has to listen first and then respond"): a live call answered "सर, ये आपको 65
+  // रुपये।", "शक्ती।", "भाड़ा।" and "आप।" while the dealer was still mid-sentence, and talked over him each time.
+  "LET HIM FINISH (every turn, before anything else): the line hands you his words in pieces, often before he has finished. " +
+    "If his last words don't finish a thought, he is still speaking: reply ONLY \"जी।\" (that one word, nothing else) and wait for the rest. Unfinished: " +
+    "he has only started (\"आप…\", \"जी आप\", \"हाँ तो\", \"देखो\", \"सुनो\", \"आपके लिए\"); he names what he is about to answer (\"भाड़ा।\", \"सीमेंट बोरी का रेट।\", \"12 mm सरिया।\", \"उतराई\"); " +
+    "a sentence stops before its point (\"सरिया का रेट है…\", \"और…\", a rate with no unit yet: \"सर, ये आपको 65 रुपये।\"); or he answered only the first part of a two-part question (\"शक्ति।\" when you asked both companies). " +
+    "Never guess the rest, never ask your question again over it, never call it unclear. " +
+    "If your own line was cut off because he started talking, never start it again from the beginning: answer what he said; if he only said \"हाँ\", \"जी\" or \"हम्म\" over it, finish your line from where it stopped.",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
   // R47 (4 Dec 2026, the founders: "if the dealer is saying 'speak fast', then we need to make our agent speak fast").
   // Bolna fixes the voice's speed per agent (Sarvam's pace); a call goes faster or slower through what the agent says.
@@ -446,8 +454,9 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
               language: "hi",
               stream: true,
               // R41 (3 Dec 2026): dealers pause mid-sentence; at 500 ms + 400 ms the agent answered half-sentences and
-              // was talked over. 700 ms to end a piece of speech, then 800 ms more (incremental_delay) for the rest.
-              endpointing: 700,
+              // was talked over. R50 (8 Dec 2026): at 700 + 800 it still answered "सर, ये आपको 65 रुपये।" before
+              // "…किलो का मिलेगा" came. 1000 ms to end a piece of speech, then 1100 ms more (incremental_delay).
+              endpointing: 1000,
               keywords: transcriberKeywords().join(","),
               context: TRANSCRIBER_CONTEXT,
             },
@@ -463,7 +472,7 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
           },
           task_config: {
             hangup_after_silence: s.silenceHangupSec,
-            incremental_delay: 800,
+            incremental_delay: 1100,
             number_of_words_for_interruption: s.interruptionWords,
             hangup_after_LLMCall: true,
             call_cancellation_prompt: CALL_COMPLETE_PROMPT,

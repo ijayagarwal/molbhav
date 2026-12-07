@@ -33,17 +33,17 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
   test("shared settings come from the doc (C6)", () => {
     expect(parseCallScript(CALL_SCRIPT).shared).toEqual({
       welcomeDelayMs: 700,
-      interruptionWords: 3,
+      interruptionWords: 2,
       onlineCheckSec: 12,
       onlineCheckMessage: "जी, आप लाइन पे हैं?",
       silenceHangupSec: 20,
       noiseCancellationLevel: 85,
     });
     const task = built.quote.agent_config.tasks[0];
-    expect(task.task_config).toMatchObject({ welcome_message_delay: 700, number_of_words_for_interruption: 3, trigger_user_online_message_after: 12, hangup_after_silence: 20, noise_cancellation_level: 85 });
-    // R41: the dealer's pauses mid-sentence are not the end of his turn.
-    expect(task.task_config.incremental_delay).toBe(800);
-    expect(task.tools_config.transcriber.endpointing).toBe(700);
+    expect(task.task_config).toMatchObject({ welcome_message_delay: 700, number_of_words_for_interruption: 2, trigger_user_online_message_after: 12, hangup_after_silence: 20, noise_cancellation_level: 85 });
+    // R41, R50: the dealer's pauses mid-sentence are not the end of his turn.
+    expect(task.task_config.incremental_delay).toBe(1100);
+    expect(task.tools_config.transcriber.endpointing).toBe(1000);
   });
 
   test("each agent's cut-off is the doc's, and the watchdog uses the same numbers", () => {

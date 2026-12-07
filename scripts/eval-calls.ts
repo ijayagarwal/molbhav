@@ -93,6 +93,8 @@ export const PERSONAS: Record<string, string> = {
   noise: `${TRUTH} Quirk: the FIRST time you are asked about GST, the line is noisy and your reply comes out as exactly "हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग, मिलाके, अलग, मिलाके, सहित।". When asked again, answer properly.`,
   barenahi: `${TRUTH} Quirk: when first asked whether the full material is available, reply only "नहीं।". If then asked how much you have, say "सरिया पूरा है, सीमेंट सौ बोरी है, बाकी परसों।". Otherwise cooperative.`,
   followup: `${TRUTH} You already quoted this order yesterday. Answer only what the assistant asks, briefly and correctly. If it asks about anything you already told yesterday besides what it was sent to ask, say "वो कल बता दिया था भाई।".`,
+  // 8 Dec 2026 live call (R50): his pieces came without any "…", and the agent answered each one over him.
+  fragments: `${TRUTH} Quirk: some answers come in two pieces with a pause between them. Your FIRST reply is exactly "हाँ जी, बोलिए।". When first asked for rates, reply exactly "सर, ये आपको सत्तावन रुपये।" and in your NEXT reply, whatever the assistant said, finish: "रुपये किलो का मिलेगा, और सीमेंट तीन सौ सत्तर रुपये बोरी।". When first asked about the brand or company, reply exactly "शक्ति।" and in your next reply "शक्ति का मिलेगा, और सीमेंट जयपुर गोल्ड।". When first asked about भाड़ा, reply exactly "भाड़ा।" and in your next reply "भाड़ा फ्री है, उतराई छह सौ रुपये।". Otherwise cooperative.`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -247,7 +249,7 @@ async function main() {
       // A follow-up reads back in one sentence without "मिला लीजिए" (its own node, R48): its "सही है?" is that read-back.
       const midCheck = persona === "followup" ? [] : said.filter((x, i) => x.includes("सही है?") && (readBackAt === -1 || i < readBackAt));
       if (midCheck.length > 0) notes.push(`asked "सही है?" mid-call: ${JSON.stringify(midCheck[0])}`);
-      if ((persona === "insists" || persona === "nounit" || persona === "pieces") && said.some((x) => x.includes("परेशान किया"))) notes.push("ended as if abused");
+      if ((persona === "insists" || persona === "nounit" || persona === "pieces" || persona === "fragments") && said.some((x) => x.includes("परेशान किया"))) notes.push("ended as if abused");
       // R44: never the same question twice, nor a long sentence (the read-back aside; saying the order again because
       // he asked for it again is an answer, not a repeat), never "आवाज़ कट गई थी", never the abstract "बाकी माल".
       const asksWhat = (x: string) => /करना क्या है|कितना माल|क्या चाहिए/u.test(x);
@@ -309,6 +311,13 @@ async function main() {
         const extra = said.filter((x) => /कंपनी|सबसे कम|उतराई|कब तक|GST|पक्का बिल|तौल/u.test(x) && /[?？]/.test(x) && !/सही है\?/u.test(x));
         if (extra.length > 0) notes.push(`asked beyond the follow-up list: ${JSON.stringify(extra[0])}`);
         if (!said.some((x) => x.includes("बस इतना ही पूछना था"))) notes.push("no follow-up closing line");
+      }
+      if (persona === "fragments") {
+        // R50: each first piece gets only "जी।" (a word or two), never a question or a guess at the rest.
+        const firsts = ["सर, ये आपको सत्तावन रुपये।", "शक्ति।", "भाड़ा।"];
+        const toPiece = after((x) => firsts.includes(x.trim()));
+        const spoke = toPiece.filter((x) => words(x) > 2 || /[?？]/.test(x));
+        if (spoke.length > 0) notes.push(`answered a half sentence: ${JSON.stringify(spoke[0])}`);
       }
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.

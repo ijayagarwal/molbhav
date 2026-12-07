@@ -46,7 +46,7 @@ How the four phone agents get into Bolna, what the founders do in Bolna's dashbo
 
 ## 3. The scripts
 
-- **`pnpm bolna:build`** (offline): writes `bolna/agents/{quote,haggle,match,confirm}.json` from `docs/CALL_SCRIPT.md` (`lib/bolna/agents.ts`). Welcomes, system prompts, cut-offs (`call_terminate`: 150, 90, 90, 90 s) and the shared settings (welcome delay 700 ms, interruption after 3 words, online check after 8 s with "जी, आप लाइन पे हैं?", silence hangup 20 s) are read from the doc, so **edit CALL_SCRIPT.md first, then run this**. A test fails if the committed JSON drifts from the doc, and the disclosure test reads these files too (every welcome's first sentence has "AI" and "रिकॉर्ड"; no gendered first-person verb in any fixed line). The files hold placeholders (`@@CONVEX_SITE_URL@@`, `@@BOLNA_WEBHOOK_SECRET@@`, `@@MOLBHAV_TARGET@@`), never a secret.
+- **`pnpm bolna:build`** (offline): writes `bolna/agents/{quote,haggle,match,confirm}.json` from `docs/CALL_SCRIPT.md` (`lib/bolna/agents.ts`). Welcomes, system prompts, cut-offs (`call_terminate`: 150, 90, 90, 90 s) and the shared settings (welcome delay 700 ms, interruption after 2 words, online check after 8 s with "जी, आप लाइन पे हैं?", silence hangup 20 s) are read from the doc, so **edit CALL_SCRIPT.md first, then run this**. A test fails if the committed JSON drifts from the doc, and the disclosure test reads these files too (every welcome's first sentence has "AI" and "रिकॉर्ड"; no gendered first-person verb in any fixed line). The files hold placeholders (`@@CONVEX_SITE_URL@@`, `@@BOLNA_WEBHOOK_SECRET@@`, `@@MOLBHAV_TARGET@@`), never a secret.
 - **`pnpm bolna:sync [--target dev] [--from-convex] [--telephony plivo] [--site-url https://….convex.site] [--dry-run] [--copy-webhook-secret]`**:
   1. rebuilds the JSON files;
   2. refuses to go on without `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` and a `https://<deployment>.convex.site` URL;
@@ -85,7 +85,7 @@ finds an agent by its name and updates it in place, so the ids don't change.
 Open each agent and check:
 - **Agent** tab: the welcome's first sentence says "AI" and "रिकॉर्ड"; the prompt is CALL_SCRIPT's; "Hangup using a prompt" is on.
 - **Languages** tab: Hindi (default) and English; voice Ashutosh; transcriber Sarvam saaras:v4.
-- **Engine** tab: interruption after 3 words; user online detection after 8 s with "जी, आप लाइन पे हैं?"; hangup on user silence 20 s; total call timeout 150 s (Quote) or 90 s.
+- **Engine** tab: interruption after 2 words; user online detection after 8 s with "जी, आप लाइन पे हैं?"; hangup on user silence 20 s; total call timeout 150 s (Quote) or 90 s.
 - **Call** tab: telephony provider; **Auto Reschedule off**; **outbound call timing restrictions off** (our own call hours apply in `claimDial`).
 - **Tools** tab: exactly one custom function, `report_quote`, `POST https://<dev>.convex.site/bolna/report-quote`, header `x-molbhav-secret`. No Transfer Call, no calendar, no web search.
 - **Extractions** tab: the webhook URL and the `x-molbhav-secret` header (section 1, step 4).
