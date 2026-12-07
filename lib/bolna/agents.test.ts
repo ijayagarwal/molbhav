@@ -9,6 +9,7 @@ import {
   CallScriptError,
   ELEVENLABS_VOICE,
   fillPlaceholders,
+  FOLLOWUP_EDGE,
   graphVariables,
   parseCallScript,
   PLACEHOLDER,
@@ -74,9 +75,19 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
       if (llm.agent_type !== "graph_agent") throw new Error(`${r} must be a graph agent`);
       const { nodes, current_node_id } = llm.llm_config;
       const call = nodes.find((n) => n.id === current_node_id)!;
-      // The conversation node is the whole prompt, and its only way out is our event.
+      // The conversation node is the whole prompt; its ways out are our event and, on the Quote agent, the follow-up rule (R48).
       expect(call).toMatchObject({ node_type: "llm", prompt: built[r].agent_prompts.task_1.system_prompt });
-      expect(call.edges).toEqual([{ to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT }]);
+      const stopEdge = { to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT };
+      expect(call.edges).toEqual(r === "quote" ? [stopEdge, FOLLOWUP_EDGE] : [stopEdge]);
+      if (r === "quote") {
+        const fu = nodes.find((n) => n.id === "followup")!;
+        expect(fu).toMatchObject({ node_type: "llm", edges: [stopEdge] });
+        expect(fu.prompt).toMatch(/ASK ONLY THESE/);
+        expect(fu.prompt).toMatch(/\{\{followup_ask\}\}/);
+        expect(fu.prompt).toMatch(/बस इतना ही पूछना था/);
+        expect(fu.prompt).not.toMatch(/CHECKLIST|BEST PRICE/);
+        expect(fu.prompt).not.toMatch(/(?<!\{)\{[a-z_]+\}(?!\})/);
+      }
       expect(nodes.find((n) => n.id === "stopped")).toEqual({ id: "stopped", node_type: "static", static_message: STOP_LINE, function_call: "end_call", edges: [] });
       // Graph prompts and the welcome use {{name}} only: a single-brace variable would be read out literally.
       for (const t of [call.prompt!, built[r].agent_config.agent_welcome_message]) {
@@ -89,6 +100,10 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
     const broken = JSON.parse(JSON.stringify(built.quote));
     broken.agent_config.tasks[0].tools_config.llm_agent.llm_config.nodes[0].edges = [];
     expect(agentProblems(broken).join()).toMatch(/stop event/);
+    // R48: the follow-up node must hang up on our stop event too.
+    const noStopFu = JSON.parse(JSON.stringify(built.quote));
+    noStopFu.agent_config.tasks[0].tools_config.llm_agent.llm_config.nodes.find((n: { id: string }) => n.id === "followup").edges = [];
+    expect(agentProblems(noStopFu).join()).toMatch(/node followup/);
   });
 
   test("R42: the stop line is polite, says why, ends with नमस्ते (the end of a call) and has no gendered first-person verb", () => {

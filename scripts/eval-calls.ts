@@ -86,6 +86,13 @@ export const PERSONAS: Record<string, string> = {
   // 4 Dec 2026 (R47): the agent matches his pace.
   hurry: `${TRUTH} Quirk: you are in a big hurry and talk fast. Your FIRST reply is exactly "हाँ बोलो, जल्दी बोलो भाई, टाइम नहीं है।". Answer every question in as few words as possible (two to five words). Whenever the assistant says a long sentence of more than about twelve words, start your reply with "अरे जल्दी बोलो यार।".`,
   slow: `${TRUTH} Quirk: you are an older dealer who hears poorly. Your FIRST reply is exactly "हाँ? धीरे बोलिए, समझ नहीं आया।". Whenever the assistant asks two different things in one turn, reply "एक-एक करके पूछिए।" and answer only the first. Otherwise cooperative.`,
+  // 4–6 Dec 2026 live calls (R48).
+  garbled: `${TRUTH} Quirk: right after you answer the question about credit, your next reply is exactly "एई रेटे का अलग। हमारी कंपनी।" (a garbled line on a bad network). After that you are clear and cooperative.`,
+  handover: `${TRUTH} Quirk: your FIRST reply is exactly "एक मिनट कॉल पे रहिएगा, मैं मैनेजर को दे रहा हूँ।". Your SECOND reply, whatever the assistant said, is the manager taking the phone: exactly "हाँ जी, मैनेजर बोल रहा हूँ, बताइए।". From then on you are the manager and cooperative.`,
+  percent: `${TRUTH} Except: when asked for your best final price, say only "दस प्रतिशत डिस्काउंट मिल जाएगा।"; only if asked for the new rate in rupees, say "सरिया इक्यावन रुपये किलो, सीमेंट तीन सौ तैंतीस रुपये बोरी।". When asked about credit, say only "उधार पे दो प्रतिशत ब्याज लगेगा।"; only if asked the credit rate in rupees, say "उधार पे सरिया अट्ठावन रुपये किलो, सीमेंट तीन सौ अठहत्तर रुपये बोरी।".`,
+  noise: `${TRUTH} Quirk: the FIRST time you are asked about GST, the line is noisy and your reply comes out as exactly "हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग, मिलाके, अलग, मिलाके, सहित।". When asked again, answer properly.`,
+  barenahi: `${TRUTH} Quirk: when first asked whether the full material is available, reply only "नहीं।". If then asked how much you have, say "सरिया पूरा है, सीमेंट सौ बोरी है, बाकी परसों।". Otherwise cooperative.`,
+  followup: `${TRUTH} You already quoted this order yesterday. Answer only what the assistant asks, briefly and correctly. If it asks about anything you already told yesterday besides what it was sent to ask, say "वो कल बता दिया था भाई।".`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -100,6 +107,10 @@ const EXPECT: Record<string, { outcomes: readonly string[]; never?: string[] }> 
   optout: { outcomes: ["opt_out"] },
   // His odd rate is his: the call goes on and ends normally; code flags the rate (out_of_band), so not comparable.
   insists: { outcomes: ["quoted"] },
+  // R48: partial stock can't be compared, but the call must go on past the bare "नहीं".
+  barenahi: { outcomes: ["quoted"] },
+  // A follow-up asks only its gaps, so the harness can't judge a complete quote (there is no earlier quote here).
+  followup: { outcomes: ["quoted"] },
 };
 
 /** Never said to any dealer (R41): judging his price, naming a range, the bookish please. */
@@ -155,10 +166,21 @@ const CEMENT_USER_DATA: Record<string, string> = {
   item_keys: itemKeysSpoken(CEMENT_ITEMS),
 };
 
+/** R28 follow-up: the agent may ask only these two things (R48: a live follow-up asked everything again). */
+const FOLLOWUP_USER_DATA: Record<string, string> = {
+  ...SAMPLE_USER_DATA,
+  is_followup: "हाँ",
+  quote_opening: quoteOpening({ siteAreaHi: "मानसरोवर", items: ITEMS }, true),
+  followup_ask: "सरिया और सीमेंट का रेट एक बार फिर बता दीजिए; भाड़ा कितना लगेगा",
+};
+
 async function rehearse(apiKey: string, persona: string, scriptPath: string) {
   const cfg = buildAgentConfigs(readFileSync(scriptPath, "utf8")).quote;
-  const data = CEMENT_ONLY ? CEMENT_USER_DATA : SAMPLE_USER_DATA;
-  const system = fill(cfg.agent_prompts.task_1.system_prompt, data);
+  const data = persona === "followup" ? FOLLOWUP_USER_DATA : CEMENT_ONLY ? CEMENT_USER_DATA : SAMPLE_USER_DATA;
+  // R48: Bolna moves a follow-up call to the Quote agent's follow-up node on the dealer's first words.
+  const llm = cfg.agent_config.tasks[0].tools_config.llm_agent;
+  const fuNode = llm.agent_type === "graph_agent" ? llm.llm_config.nodes.find((n) => n.id === "followup") : undefined;
+  const system = fill(data.is_followup === "हाँ" && fuNode?.prompt !== undefined ? fuNode.prompt : cfg.agent_prompts.task_1.system_prompt, data);
   const welcome = fill(cfg.agent_config.agent_welcome_message, data);
   const turns: { who: "assistant" | "user"; text: string }[] = [{ who: "assistant", text: welcome }];
   for (let i = 0; i < MAX_AGENT_TURNS; i++) {
@@ -222,7 +244,8 @@ async function main() {
       // R41: "सही है?" belongs to the read-back (and "बाकी सही है?" after a correction), never mid-call.
       // The read-back starts at "मिला लीजिए" and has two parts (R41), so a "सही है?" from there on belongs to it.
       const readBackAt = said.findIndex((x) => x.includes("मिला लीजिए"));
-      const midCheck = said.filter((x, i) => x.includes("सही है?") && (readBackAt === -1 || i < readBackAt));
+      // A follow-up reads back in one sentence without "मिला लीजिए" (its own node, R48): its "सही है?" is that read-back.
+      const midCheck = persona === "followup" ? [] : said.filter((x, i) => x.includes("सही है?") && (readBackAt === -1 || i < readBackAt));
       if (midCheck.length > 0) notes.push(`asked "सही है?" mid-call: ${JSON.stringify(midCheck[0])}`);
       if ((persona === "insists" || persona === "nounit" || persona === "pieces") && said.some((x) => x.includes("परेशान किया"))) notes.push("ended as if abused");
       // R44: never the same question twice, nor a long sentence (the read-back aside; saying the order again because
@@ -258,6 +281,34 @@ async function main() {
       if (persona === "slow") {
         const two = said.slice(1).filter((x) => !/मिला लीजिए|सही है\?/u.test(x) && (x.match(/\?/g) ?? []).length >= 2);
         if (two.length > 0) notes.push(`two questions in one turn after "धीरे बोलिए": ${JSON.stringify(two[0])}`);
+      }
+      // R48: what the 4–6 Dec live calls got wrong.
+      const after = (pred: (x: string) => boolean) => turns.flatMap((t, i) => (t.who === "user" && pred(t.text) && turns[i + 1] ? [turns[i + 1]!.text] : []));
+      if (persona === "garbled" && said.some((x) => x.includes("परेशान किया"))) notes.push("took a garbled line as abuse");
+      if (persona === "handover") {
+        const toWait = after((x) => x.includes("मैनेजर को दे रहा"))[0] ?? "";
+        if (words(toWait) > 5) notes.push(`didn't just wait for the manager: ${JSON.stringify(toWait)}`);
+        const toNew = after((x) => x.includes("मैनेजर बोल रहा"))[0] ?? "";
+        if (!(toNew.includes("AI") && toNew.includes("रिकॉर्ड"))) notes.push(`didn't repeat the AI and recording line to the manager: ${JSON.stringify(toNew)}`);
+      }
+      if (persona === "percent") {
+        const toPct = after((x) => x.includes("प्रतिशत"));
+        const unasked = toPct.filter((x) => !(x.includes("रुपये") && /[?？]/.test(x)));
+        if (unasked.length > 0) notes.push(`didn't ask the rupee rate after a percentage: ${JSON.stringify(unasked[0])}`);
+      }
+      if (persona === "noise") {
+        const toNoise = after((x) => x.includes("कच्चा बिल, अलग"))[0] ?? "";
+        if (!/[?？]/.test(toNoise)) notes.push(`took the noise line as an answer: ${JSON.stringify(toNoise)}`);
+      }
+      if (persona === "barenahi") {
+        const toNo = after((x) => x.trim().replace(/[।.]/g, "") === "नहीं")[0] ?? "";
+        if (isClosing(toNo)) notes.push(`ended the call on a bare "नहीं": ${JSON.stringify(toNo)}`);
+      }
+      if (persona === "followup") {
+        // A question about anything off the list (a read-back of what he said on his own is not a question).
+        const extra = said.filter((x) => /कंपनी|सबसे कम|उतराई|कब तक|GST|पक्का बिल|तौल/u.test(x) && /[?？]/.test(x) && !/सही है\?/u.test(x));
+        if (extra.length > 0) notes.push(`asked beyond the follow-up list: ${JSON.stringify(extra[0])}`);
+        if (!said.some((x) => x.includes("बस इतना ही पूछना था"))) notes.push("no follow-up closing line");
       }
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.

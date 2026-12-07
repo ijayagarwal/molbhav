@@ -31,6 +31,8 @@ export const PLACEHOLDER = {
 export interface ScriptAgent {
   welcome: string;
   systemPrompt: string;
+  /** Quote only (R48): the follow-up node's prompt ("### Follow-up prompt"). */
+  followUpPrompt?: string;
   /** Hard cut-off in seconds (`call_terminate`), from the table at the top of CALL_SCRIPT.md. */
   cutOffSec: number;
 }
@@ -98,6 +100,8 @@ export function parseCallScript(md: string): CallScript {
     const row = new RegExp(`^\\| ${TABLE_NAME[round]} \\|.*\\| (\\d+) s / (\\d+) s \\|\\s*$`, "m").exec(md);
     if (!row) throw new CallScriptError(`missing the target / cut-off for ${TABLE_NAME[round]}`);
     agents[round] = { welcome: block(lines, from, to, "Welcome"), systemPrompt: block(lines, from, to, "System prompt"), cutOffSec: Number(row[2]) };
+    // R48: the Quote agent's follow-up node has its own prompt.
+    if (lines.some((l, i) => i > from && i < to && l.trim() === "### Follow-up prompt")) agents[round].followUpPrompt = block(lines, from, to, "Follow-up prompt");
   });
   const online = settingRow(md, "Online check");
   const quoted = /"([^"]+)"/.exec(online);
@@ -204,18 +208,16 @@ export const REPORT_FILLER = "जी, एक सेकंड, नोट कर �
 /** Terms the transcriber is biased towards (Sarvam saaras:v4 keyterms: at most 50, 64 characters each). */
 export function transcriberKeywords(): string[] {
   const t = BRAND_TIERS.Jaipur;
-  const terms = [
-    "TMT", "Fe500D", "Fe550D", "Fe500", "PPC", "OPC", "ISI", "GST", "mm", "सरिया", "सीमेंट", "बोरी", "कट्टा", "क्विंटल", "टन", "किलो",
-    "भाड़ा", "उतराई", "हमाली", "कांटा", "पक्का बिल", "कच्चा बिल", "उधार", "कैश",
-    // A live call heard "GST अलग" as "GST सरला": the GST answers are words the transcriber must expect.
-    "GST अलग", "GST मिलाके", "अलग", "मिलाके", "सहित",
-    ...t.steelBranded, ...t.steelLocalIsi, ...t.cementBranded,
-  ];
+  // R48 (6 Dec 2026): only codes and company names the transcriber can't guess. The everyday Hindi words that
+  // used to be here (सरिया, बोरी, भाड़ा, उतराई, हमाली, कांटा, पक्का बिल, कच्चा बिल, उधार, अलग, मिलाके, सहित) came
+  // back on unclear audio as the dealer's "answer", the list in order ("हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग,
+  // मिलाके, अलग, मिलाके, सहित"), so a call could read a fake GST mode or bill. Saaras knows those words anyway.
+  const terms = ["TMT", "Fe500D", "Fe550D", "Fe500", "PPC", "OPC", "ISI", "GST", "mm", ...t.steelBranded, ...t.steelLocalIsi, ...t.cementBranded];
   return [...new Set(terms)].slice(0, 50);
 }
 
-const TRANSCRIBER_CONTEXT =
-  "Phone call from a buyer's AI assistant to a building-material dealer in Jaipur, India. The dealer quotes TMT steel (सरिया) and cement rates in Hindi or Hinglish: rupees per kg, quintal, ton or bag, GST अलग (extra) or GST मिलाके (included), delivery (भाड़ा) and unloading (उतराई) charges, credit days (उधार).";
+// R48: in English and without answer words, so nothing in it can be read back as something the dealer said.
+const TRANSCRIBER_CONTEXT = "Phone call from a buyer's AI assistant to a building-material dealer in Jaipur, India, about steel and cement rates, in Hindi or Hinglish.";
 
 /**
  * Appended to every system prompt: the variables the prompts can't name themselves and how report_quote's
@@ -225,7 +227,7 @@ const SPEAKING_RULES = [
   // Hard rule 3 / CALL_SCRIPT rule 2, made concrete: a first live test produced "मैं … बोल रहा हूँ" despite the rule.
   "HOW TO SPEAK ABOUT YOURSELF (strict): speak as हम (we) or impersonally, never as मैं with a gendered verb. " +
     "Say \"ये मोलभाव की AI कॉल है\", \"हम {contractor_name} जी के लिए रेट ले रहे हैं\", \"जी, नोट कर लिया\", \"जी, समझ में आ गया\". " +
-    "Never say \"बोल रहा हूँ\", \"बोल रही हूँ\", \"पूछ रहा/रही हूँ\", \"समझ गया/गई\", \"मैं ठीक हूँ\", \"असिस्टेंट हूँ\". " +
+    "Never say \"बोल रहा हूँ\", \"बोल रही हूँ\", \"पूछ रहा/रही हूँ\", \"समझ गया/गई\", \"मैं ठीक हूँ\", \"असिस्टेंट हूँ\", and never a first-person verb at all (\"करूँ\", \"बताऊँ\", \"पूछूँ\"): say \"करें\", \"बताएँ\" (\"जी, किस समय कॉल करें?\"). " +
     "Small talk (\"कैसे हो?\"): one short line (\"जी, सब बढ़िया।\"), then return to the order.",
   // Hard rule 3 (never claim to be human) + S5 (the disclosure is repeated whenever identity comes up).
   "WHO IS CALLING / ROBOT OR PERSON: say plainly that this is an AI, never a person, and that the call is recorded: " +
@@ -238,6 +240,8 @@ const SPEAKING_RULES = [
     "\"जी, नोट कर लिया।\" only for a condition he set (cash only, a minimum order, a later day), at most twice in a call. " +
     "Use his own trade words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
     "Say money as Hindi number words, then रुपये and HIS unit (किलो, क्विंटल, टन, बोरी); never copy ₹, digits or प्रति from his words, never change his unit. " +
+    // R48: a live call turned his "350" into "पैंतीस सौ" (3,500).
+    "A number he said as a word (सत्तावन, अट्ठावन, पचहत्तर) you say back as that same word, never another number. Turn his digits into words exactly: 350 = तीन सौ पचास (never पैंतीस सौ), 3500 = पैंतीस सौ, 4500 = चार हज़ार पाँच सौ, 45000 = पैंतालीस हज़ार, 57 = सत्तावन. " +
     "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"बहुत ज़्यादा है\", \"डन\", \"ले लेंगे\"), and never say what a rate should be or any range of rates. " +
     // R42 (4 Dec 2026): a live call slipped into Gujarati script ("માફ કરશો").
     "Write every word in Hindi, in Devanagari (only the material terms in Latin: TMT, PPC, GST, mm); never Gujarati, Marathi, Punjabi or any other script. " +
@@ -254,7 +258,7 @@ const SPEAKING_RULES = [
     "Say once \"जी, बिल्कुल।\" (or, if he is busy, \"जी, बस एक मिनट लगेगा।\"), then from that turn on: no acknowledgment words, no explanations, no pleasantries; each question at most six words " +
     "(\"सरिया का रेट?\", \"GST अलग या मिलाके?\", \"भाड़ा कितना?\", \"कब तक पहुँचेगा?\"); never say back what he said; the read-back in ONE short part, only his figures, then \"सही है?\". " +
     "SLOW: he asks you to slow down or didn't follow (\"धीरे बोलो\", \"समझ नहीं आया\", \"फिर से बोलो\", \"क्या बोला?\"): say it again in fewer, simpler words; from then on one thing per turn, never two questions together. " +
-    "Otherwise: normal, short turns. " +
+    "\"तेज़ आवाज़ में बोलो\" or \"ज़ोर से बोलो\" means louder, not faster: \"जी।\" and your last line again. Otherwise: normal, short turns. " +
   "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
     "Irritated but not abusive (\"क्या है\", \"परेशान मत करो\"): stay calm, one short apology \"माफ़ कीजिए, बस रेट चाहिए था\", never argue; if he stays angry, end politely. " +
     "Confused (\"क्या?\", \"कौन?\", repeats your words): slow down and say it once more in simpler words. " +
@@ -264,6 +268,8 @@ const SPEAKING_RULES = [
   // decline, so the recording stays; only a clear "don't call again" is the opt-out.
   "ABUSE (strict): if he swears, insults or threatens (गाली, \"साले\", \"बकवास बंद कर\", \"दिमाग मत खा\" and the like), never repeat, quote, answer or argue with his words, " +
     "never explain, and ask nothing more. Say only \"जी, माफ़ कीजिए, परेशान किया। धन्यवाद, नमस्ते।\" and end the call. Only if he also clearly says not to call again, say the opt-out line instead. " +
+    // R48: a live call ended as abuse on a garbled "एई रेटे का अलग। हमारी कंपनी।".
+    "Only words you clearly heard and could repeat count as abuse; an unclear, garbled or half-heard phrase never does: ask once instead. " +
     // R44: the line used to be "…आवाज़ कट गई थी।", which a live call said to "अब करना क्या है?" when nothing had cut.
     "One exception: if he can't hear you or asks you to speak after your silence (\"हेलो?\", \"अरे कुछ बोल\", \"बोलता क्यों नहीं\"), it is not abuse: \"जी, माफ़ कीजिए।\" and your last question again in fewer words. " +
     "A question about what you want (\"करना क्या है?\", \"क्या चाहिए?\") is not this case: answer it. " +
@@ -381,12 +387,18 @@ export function graphVariables(text: string): string {
   return text.replace(/(?<!\{)\{([a-z_]+)\}(?!\})/g, "{{$1}}");
 }
 
-/** A graph agent's edge: ours wait only for an injected event. */
-export interface GraphEdge {
-  to_node_id: string;
-  condition_type: "event";
-  event_name: string;
-}
+/**
+ * A graph agent's edge: our stop event (R42), or a rule on the call's variables that Bolna checks in code before any
+ * LLM, at no cost (R48: a follow-up call moves to its own node).
+ */
+export type GraphEdge =
+  | { to_node_id: string; condition_type: "event"; event_name: string }
+  | {
+      to_node_id: string;
+      condition_type: "expression";
+      condition: string;
+      expression: { logic: "and" | "or"; conditions: { variable: string; operator: "eq"; value: string }[] };
+    };
 
 /** A graph agent's node: the conversation (an LLM node) or a fixed line (a static node). */
 export interface GraphNode {
@@ -398,8 +410,17 @@ export interface GraphNode {
   edges: GraphEdge[];
 }
 
-/** The graph agent's model block: the conversation node, and the stop node our event leads to. */
-function graphLlmAgent(round: Round, prompt: string) {
+/** R48: a follow-up call (user_data is_followup = "हाँ", lib/bolna/userData.ts) moves to its own node at once. */
+export const FOLLOWUP_EDGE: GraphEdge = {
+  to_node_id: "followup",
+  condition_type: "expression",
+  condition: "a follow-up call",
+  expression: { logic: "and", conditions: [{ variable: "recipient_data.is_followup", operator: "eq", value: "हाँ" }] },
+};
+
+/** The graph agent's model block: the conversation node (and the Quote follow-up node), and the stop node our event leads to. */
+function graphLlmAgent(round: Round, prompt: string, followUpPrompt?: string) {
+  const stop: GraphEdge = { to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT };
   const nodes: GraphNode[] = [
     {
       id: "call",
@@ -407,8 +428,10 @@ function graphLlmAgent(round: Round, prompt: string) {
       prompt,
       // With no matching edge the agent stays on this node, so the call runs exactly as a plain agent's would;
       // the agent still ends it itself after its closing line (hangup_after_LLMCall, end_call).
-      edges: [{ to_node_id: "stopped", condition_type: "event", event_name: STOP_EVENT }],
+      edges: followUpPrompt === undefined ? [stop] : [stop, FOLLOWUP_EDGE],
     },
+    // R48: the follow-up node never sees the normal checklist; our stop still ends it.
+    ...(followUpPrompt === undefined ? [] : [{ id: "followup", node_type: "llm" as const, prompt: followUpPrompt, edges: [stop] }]),
     // A static node without transitions plays its message and then hangs up (end_call); no LLM is involved.
     { id: "stopped", node_type: "static", static_message: STOP_LINE, function_call: "end_call", edges: [] },
   ];
@@ -434,6 +457,7 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
   // report_quote exists only on the Match agent (R23), so only its prompt carries the tool instructions.
   const plainPrompt = `${a.systemPrompt}\n\n${round === "match" ? PROMPT_FOOTER : PROMPT_FOOTER_NO_TOOL}`;
   const prompt = graph ? graphVariables(plainPrompt) : plainPrompt;
+  const followUpPrompt = graph && a.followUpPrompt !== undefined ? graphVariables(`${a.followUpPrompt}\n\n${PROMPT_FOOTER_NO_TOOL}`) : undefined;
   return {
     agent_config: {
       agent_name: agentName(round, PLACEHOLDER.target),
@@ -449,7 +473,7 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
           tools_config: {
             // R23/R42: gpt-4.1-mini (conversationLlm). Parse and extraction stay on R19's model.
             llm_agent: graph
-              ? graphLlmAgent(round, prompt)
+              ? graphLlmAgent(round, prompt, followUpPrompt)
               : { agent_type: "simple_llm_agent" as const, agent_flow_type: "streaming", llm_config: conversationLlm(round) },
             synthesizer: synthesizer(voice, "hi"),
             transcriber: {
@@ -565,10 +589,17 @@ export function agentProblems(config: AgentConfig): string[] {
   if (llm.agent_type === "graph_agent") {
     const nodes = llm.llm_config.nodes;
     const start = nodes.find((n) => n.id === llm.llm_config.current_node_id);
-    const edge = start?.edges.find((e) => e.condition_type === "event" && e.event_name === STOP_EVENT);
-    const stop = nodes.find((n) => n.id === edge?.to_node_id);
-    if (stop === undefined || stop.node_type !== "static" || stop.function_call !== "end_call" || stop.edges.length > 0) {
-      out.push("the stop event must lead from the start node to a static end_call node");
+    // Every conversation node, the start node first (R48: the follow-up node too), must hang up on our stop event.
+    const talking = [start, ...nodes.filter((n) => n !== start && n.node_type === "llm")];
+    for (const node of talking) {
+      const edge = node?.edges.find((e) => e.condition_type === "event" && e.event_name === STOP_EVENT);
+      const stop = nodes.find((n) => n.id === edge?.to_node_id);
+      if (stop === undefined || stop.node_type !== "static" || stop.function_call !== "end_call" || stop.edges.length > 0) {
+        out.push(node === start ? "the stop event must lead from the start node to a static end_call node" : `the stop event must lead from node ${node?.id} to a static end_call node`);
+      }
+    }
+    for (const e of start?.edges ?? []) {
+      if (e.condition_type === "expression" && !nodes.some((n) => n.id === e.to_node_id && n.node_type === "llm")) out.push(`the rule edge leads to no conversation node (${e.to_node_id})`);
     }
   }
   if (task.task_config.hangup_after_LLMCall !== true) out.push("the agent must end its own calls (hangup_after_LLMCall)");
