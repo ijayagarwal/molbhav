@@ -26,7 +26,7 @@ test("a new person: onboarding, then the waiting screen", async ({ page, lang, i
   await page.getByRole("button", { name: L("आगे", "Next"), exact: true }).click();
   await page.getByRole("button", { name: L("मानसरोवर", "Mansarovar") }).click();
   await page.getByRole("button", { name: L("शुरू कीजिए", "Let's start") }).click();
-  await expect(page.getByRole("link", { name: L("तब तक डेमो आज़माइए", "Try the demo meanwhile") })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: L("तब तक नमूना ऑर्डर आज़माइए", "Try a sample order meanwhile") })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("main")).toContainText("+91 98290 12345");
   if (OUT) await page.screenshot({ path: `${OUT}/pending-${tag}.png`, fullPage: true });
   await expectNoHorizontalScroll(page);

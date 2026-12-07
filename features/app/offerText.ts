@@ -9,7 +9,7 @@ import type { api } from "@/convex/_generated/api";
 import { DELIVER_BY } from "@/lib/config";
 import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
-import { formatRate } from "@/lib/numbers";
+import { formatPaise, formatRate } from "@/lib/numbers";
 import { displayRatePerBase, lineBreakdown } from "@/lib/pricing";
 
 export type BoardQuote = FunctionReturnType<typeof api.board.get>["quotes"][number];
@@ -65,3 +65,31 @@ export function rateLines(q: BoardQuote | undefined, items: OrderItem[], t: T): 
   if (q.discountPct !== undefined && lines.length > 0) lines.push(t("offer.discountLine", { pct: q.discountPct }));
   return lines.length > 0 ? lines : ["—"];
 }
+
+/**
+ * R55: "सामान आए तो ये देख लीजिए" on Placed: what to check when the material arrives, for a buyer who has never
+ * taken a delivery before. Every line comes from the placed offer (what he confirmed): each item's quantity and
+ * brand (steel weighed on a kanta or by standard weight; cement bags counted), the pakka bill for the total,
+ * unloading when he does it free, and a percentage discount on the bill. Nothing is added that he didn't say.
+ */
+export function deliveryChecks(q: BoardQuote, items: OrderItem[], t: T): string[] {
+  const out: string[] = [];
+  for (const item of items) {
+    const line = q.lines.find((l) => l.orderItemId === item.id);
+    if (line === undefined || line.inStock === "no" || item.quantity === undefined || item.unit === undefined) continue;
+    const what = item.material === "tmt_steel" ? `${itemName(item, t)} ${item.diameterMm ?? ""}mm`.replace(/\s+mm$/, "") : itemName(item, t);
+    const qty = `${item.quantity} ${t(`unit.${item.unit}` as DictKey)}`;
+    const brand = line.brandOffered ? ` · ${line.brandOffered}` : "";
+    if (item.material === "tmt_steel") {
+      const how = q.weightBasis === "kanta" ? t("placed.checkKanta") : q.weightBasis === "standard" ? t("placed.checkStandard") : null;
+      out.push(t("placed.checkItem", { what, qty, brand }) + (how ? `: ${how}` : ""));
+    } else {
+      out.push(t("placed.checkItem", { what, qty, brand }) + `: ${t("placed.checkCount")}`);
+    }
+  }
+  if (q.discountPct !== undefined && q.landed.discount) out.push(t("placed.checkDiscount", { pct: q.discountPct }));
+  if (q.billType === "pakka") out.push(t("placed.checkBill", { total: formatPaise(q.total) }));
+  if (q.totalSource === "computed" && !q.flags.includes("unloading_unknown") && q.landed.unloading === 0) out.push(t("placed.checkUnloading"));
+  return out;
+}
+

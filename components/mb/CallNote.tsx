@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CallLine } from "./CallDetail";
-import { NextBold, PhoneBold, SpeakerHighBold, StopBold, WarningBold } from "./icons";
+import { DownBold, NextBold, PhoneBold, SpeakerHighBold, StopBold, WarningBold } from "./icons";
 import type { NoteTone } from "@/lib/callSummary";
 
 // CallNote (R34). Props only. One call, as the contractor reads it afterwards: which call, how it ended
@@ -82,17 +82,50 @@ export function CallNoteBody({ status, mood, summary, points, placeholder, liste
  * the name: the one-tap call link (DealerCallLink) or a line saying why there is no number (R38). `badge` sits
  * under the name: on Placed, the NoteTag saying the order went to this dealer (R43).
  */
-export function CallNoteGroup({ dealer, contact, badge, children }: { dealer: string; contact?: ReactNode; badge?: ReactNode; children: ReactNode }) {
+export function CallNoteGroup({
+  dealer,
+  contact,
+  badge,
+  status,
+  toggle,
+  children,
+}: {
+  dealer: string;
+  contact?: ReactNode;
+  badge?: ReactNode;
+  /** R55: how this dealer's last call ended, next to the name, so the folded card still says it. */
+  status?: ReactNode;
+  /** R55: the calls fold behind this (e.g. "क्या बात हुई · 2 कॉल"); without it they show open. */
+  toggle?: string;
+  children: ReactNode;
+}) {
+  const calls = <ol className="flex flex-col">{children}</ol>;
   return (
     <li className="flex flex-col gap-3 rounded-card bg-card p-4 ring-1 ring-rule">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col items-start gap-1">
           <h3 className="min-w-0 break-words font-display text-title-2">{dealer}</h3>
-          {badge ?? null}
+          {badge || status ? (
+            <div className="flex flex-wrap gap-2">
+              {badge ?? null}
+              {status ?? null}
+            </div>
+          ) : null}
         </div>
         {contact ?? null}
       </div>
-      <ol className="flex flex-col">{children}</ol>
+      {toggle ? (
+        // R55: folded by default, so Result and Placed stay a few screens long on a phone; one tap opens the calls.
+        <details className="group">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-card border border-rule px-4 text-label text-neel touch-manipulation [&::-webkit-details-marker]:hidden">
+            <span>{toggle}</span>
+            <DownBold aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="pt-3">{calls}</div>
+        </details>
+      ) : (
+        calls
+      )}
     </li>
   );
 }

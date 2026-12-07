@@ -28,7 +28,7 @@ import { initials } from "@/lib/initials";
 import { spacedPhone } from "@/lib/profile";
 import { AppFrame } from "./AppFrame";
 import { CallNotesSection } from "./CallNotesSection";
-import { parchiChips, parchiLines } from "./offerText";
+import { deliveryChecks, parchiChips, parchiLines } from "./offerText";
 import { OrderLoading, OrderMissing } from "./OrderStates";
 import { useNow } from "./useNow";
 import { useOrderScreen } from "./useOrderScreen";
@@ -110,6 +110,7 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
   // What the dealer said on the confirm call that placed it (its note; never a price).
   const confirmNote = placed && call?.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined;
   const contact = dealer ? contacts?.find((c) => c.dealerId === dealer._id) : undefined;
+  const checks = placed && quote ? deliveryChecks(quote, data.order.items as OrderItem[], t) : [];
 
   return (
     <AppFrame back={back} title={title} deskDock={false} hasCommitAction phoneDock={null} mode={data.order.mode}>
@@ -161,6 +162,24 @@ export function PlacedScreen({ orderId }: { orderId: string }) {
               </a>
             </div>
           </section>
+
+          {checks.length > 0 ? (
+            // R55: what to check at delivery, from what the dealer confirmed (offerText.ts deliveryChecks).
+            <section aria-labelledby="placed-check" className="flex flex-col gap-3 rounded-card border border-rule bg-card p-4">
+              <h2 id="placed-check" className="font-display text-title-2">
+                {t("placed.checkTitle")}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {checks.map((line) => (
+                  <li key={line} className="flex items-start gap-2 text-body">
+                    <CheckBold aria-hidden="true" className="mt-1 size-4 shrink-0 text-hara" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-meta text-ink-2">{t("placed.checkNote")}</p>
+            </section>
+          ) : null}
         </>
       ) : (
         <section className="flex flex-col gap-3" aria-live="polite">

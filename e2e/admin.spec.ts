@@ -32,7 +32,7 @@ test("approve a pending person from the People page", async ({ browser, page, er
   await p2.getByRole("button", { name: "Next", exact: true }).click();
   await p2.getByRole("button", { name: "Sanganer" }).click();
   await p2.getByRole("button", { name: "Let's start" }).click();
-  await expect(p2.getByRole("link", { name: "Try the demo meanwhile" })).toBeVisible({ timeout: 20_000 });
+  await expect(p2.getByRole("link", { name: "Try a sample order meanwhile" })).toBeVisible({ timeout: 20_000 });
 
   // The admin approves her.
   await page.context().addCookies([{ name: "lang", value: "en", url: "http://localhost:3000" }]);

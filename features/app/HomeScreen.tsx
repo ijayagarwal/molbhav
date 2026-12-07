@@ -31,7 +31,9 @@ export function HomeScreen({ returning = false }: { returning?: boolean }) {
   useEffect(() => {
     void (returning ? loadHome() : loadSignIn());
   }, [returning]);
-  if (account === undefined) return <Loading />;
+  // No session cookie: the answer will be "signed out", so sign-in shows at once instead of after the round trip
+  // to the backend (R53). If the answer differs after all, the screen follows it.
+  if (account === undefined) return returning ? <Loading /> : <SignInScreen />;
   if (account === null) return <SignInScreen />;
   if (account.access === "blocked") return <BlockedScreen email={account.email} />;
   // An old anonymous session (before R26) carries on only if the founders already approved it.

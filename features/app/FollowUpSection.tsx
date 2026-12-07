@@ -89,6 +89,7 @@ export function FollowUpSection({ orderId, items, creditDaysWanted, quotes, name
           unavailable={s.block !== null && s.block !== "running" ? t(`followUp.why.${s.block}` as DictKey, { max: s.max }) : undefined}
           done={completed ? t("followUp.done") : undefined}
           error={failed === q._id ? t("followUp.startFailed") : undefined}
+          moreLabel={(n) => t("followUp.more", { n })}
         />
       ))}
     </section>

@@ -1,7 +1,8 @@
 import { formatPaise } from "@/lib/numbers";
 
 // ComparisonTable (DESIGN §11): rows = dealers; columns = landed total, rate per unit, GST, delivery, credit,
-// ETA. The winner row is highlighted. On a phone it scrolls sideways with the dealer column frozen.
+// ETA. The winner row is highlighted. On a phone (below 640 px) each dealer is a card instead (R55: the
+// sideways-scrolling table cut its rate column off at 360 px): name and total, every rate, then the terms.
 // R50: every dealer's offer is a row, not only the comparable ones: an offer that still needs a check, or one set
 // aside after a confirm call, carries a tag under the name (and a set-aside one is dimmed). With `onSelect`, the
 // dealer cell is a button that opens that dealer's whole offer below the table (the screen draws it).
@@ -44,6 +45,70 @@ export interface ComparisonLabels {
 }
 
 export function ComparisonTable({ rows, labels }: { rows: ComparisonRow[]; labels: ComparisonLabels }) {
+  return (
+    <>
+      <ComparisonCards rows={rows} labels={labels} />
+      <div className="hidden sm:block">
+        <ComparisonGrid rows={rows} labels={labels} />
+      </div>
+    </>
+  );
+}
+
+/** Phones (R55): one card per dealer, the whole card a button when it opens the dealer's offer. */
+function ComparisonCards({ rows, labels }: { rows: ComparisonRow[]; labels: ComparisonLabels }) {
+  return (
+    <ul className="flex flex-col gap-2 sm:hidden" aria-label={labels.caption}>
+      {rows.map((r) => {
+        const bg = r.winner ? "bg-haldi/30" : r.selected ? "bg-cement" : "bg-card";
+        const rates = Array.isArray(r.rate) ? r.rate : [r.rate];
+        // Each term with its column's name, since the card has no header row ("GST: अलग", "उधार: 7 दिन").
+        const named = (label: string, value: string) => (value === "" || value === "—" || value === "?" ? "" : `${label}: ${value}`);
+        const terms = [named(labels.gst, r.gst), named(labels.delivery, r.delivery), named(labels.credit, r.credit), r.eta].filter((x) => x !== "" && x !== "—");
+        const body = (
+          <>
+            <span className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="text-label">{r.name}</span>
+                {r.winner ? <span className="text-meta font-ui-semibold">{labels.best}</span> : null}
+                {r.badge ? <span className="text-meta text-ink-2">{r.badge}</span> : null}
+                {r.tag ? <span className={`text-meta font-ui-semibold ${r.tag.tone === "bad" ? "text-lal" : "text-ink-2"}`}>{r.tag.label}</span> : null}
+              </span>
+              {r.totalPaise === null ? (
+                <span className="shrink-0 text-label text-lal">{r.flag ?? "—"}</span>
+              ) : (
+                <span className={`shrink-0 whitespace-nowrap font-mono text-ledger font-semibold tabular-nums ${r.dim ? "line-through" : ""}`}>
+                  {formatPaise(r.totalPaise)}
+                </span>
+              )}
+            </span>
+            <span className="flex flex-col gap-0.5 text-meta text-ink-2">
+              {rates.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </span>
+            {terms.length > 0 ? <span className="text-meta text-ink-2">{terms.join(" · ")}</span> : null}
+            {r.onSelect && labels.select ? <span className="text-meta text-neel underline underline-offset-2">{labels.select}</span> : null}
+          </>
+        );
+        const box = `flex w-full flex-col gap-2 rounded-card p-4 text-left ring-1 ring-rule ${bg} ${r.dim ? "text-ink-2" : ""}`;
+        return (
+          <li key={r.id} aria-current={r.winner ? "true" : undefined}>
+            {r.onSelect ? (
+              <button type="button" onClick={r.onSelect} aria-pressed={r.selected ?? false} className={`${box} min-h-14 touch-manipulation`}>
+                {body}
+              </button>
+            ) : (
+              <div className={box}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ComparisonGrid({ rows, labels }: { rows: ComparisonRow[]; labels: ComparisonLabels }) {
   const head = "whitespace-nowrap px-3 py-2 text-left text-label text-ink-2";
   const cell = "whitespace-nowrap px-3 py-3 text-meta";
   return (

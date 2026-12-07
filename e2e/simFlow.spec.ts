@@ -56,8 +56,8 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   const notes = page.getByRole("region", { name: L("हर कॉल का हाल", "What happened on each call") });
   await expect(notes).toContainText(L("फ़ोन नहीं उठाया", "Didn't pick up"));
   await expect(notes).toContainText(L("मोलभाव किया", "We bargained by citing a real lower quote"));
-  // R38: a real dealer's card has a one-tap call link; demo dealers are fictional, so their cards say so instead.
-  await expect(notes.getByText(L("डेमो dealer · असली नंबर नहीं", "Demo dealer · no real number")).first()).toBeVisible();
+  // R38: a real dealer's card has a one-tap call link; sample dealers are fictional, so their cards say so instead.
+  await expect(notes.getByText(L("नमूना dealer · असली नंबर नहीं", "Sample dealer · no real number")).first()).toBeVisible();
   await expect(notes.locator('a[href^="tel:"]')).toHaveCount(0);
   if (process.env.E2E_SHOTS) await notes.screenshot({ path: `${process.env.E2E_SHOTS}/notes-${lang}.png` });
 
@@ -98,8 +98,12 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expect(chosen).toContainText(L("ऑर्डर इन्हें दिया", "Ordered from them"));
   await expect(chosen).toContainText(L("पक्का करने की कॉल", "Confirm call"));
   await expect(calls).toContainText(L("फ़ोन नहीं उठाया", "Didn't pick up"));
-  await expect(calls).toContainText(L("डेमो कॉल की रिकॉर्डिंग नहीं होती", "Demo calls have no recording"));
-  const talk = chosen.locator("details").first();
+  await expect(calls).toContainText(L("नमूना कॉल की रिकॉर्डिंग नहीं होती", "Sample calls have no recording"));
+  // R55: a dealer's calls are folded; open them, then one call's whole conversation.
+  const group = chosen.locator("details").first();
+  await group.locator("summary").first().click();
+  await expect(group).toHaveAttribute("open", "");
+  const talk = group.locator("details").first();
   await talk.locator("summary").click();
   await expect(talk).toHaveAttribute("open", "");
   await expectNoHorizontalScroll(page);

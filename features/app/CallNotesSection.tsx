@@ -82,6 +82,12 @@ export function CallNotesSection({ id, heading, sub, calls, dealers, contacts, d
               dealer={nameOf(group.dealerId)}
               contact={contactLine(group.dealerId)}
               badge={group.dealerId === chosenDealerId ? <NoteTag label={t("notes.chosen")} tone="good" /> : undefined}
+              status={(() => {
+                // R55: the folded card still says how his last call ended.
+                const latest = group.notes[group.notes.length - 1]?.status;
+                return latest ? <NoteTag label={t(`notes.st.${latest.key}` as DictKey)} tone={latest.tone} /> : undefined;
+              })()}
+              toggle={t(group.notes.length === 1 ? "notes.showCall" : "notes.showCalls", { n: group.notes.length })}
             >
               {group.notes.map(({ call, status }) => {
                 const mood = call.summary ? noteMood(call.summary.mood) : null;
