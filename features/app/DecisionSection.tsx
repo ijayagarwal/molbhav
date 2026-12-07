@@ -31,6 +31,14 @@ export function DecisionSection({ orderId, items, creditDaysWanted, winner, rank
     switch (l.kind) {
       case "cheapest":
         return { tone: "good", text: t("decision.cheapest", { n: l.of }) };
+      case "nearCheapest":
+        return {
+          tone: "good",
+          text:
+            l.reason === "credit"
+              ? t("decision.nearCredit", { dealer: nameOf(l.dealerId), x: formatPaise(l.morePaise).replace("₹", ""), n: l.days })
+              : t("decision.nearSooner", { dealer: nameOf(l.dealerId), x: formatPaise(l.morePaise).replace("₹", "") }),
+        };
       case "only":
         return { tone: "good", text: t("decision.only") };
       case "vsNext":

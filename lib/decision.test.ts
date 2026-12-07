@@ -30,3 +30,16 @@ describe("the decision lines under the winner (R39)", () => {
     expect(decisionLines(pricier, [pricier, OM], []).some((l) => l.kind === "vsNext")).toBe(false);
   });
 });
+
+describe("a winner up to 0.5% dearer (8 Dec 2026)", () => {
+  test("won on the credit he asked for: says how much more than the cheapest, and why; never 'the lowest'", () => {
+    const bal = { ...BAL, creditDays: 15 };
+    const om = { ...OM, total: 19940000 };
+    const lines = decisionLines(bal, [om, bal], []);
+    expect(lines[0]).toEqual({ kind: "nearCheapest", dealerId: "omsai", morePaise: 70000, reason: "credit", days: 15 });
+    expect(lines.some((l) => l.kind === "cheapest" || l.kind === "vsNext")).toBe(false);
+  });
+  test("won on an earlier delivery (same credit): the reason is the delivery", () => {
+    expect(decisionLines(BAL, [OM, BAL], [])[0]).toMatchObject({ kind: "nearCheapest", reason: "delivery" });
+  });
+});

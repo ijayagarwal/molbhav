@@ -16,6 +16,8 @@ export interface ParchiLine {
 interface Props {
   heading: string;
   status: string;
+  /** The status in hara (a final or placed offer, the default) or lal (an offer that still needs a check, R50). */
+  statusTone?: "hara" | "lal" | "muted";
   dealerName: string;
   totalPaise: number;
   allInLabel: string;
@@ -42,14 +44,14 @@ function ParchiFrame({ children }: { children: ReactNode }) {
   );
 }
 
-export function Parchi({ heading, status, dealerName, totalPaise, allInLabel, lines, chips, watermark }: Props) {
+export function Parchi({ heading, status, statusTone = "hara", dealerName, totalPaise, allInLabel, lines, chips, watermark }: Props) {
   return (
     <ParchiFrame>
       {/* The stamp sits in the header row (top-right), so it never covers the status or the money; on a
           narrow card it wraps under the header instead of overlapping it. */}
       <header className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-2 text-meta">
         <span className="text-ink-2">{heading}</span>
-        <span className="font-ui-semibold text-hara">{status}</span>
+        <span className={`font-ui-semibold ${statusTone === "lal" ? "text-lal" : statusTone === "muted" ? "text-ink-2" : "text-hara"}`}>{status}</span>
         {watermark ? <DemoStamp label={watermark} className="ml-auto" /> : null}
       </header>
       <h3 className="font-display text-title-2">{dealerName}</h3>

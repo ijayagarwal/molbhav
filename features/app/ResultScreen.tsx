@@ -2,19 +2,21 @@
 
 // Result (DESIGN §12.7, design/reference/Result.html): the winner's Parchi, the saving tally ("₹X कम ·
 // आपके dealer के पहले रेट से", or "बीच वाले रेट से"), the regular dealer's card with "उन्हीं से लीजिए",
-// the comparison table (comparable only), then the not-comparable list, and "{dealer} को confirm कीजिए".
+// "सभी dealers के रेट": every dealer's offer in one table (R50: the ranked ones, then those that still need a check,
+// then any set aside after a confirm call), each row opening that dealer's whole offer, and "{dealer} को confirm कीजिए".
 // Special states: "आपके dealer ही सबसे सस्ते" (no tally) and "सिर्फ 1 रेट मिला". The result is spoken once
 // (V7) unless the contractor turned that off. Every number comes from lib/result.ts → lib/pricing.ts.
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
 import { DeskActionBar } from "@/components/mb/DeskActionBar";
 import { ComparisonTable } from "@/components/mb/ComparisonTable";
 import { CheckBold, PhoneBold } from "@/components/mb/icons";
 import { ModeBadge } from "@/components/mb/ModeBadge";
-import { Parchi, type ParchiLine } from "@/components/mb/Parchi";
+import { Parchi } from "@/components/mb/Parchi";
 import { Tally } from "@/components/mb/Tally";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -22,11 +24,10 @@ import { earcons } from "@/lib/client/earcons";
 import { haptics } from "@/lib/client/haptics";
 import { usePrefs } from "@/lib/client/prefs";
 import { DELIVER_BY } from "@/lib/config";
-import type { DeliverBy, OrderItem, QuoteLine, Unit } from "@/lib/domain";
+import type { OrderItem } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
-import { formatPaise, formatRate } from "@/lib/numbers";
-import { displayRatePerBase, lineBreakdown } from "@/lib/pricing";
+import { formatPaise } from "@/lib/numbers";
 import { resultSummaryText } from "@/lib/readback";
 import { buildResult, type ResultQuote } from "@/lib/result";
 import { ShareSheet } from "@/features/share/ShareSheet";
@@ -34,6 +35,8 @@ import { AppFrame } from "./AppFrame";
 import { CallNotesSection } from "./CallNotesSection";
 import { DecisionSection } from "./DecisionSection";
 import { FollowUpSection } from "./FollowUpSection";
+import { OfferDetail } from "./OfferDetail";
+import { parchiChips, parchiLines, rateLines } from "./offerText";
 import { speak } from "@/lib/client/speak";
 import { OrderLoading, OrderMissing } from "./OrderStates";
 import { useOrderScreen } from "./useOrderScreen";
@@ -67,9 +70,10 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const [placing, setPlacing] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [placeFailed, setPlaceFailed] = useState<false | "failed" | { start: number; end: number }>(false);
+  // R50: the dealer whose whole offer is open under the table.
+  const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const reduced = useReducedMotion();
   const spoken = useRef(false);
-  const unitWord = (u: Unit) => t(`unit.${u}` as DictKey);
-  const rateUnit = (u: Unit) => t(`rateUnit.${u}` as DictKey);
 
   const back = { href: "/app", label: t("rail.home") };
   const quotes = data?.quotes ?? [];
@@ -105,6 +109,14 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [winnerId]);
 
+  // Opening an offer brings it into view (and focus, for a screen reader) under the table.
+  useEffect(() => {
+    if (openOffer === null) return;
+    const el = document.getElementById("offer-detail");
+    el?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  }, [openOffer, reduced]);
+
   if (order === undefined || (order && data === undefined)) {
     return (
       <AppFrame back={back} title={t("result.barTitle")} phoneDock={null}>
@@ -120,11 +132,11 @@ export function ResultScreen({ orderId }: { orderId: string }) {
     );
   }
 
-  const go = async (quoteId: string) => {
+  const go = async (quoteId: string, withCheck = false) => {
     setPlacing(quoteId);
     setPlaceFailed(false);
     try {
-      await place({ orderId: order._id, expectedQuoteId: quoteId as Id<"quotes"> });
+      await place({ orderId: order._id, expectedQuoteId: quoteId as Id<"quotes">, ...(withCheck ? { withCheck: true } : {}) });
       router.push(`/app/order/${order._id}/placed`);
     } catch (e) {
       setPlacing(null);
@@ -137,28 +149,15 @@ export function ResultScreen({ orderId }: { orderId: string }) {
   const winner = view.winner;
   const wq = winner ? data.quotes.find((q) => q._id === winner._id) : undefined;
   const wantsCredit = (data.order.creditDaysWanted ?? 0) > 0;
-
-  // Parchi lines from the same math as the total (lib/pricing.ts lineBreakdown); a stated all-in total
-  // shows no per-item lines (R1).
-  const parchiLines: ParchiLine[] = [];
-  if (wq && wq.totalSource === "computed") {
-    const items = data.order.items as OrderItem[];
-    for (const l of lineBreakdown(items, wq.lines as QuoteLine[], wantsCredit)) {
-      const item = items.find((i) => i.id === l.itemId)!;
-      const what = item.material === "tmt_steel" ? `TMT ${item.diameterMm ?? ""}mm ${item.grade ?? ""}`.trim() : `${item.cementType ?? ""}`;
-      parchiLines.push({ label: `${what} · ${item.quantity} ${unitWord(item.unit!)} × ${formatRate(l.rate)}/${rateUnit(l.rateUnit)}`, amount: l.subtotal });
-    }
-    if (wq.landed.gst > 0) parchiLines.push({ label: t("parchi.gst", { rate: 18 }), amount: wq.landed.gst });
-    const charges = wq.landed.delivery + wq.landed.unloading;
-    parchiLines.push({ label: t("parchi.deliveryUnloading"), amount: charges === 0 ? t("parchi.free") : charges, tone: charges === 0 ? "hara" : undefined });
-  }
-  const chips = wq
-    ? [
-        wq.deliveryBy ? DELIVER_BY[wq.deliveryBy as DeliverBy][lang] : null,
-        wq.creditDays ? t("parchi.credit", { n: wq.creditDays }) : t("parchi.cash"),
-        wq.billType === "pakka" ? (wq.weightBasis === "kanta" ? `${t("parchi.pakka")} · ${t("parchi.kanta")}` : t("parchi.pakka")) : null,
-      ].filter((c): c is string => c !== null)
-    : [];
+  const items = data.order.items as OrderItem[];
+  const noteOf = (call: (typeof data.calls)[number] | undefined) => (call?.summary ? (lang === "hi" ? call.summary.hi : call.summary.en) : undefined);
+  /** The last confirm call made for an offer (what the dealer said when it was set aside). */
+  const confirmCallFor = (quoteId: string) => data.calls.filter((c) => c.round === "confirm" && c.confirmQuoteId === quoteId).sort((a, b) => a._creationTime - b._creationTime).at(-1);
+  // The offer set aside last after its confirm call (terms changed, a no, not reached): said plainly at the top.
+  const lastSetAsideId = data.order.termsChangedQuoteIds.at(-1);
+  const lastSetAside = lastSetAsideId ? data.quotes.find((q) => q._id === lastSetAsideId) : undefined;
+  const openedOffer = openOffer ? view.offers.find((o) => o.quote._id === openOffer) : undefined;
+  const openedQuote = openedOffer ? data.quotes.find((q) => q._id === openedOffer.quote._id) : undefined;
 
   const s = view.savings;
   /** A result that isn't simply "the cheapest of several": only one quote, or the regular dealer is cheapest. */
@@ -174,10 +173,12 @@ export function ResultScreen({ orderId }: { orderId: string }) {
 
   return (
     <AppFrame back={back} title={special || !winner ? t("result.barTitle") : t("result.title")} deskDock={false} hasCommitAction phoneDock={confirmButton} mode={data.order.mode}>
-      {data.order.termsChangedQuoteIds.length > 0 ? (
-        <p role="alert" className="rounded-card border-[1.5px] border-lal bg-card px-4 py-3 text-label text-lal">
-          {t(SET_ASIDE_NOTICE[data.order.setAsideReason ?? "terms_changed"])}
-        </p>
+      {lastSetAside ? (
+        <section role="alert" className="flex flex-col gap-1 rounded-card border-[1.5px] border-lal bg-card px-4 py-3">
+          <p className="text-label text-lal">{t("result.setAsideTitle", { dealer: nameOf(lastSetAside.dealerId) })}</p>
+          {noteOf(confirmCallFor(lastSetAside._id)) ? <p className="text-body">{noteOf(confirmCallFor(lastSetAside._id))}</p> : null}
+          {winner ? <p className="text-meta text-ink-2">{t(SET_ASIDE_NOTICE[data.order.setAsideReason ?? "terms_changed"])}</p> : null}
+        </section>
       ) : null}
       {placeFailed ? (
         <p role="alert" className="rounded-card border-[1.5px] border-lal bg-card px-4 py-3 text-label text-lal">
@@ -201,8 +202,8 @@ export function ResultScreen({ orderId }: { orderId: string }) {
             dealerName={nameOf(winner.dealerId)}
             totalPaise={winner.total}
             allInLabel={wq.totalSource === "stated" ? t("result.statedTotal") : t("parchi.allIn")}
-            lines={parchiLines}
-            chips={chips}
+            lines={parchiLines(wq, items, wantsCredit, t)}
+            chips={parchiChips(wq, t, lang)}
             watermark={data.order.mode === "sim" ? t("demo.watermark") : undefined}
           />
 
@@ -254,42 +255,60 @@ export function ResultScreen({ orderId }: { orderId: string }) {
         </>
       ) : (
         <section className="flex flex-col gap-2 rounded-card border border-rule bg-card p-4">
-          <p className="font-display text-title-2">{t("result.empty")}</p>
-          <p className="text-body text-ink-2">{t("result.emptyHint")}</p>
+          <p className="font-display text-title-2">{view.offers.length > 0 ? t("result.noneLeft") : t("result.empty")}</p>
+          <p className="text-body text-ink-2">{view.offers.length > 0 ? t("result.noneLeftHint") : t("result.emptyHint")}</p>
         </section>
       )}
 
-      {view.ranked.length > 1 ? (
-        <ComparisonTable
-          labels={{ caption: t("table.caption"), best: t("status.best"), dealer: t("ledger.dealer"), total: t("ledger.landed"), rate: t("table.rate"), gst: t("slot.gst"), delivery: t("ledger.delivery"), credit: t("ledger.credit"), eta: t("table.eta") }}
-          rows={view.ranked.map((q) => {
-            const full = data.quotes.find((x) => x._id === q._id);
-            // The headline rate: the order's first item (steel when there is steel), not a fixed "steel" id, so a
-            // cement-only order shows its cement rate (audit, 2 Dec 2026).
-            const firstItem = (data.order.items as OrderItem[])[0];
-            const steel = full?.lines.find((l) => l.orderItemId === firstItem?.id) ?? full?.lines[0];
-            return {
-              id: q._id,
-              name: nameOf(q.dealerId),
-              badge: q.dealerId === regular?.dealerId ? t("badge.regular") : undefined,
-              totalPaise: q.total,
-              // One unit per column (audit, 2 Dec 2026): steel per kg, cement per bag, whatever unit the dealer used.
-              rate: steel ? ((b) => `${formatRate(b.rate)}/${rateUnit(b.unit)}`)(displayRatePerBase(steel as QuoteLine)) : "—",
-              gst: steel ? (steel.gstMode === "included" ? t("table.gstIncluded") : steel.gstMode === "extra" ? t("table.gstExtra") : "?") : "—",
-              delivery: full ? (full.landed.delivery + full.landed.unloading === 0 ? t("parchi.free") : formatPaise(full.landed.delivery + full.landed.unloading)) : "—",
-              credit: q.creditDays ? t("confirm.creditDays", { n: q.creditDays }) : t("parchi.cash"),
-              eta: q.deliveryBy ? DELIVER_BY[q.deliveryBy][lang] : "—",
-              winner: q._id === winner?._id,
-            };
-          })}
-        />
+      {/* R50: every dealer's offer, not only the comparable ones; a row opens that dealer's whole offer below. */}
+      {view.offers.length > 1 || (!winner && view.offers.length > 0) ? (
+        <section className="flex flex-col gap-2" aria-labelledby="all-offers">
+          <h2 id="all-offers" className="font-display text-title-2">
+            {t("result.allOffers")}
+          </h2>
+          <p className="text-meta text-ink-2">{t("result.allOffersSub")}</p>
+          <ComparisonTable
+            labels={{ caption: t("table.caption"), best: t("status.best"), dealer: t("ledger.dealer"), total: t("ledger.landed"), rate: t("table.rate"), gst: t("slot.gst"), delivery: t("ledger.delivery"), credit: t("ledger.credit"), eta: t("table.eta"), select: t("offer.see") }}
+            rows={view.offers.map((o) => {
+              const q = o.quote;
+              const full = data.quotes.find((x) => x._id === q._id);
+              // GST as the first item's line says it (steel when there is steel; audit, 2 Dec 2026).
+              const first = full?.lines.find((l) => l.orderItemId === items[0]?.id) ?? full?.lines[0];
+              return {
+                id: q._id,
+                name: nameOf(q.dealerId),
+                badge: q.dealerId === regular?.dealerId ? t("badge.regular") : undefined,
+                totalPaise: q.total,
+                // Every item's rate, one unit each as the dealer said it, with the brand he named.
+                rate: rateLines(full, items, t),
+                gst: first ? (first.gstMode === "included" ? t("table.gstIncluded") : first.gstMode === "extra" ? t("table.gstExtra") : "?") : "—",
+                delivery: full ? (full.landed.delivery + full.landed.unloading === 0 ? t("parchi.free") : formatPaise(full.landed.delivery + full.landed.unloading)) : "—",
+                credit: q.creditDays ? t("confirm.creditDays", { n: q.creditDays }) : t("parchi.cash"),
+                eta: q.deliveryBy ? DELIVER_BY[q.deliveryBy][lang] : "—",
+                winner: o.winner,
+                tag: o.kind === "check" ? { label: t("offer.tagCheck"), tone: "bad" as const } : o.kind === "setAside" ? { label: t("offer.tagSetAside"), tone: "muted" as const } : undefined,
+                dim: o.kind === "setAside",
+                selected: openOffer === q._id,
+                onSelect: () => setOpenOffer((cur) => (cur === q._id ? null : q._id)),
+              };
+            })}
+          />
+        </section>
       ) : null}
 
-      {view.notComparable.length > 0 ? (
-        <section className="flex flex-col gap-1">
-          <h2 className="text-label text-lal">{t("result.notComparable")}</h2>
-          <p className="text-meta text-ink-2">{view.notComparable.map((q) => `${nameOf(q.dealerId)} (${formatPaise(q.total)})`).join(" · ")}</p>
-        </section>
+      {openedOffer && openedQuote ? (
+        <OfferDetail
+          offer={openedOffer}
+          quote={openedQuote}
+          dealerName={nameOf(openedQuote.dealerId)}
+          items={items}
+          wantsCredit={wantsCredit}
+          sim={data.order.mode === "sim"}
+          note={openedOffer.kind === "setAside" ? noteOf(confirmCallFor(openedQuote._id)) : undefined}
+          placing={placing === openedQuote._id}
+          onConfirm={() => go(openedQuote._id, openedOffer.kind === "check")}
+          onClose={() => setOpenOffer(null)}
+        />
       ) : null}
 
       <FollowUpSection

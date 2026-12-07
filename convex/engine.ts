@@ -33,11 +33,15 @@ export function simExtract(): "groundtruth" | "llm" {
   return process.env.SIM_EXTRACT === "llm" ? "llm" : "groundtruth";
 }
 
-/** UNDO_WINDOW_SEC: 5 s for sim at demo pace, else the env value (1–600 s), default 120 s (§6.7). */
-export function undoWindowMs(mode: Doc<"orders">["mode"]): number {
-  if (mode === "sim" && simPace() === "demo") return 5_000;
-  const sec = Number(process.env.UNDO_WINDOW_SEC);
-  return Number.isInteger(sec) && sec >= 1 && sec <= 600 ? sec * 1000 : 120_000;
+/**
+ * UNDO_WINDOW_SEC: an optional wait (0–600 s) between "confirm" and the confirm call. Default 0: the call to the
+ * chosen dealer starts the moment the contractor confirms (R50; the founders, 8 Dec 2026: a 120 s wait before
+ * the dealer is called "should not be there").
+ */
+export function undoWindowMs(): number {
+  const raw = process.env.UNDO_WINDOW_SEC?.trim();
+  const sec = Number(raw);
+  return raw !== undefined && raw !== "" && Number.isInteger(sec) && sec >= 0 && sec <= 600 ? sec * 1000 : 0;
 }
 
 /** A completed call's extraction must finish by then, or the watchdog marks it failed ("रेट समझ नहीं आया"). */

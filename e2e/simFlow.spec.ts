@@ -1,7 +1,7 @@
 import { expect, expectNoHorizontalScroll, expectOpaque, test, signInForTest, testEmail } from "./fixtures";
 
 // The whole order in sim mode (Phase 6B done-when): onboarding → the example order → Confirm → choose dealers
-// → the sweep board → Result → place → undo → place again → the confirm call → placed. DEMO dealers only; no
+// → the sweep board → Result → every offer → place (the confirm call starts at once, R50) → placed. DEMO dealers only; no
 // call is ever dialled. The numbers are the TEAM_TEST ones the pricing golden tests also pin.
 test("a new contractor gets the cheapest comparable offer and places it", async ({ page, lang, errors }) => {
   const L = <T,>(hi: T, en: T): T => (lang === "hi" ? hi : en);
@@ -60,20 +60,29 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expect(notes.locator('a[href^="tel:"]')).toHaveCount(0);
   if (process.env.E2E_SHOTS) await notes.screenshot({ path: `${process.env.E2E_SHOTS}/notes-${lang}.png` });
 
-  // Place, then undo inside the window: no call is made and the order is back at Result.
-  const confirmWinner = page.getByRole("button", { name: L("अग्रवाल स्टील्स को confirm कीजिए", "Confirm Agarwal Steels") }).last();
-  await confirmWinner.click();
-  await page.waitForURL(/\/placed$/);
-  await page.getByRole("button", { name: L("रद्द करना है?", "Cancel?") }).click();
-  await page.waitForURL(/\/result$/);
-  await expect(main).toContainText("1,98,830");
+  // R50: every dealer's offer is a row, the ones that can't win too; a row opens that dealer's whole offer.
+  const offers = page.getByRole("region", { name: L("सभी dealers के रेट", "Every dealer's offer") });
+  await expect(offers).toContainText(L("जाँच बाकी", "Needs a check"));
+  await offers.getByRole("button", { name: new RegExp(L("राठौड़", "Rathore")) }).click();
+  const detail = page.getByRole("region", { name: L("राठौड़ बिल्डिंग मटेरियल: पूरा रेट", "Rathore Building Material: the whole offer") });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText(L("अभी ये पक्का नहीं:", "Not settled yet:"));
+  await expectNoHorizontalScroll(page);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/offer-detail-${lang}.png` });
+  await detail.getByRole("button", { name: L("बंद कीजिए", "Close") }).click();
+  await expect(detail).toHaveCount(0);
 
-  // Place again and let the window pass: the confirm call runs and the order is placed.
+  // Confirm: the call to the dealer starts at once (no undo window) and the order is placed.
+  const confirmWinner = page.getByRole("button", { name: L("अग्रवाल स्टील्स को confirm कीजिए", "Confirm Agarwal Steels") }).last();
   await confirmWinner.click();
   await page.waitForURL(/\/placed$/);
   await expect(page.getByRole("heading", { name: L("ऑर्डर पक्का", "Order confirmed") })).toBeVisible({ timeout: 120_000 });
   await expect(main).toContainText(L("अग्रवाल स्टील्स", "Agarwal Steels"));
   await expect(page.getByRole("button", { name: L("पर्ची भेजिए", "Share the parchi") })).toBeVisible();
+  // "आगे क्या": delivery and payment, and the parchi with every item.
+  const next = page.getByRole("region", { name: L("आगे क्या", "What's next") });
+  await expect(next).toContainText(L("भुगतान", "Payment"));
+  await expect(main).toContainText("TMT 12mm Fe500D");
   await expectNoHorizontalScroll(page);
 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/placed-top-${lang}.png` });

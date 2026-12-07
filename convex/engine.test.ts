@@ -605,22 +605,23 @@ describe("place and confirm (§6.7)", () => {
     return { ...s, winner: order.winningQuoteId!, runnerUp: order.ranking![1] };
   }
 
-  test("place → 5 s undo window → confirm call → placed", async () => {
+  test("R50: place → the confirm call starts at once (no wait) → placed", async () => {
     const { t, as, orderId, winner, dealer } = await readyDemo();
     const placedAt = Date.now();
     const { undoUntil } = await as.mutation(api.placing.place, { orderId, expectedQuoteId: winner });
-    // 5 s at demo pace (convex-test ticks the clock a millisecond per transaction).
-    expect(undoUntil - placedAt).toBeGreaterThanOrEqual(5_000);
-    expect(undoUntil - placedAt).toBeLessThan(5_010);
+    // No undo window by default (convex-test ticks the clock a millisecond per transaction).
+    expect(undoUntil - placedAt).toBeLessThan(50);
     const placing = await snapshot(t, orderId);
-    expect(placing.order).toMatchObject({ status: "placing", undoUntil });
-    expect(placing.calls.filter((c) => c.round === "confirm")).toHaveLength(0);
+    expect(placing.order).toMatchObject({ status: "placing", placedQuoteId: winner });
+    expect(placing.order.undoUntil).toBeUndefined();
+    expect(placing.order.placeJobId).toBeUndefined();
+    expect(placing.calls.filter((c) => c.round === "confirm")).toMatchObject([{ dealerId: dealer.agarwal, confirmQuoteId: winner, status: "queued" }]);
     await runAll(t);
     const { order, calls } = await snapshot(t, orderId);
     const confirm = calls.filter((c) => c.round === "confirm");
     expect(confirm).toHaveLength(1);
     expect(confirm[0]).toMatchObject({ dealerId: dealer.agarwal, confirmQuoteId: winner, status: "completed", outcome: "confirmed", attempt: 1 });
-    expect(confirm[0].startedAt! - placedAt).toBeGreaterThanOrEqual(5_000);
+    expect(confirm[0].startedAt! - placedAt).toBeLessThan(5_000);
     // The confirm call relays the approved all-in total, never a new one.
     expect(confirm[0].transcript).toContain("एक लाख अट्ठानवे हज़ार आठ सौ तीस रुपये");
     expect(order.status).toBe("placed");
@@ -636,6 +637,21 @@ describe("place and confirm (§6.7)", () => {
     expect(await errorCode(as.mutation(api.placing.place, { orderId, expectedQuoteId: winner }))).toBe("not_ready");
   });
 
+  test("R50: an offer that can't win may be confirmed with a check (the confirm call goes to that dealer); never one missing an item's rate", async () => {
+    const { t, as, orderId } = await readyDemo();
+    const { quotes } = await snapshot(t, orderId);
+    const check = quotes.find((q) => !q.comparable && q.round !== "confirm")!;
+    // Only when the contractor chose it knowingly.
+    expect(await errorCode(as.mutation(api.placing.place, { orderId, expectedQuoteId: check._id }))).toBe("winner_changed");
+    await t.run(async (ctx) => ctx.db.patch(check._id, { flags: [...check.flags, "missing_item"] }));
+    expect(await errorCode(as.mutation(api.placing.place, { orderId, expectedQuoteId: check._id, withCheck: true }))).toBe("winner_changed");
+    await t.run(async (ctx) => ctx.db.patch(check._id, { flags: check.flags }));
+    await as.mutation(api.placing.place, { orderId, expectedQuoteId: check._id, withCheck: true });
+    const { order, calls } = await snapshot(t, orderId);
+    expect(order).toMatchObject({ status: "placing", placedQuoteId: check._id });
+    expect(calls.filter((c) => c.round === "confirm")).toMatchObject([{ dealerId: check.dealerId, confirmQuoteId: check._id }]);
+  });
+
   test("'उन्हीं से लीजिए': the contractor may place with another ranked offer; the confirm call goes to that dealer", async () => {
     const { t, as, orderId, runnerUp } = await readyDemo();
     await as.mutation(api.placing.place, { orderId, expectedQuoteId: runnerUp });
@@ -648,7 +664,8 @@ describe("place and confirm (§6.7)", () => {
     expect(order.status).toBe("placed");
   });
 
-  test("undo inside the window cancels: no confirm call, back at ready; after the window it's too late", async () => {
+  test("UNDO_WINDOW_SEC set: undo inside the window cancels: no confirm call, back at ready; after the window it's too late", async () => {
+    vi.stubEnv("UNDO_WINDOW_SEC", "5");
     const { t, as, orderId, winner } = await readyDemo();
     await as.mutation(api.placing.place, { orderId, expectedQuoteId: winner });
     vi.advanceTimersByTime(3_000);
@@ -709,7 +726,7 @@ describe("place and confirm (§6.7)", () => {
   test("a confirm call that doesn't connect leaves the order placing; retryConfirm places one more (R15, R18)", async () => {
     const { t, as, orderId, winner } = await readyDemo();
     await as.mutation(api.placing.place, { orderId, expectedQuoteId: winner });
-    expect(await as.mutation(api.placing.retryConfirm, { orderId })).toBe(false); // still inside the undo window
+    expect(await as.mutation(api.placing.retryConfirm, { orderId })).toBe(false); // the confirm call is still running
     await runAll(t, Date.now() + 6_000);
     // The dealer doesn't pick up (as a live webhook would report it).
     const first = (await snapshot(t, orderId)).calls.find((c) => c.round === "confirm")!;
@@ -743,6 +760,7 @@ describe("place and confirm (§6.7)", () => {
   });
 
   test("chooseAnother is refused during the undo window and while the confirm call runs", async () => {
+    vi.stubEnv("UNDO_WINDOW_SEC", "5");
     const { t, as, orderId, winner } = await readyDemo();
     await as.mutation(api.placing.place, { orderId, expectedQuoteId: winner });
     expect(await as.mutation(api.placing.chooseAnother, { orderId })).toBe(false);
@@ -753,6 +771,7 @@ describe("place and confirm (§6.7)", () => {
   });
 
   test("undo, then place another offer: the first placement's job can never dial its earlier choice", async () => {
+    vi.stubEnv("UNDO_WINDOW_SEC", "5");
     const { t, as, orderId, winner, runnerUp } = await readyDemo();
     await as.mutation(api.placing.place, { orderId, expectedQuoteId: winner });
     expect(await as.mutation(api.placing.undoPlace, { orderId })).toBe(true);

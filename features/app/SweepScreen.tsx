@@ -24,13 +24,13 @@ import { CITY_AREAS, DELIVER_BY } from "@/lib/config";
 import type { DeliverBy } from "@/lib/domain";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
-import { speak } from "@/lib/client/speak";
 import { initials } from "@/lib/initials";
 import { formatPaise } from "@/lib/numbers";
 import { parseTurns } from "@/lib/transcript";
 import { AppFrame } from "./AppFrame";
 import { toBoardData } from "./boardData";
 import { OrderLoading, OrderMissing } from "./OrderStates";
+import { useSpeech } from "./useSpeech";
 import { useNow } from "./useNow";
 import { useOrderScreen } from "./useOrderScreen";
 
@@ -59,6 +59,7 @@ const KIND: Record<BoardRow["kind"], { state: RowState; label: DictKey }> = {
 
 export function SweepScreen({ orderId }: { orderId: string }) {
   const { t, lang } = useT();
+  const speech = useSpeech();
   const order = useOrderScreen(orderId, "sweep");
   const data = useQuery(api.board.get, order ? { orderId: order._id } : "skip");
   const stopAll = useMutation(api.sweep.stopAll);
@@ -189,7 +190,12 @@ export function SweepScreen({ orderId }: { orderId: string }) {
         placeholder={selCall.summaryState === "pending" ? t("notes.pending") : undefined}
         listen={
           selCall.summary
-            ? { label: t("notes.listen"), onListen: () => speak(lang === "hi" ? selCall.summary!.hi : selCall.summary!.en, lang) }
+            ? {
+                label: t("notes.listen"),
+                stopLabel: t("notes.stopListen"),
+                playing: speech.playing(`note:${selCall._id}`),
+                onListen: () => speech.toggle(`note:${selCall._id}`, lang === "hi" ? selCall.summary!.hi : selCall.summary!.en),
+              }
             : undefined
         }
       />

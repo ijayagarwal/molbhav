@@ -3,7 +3,7 @@
 // the screen only renders. When the engine froze a winner (order.winningQuoteId), that one is the winner;
 // when it froze a ranking (order.ranking), that ranking is used as is, so the outlier rule never runs twice.
 import type { DeliverBy, Flag, Round } from "./domain";
-import { computeSavings, pickWinner, rankStanding, standingQuotes, type Contender, type Savings } from "./pricing";
+import { computeSavings, pickWinner, placeableWithCheck, rankStanding, standingQuotes, type Contender, type Savings } from "./pricing";
 
 export interface ResultQuote {
   _id: string;
@@ -35,6 +35,19 @@ export interface ResultInput {
   setAside?: string[];
 }
 
+/**
+ * R50: one dealer's offer as Result lists it. `ranked`: comparable, in the ranking; `check`: can't win until
+ * something is checked (its flags say what); `setAside`: the confirm call didn't go through (terms changed, a no,
+ * not reached). `placeable`: whether the contractor may confirm it (a `check` offer only with the confirm call as
+ * the check, and never one with an unpriced item or short stock).
+ */
+export interface Offer {
+  quote: ResultQuote;
+  kind: "ranked" | "check" | "setAside";
+  winner: boolean;
+  placeable: boolean;
+}
+
 export interface ResultView {
   winner: ResultQuote | null;
   /** Standing comparable offers, cheapest first (the comparison table). */
@@ -46,6 +59,8 @@ export interface ResultView {
   regular: { dealerId: string; first: number | null; final: number | null; won: boolean } | null;
   /** Exactly one comparable offer came in: an honest result, no comparison (DESIGN §12.7). */
   onlyOne: boolean;
+  /** R50: every dealer's offer: the ranked ones (cheapest first), then those needing a check (cheapest first), then the set-aside ones. */
+  offers: Offer[];
 }
 
 const ROUND_ORDER: Record<Round, number> = { quote: 0, haggle: 1, match: 2, confirm: 3 };
@@ -71,14 +86,18 @@ export function buildResult(input: ResultInput): ResultView {
   ).filter((c) => !setAside.has(c.quoteId));
   const rankedDealers = new Set(ranked.map((c) => c.dealerId));
   const frozen = input.winningQuoteId ? ranked.find((c) => c.quoteId === input.winningQuoteId) : undefined;
-  const winnerC = frozen ?? pickWinner(ranked, { wantsCredit: input.wantsCredit });
+  // R50: an offer placed after a check isn't in the ranking; once placed (share, Placed) it is still the one chosen.
+  const chosenOutside =
+    input.winningQuoteId && frozen === undefined && !setAside.has(input.winningQuoteId) ? contenders.find((c) => c.quoteId === input.winningQuoteId) : undefined;
+  const winnerC = frozen ?? chosenOutside ?? pickWinner(ranked, { wantsCredit: input.wantsCredit });
 
   const regularQuotes = input.regularDealerId ? ordered.filter((q) => q.dealerId === input.regularDealerId) : [];
   const match = regularQuotes.find((q) => q.round === "match");
   const askFirst = regularQuotes.find((q) => q.round === "quote" && q.comparable);
   const regularStanding = input.regularDealerId ? ranked.find((c) => c.dealerId === input.regularDealerId) : undefined;
 
-  const savings = winnerC
+  // No saving is claimed for an offer that was never comparable (R50): its total was checked only on the confirm call.
+  const savings = winnerC && winnerC.comparable
     ? computeSavings({
         winner: winnerC,
         cheapestTotal: ranked[0]?.total ?? winnerC.total,
@@ -96,10 +115,18 @@ export function buildResult(input: ResultInput): ResultView {
       })
     : null;
 
+  const notComparable = standing.filter((c) => !rankedDealers.has(c.dealerId) && !setAside.has(c.quoteId)).map((c) => byId.get(c.quoteId)!);
+  const setAsideQuotes = (input.setAside ?? []).map((id) => byId.get(id)).filter((q): q is ResultQuote => q !== undefined);
+  const offers: Offer[] = [
+    ...ranked.map((c) => ({ quote: byId.get(c.quoteId)!, kind: "ranked" as const, winner: c.quoteId === winnerC?.quoteId, placeable: true })),
+    ...[...notComparable].sort((a, b) => a.total - b.total).map((q) => ({ quote: q, kind: "check" as const, winner: false, placeable: placeableWithCheck(q.flags) })),
+    ...setAsideQuotes.map((q) => ({ quote: q, kind: "setAside" as const, winner: false, placeable: false })),
+  ];
+
   return {
     winner: winnerC ? (byId.get(winnerC.quoteId) ?? null) : null,
     ranked: ranked.map((c) => byId.get(c.quoteId)!),
-    notComparable: standing.filter((c) => !rankedDealers.has(c.dealerId) && !setAside.has(c.quoteId)).map((c) => byId.get(c.quoteId)!),
+    notComparable,
     savings,
     regular:
       input.regularDealerId && regularQuotes.length > 0
@@ -111,5 +138,6 @@ export function buildResult(input: ResultInput): ResultView {
           }
         : null,
     onlyOne: ranked.length === 1,
+    offers,
   };
 }

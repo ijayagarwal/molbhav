@@ -135,6 +135,19 @@ const NOT_COMPARABLE: ReadonlySet<Flag> = new Set<Flag>([
   "unpriced_surcharge", // R48: the real price is higher than any total we can compute
 ]);
 
+/**
+ * R50: what keeps an offer that can't win from being chosen by the contractor even after a check: part of the
+ * order has no rate, or the dealer can't supply all of it. Anything else (an unusual rate, GST or a charge left
+ * unclear, a brand not named…) the contractor may still choose knowingly: the confirm call says the full total
+ * and needs his clear हाँ, and any difference sets the offer aside (C5).
+ */
+const NOT_PLACEABLE: ReadonlySet<Flag> = new Set<Flag>(["missing_item", "partial_stock"]);
+
+/** R50: an offer that can't win may still be confirmed by the contractor, with the confirm call as the check. */
+export function placeableWithCheck(flags: readonly Flag[]): boolean {
+  return !flags.some((f) => NOT_PLACEABLE.has(f));
+}
+
 const ALL_IN: readonly LumpSumPart[] = ["gst", "delivery", "unloading"];
 
 // ── Tiers ──────────────────────────────────────────────────────────────────────────────

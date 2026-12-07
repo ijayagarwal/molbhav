@@ -78,3 +78,29 @@ describe("buildResult (special states)", () => {
     expect(r.notComparable.map((x) => x._id)).toEqual(["qr"]);
   });
 });
+
+describe("R50: every dealer's offer", () => {
+  test("ranked first (the winner marked), then those that need a check (cheapest first), then the set-aside ones", () => {
+    const quotes = [
+      ...DEMO,
+      q({ _id: "qj", dealerId: "jain", round: "quote", total: 19_000_000, comparable: false, citable: false, flags: ["out_of_band"] }),
+      q({ _id: "qg", dealerId: "gupta", round: "quote", total: 18_000_000, comparable: false, citable: false, flags: ["missing_item"] }),
+    ];
+    const r = buildResult({ quotes, regularDealerId: "balaji", wantsCredit: true, setAside: ["ha"] });
+    expect(r.offers.map((o) => [o.quote._id, o.kind, o.winner, o.placeable])).toEqual([
+      ["ho", "ranked", false, true],
+      ["mb", "ranked", true, true],
+      ["qg", "check", false, false],
+      ["qj", "check", false, true],
+      ["qr", "check", false, true],
+      ["ha", "setAside", false, false],
+    ]);
+  });
+
+  test("an offer placed after a check stays the chosen one once placed, with no saving claimed", () => {
+    const quotes = [...DEMO, q({ _id: "qj", dealerId: "jain", round: "quote", total: 19_000_000, comparable: false, citable: false, flags: ["out_of_band"] })];
+    const r = buildResult({ quotes, regularDealerId: "balaji", wantsCredit: true, winningQuoteId: "qj" });
+    expect(r.winner?._id).toBe("qj");
+    expect(r.savings).toBeNull();
+  });
+});

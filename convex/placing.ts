@@ -5,30 +5,50 @@
 import { ConvexError, v } from "convex/values";
 import { CALLS } from "../lib/config";
 import { withinCallHours } from "../lib/ist";
+import { placeableWithCheck, standingQuotes } from "../lib/pricing";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
-import { createCall, isFinal, roundCalls, setAsidePlaced, undoWindowMs } from "./engine";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+import { contender, createCall, isFinal, roundCalls, setAsidePlaced, undoWindowMs } from "./engine";
 import { closeFollowUpsForPlace } from "./followUp";
 import { requireOwnedOrder } from "./lib/access";
 import { liveEnv } from "./lib/live";
 import { userMutation } from "./lib/functions";
 
 /**
+ * R50: an offer that can't win, which the contractor chose knowingly on Result ("जाँच के साथ confirm कीजिए"): it must
+ * be that dealer's standing offer in this order, not set aside, and price the whole order (placeableWithCheck).
+ * The confirm call is the check: it says the full total and needs a clear हाँ; any difference sets it aside (C5).
+ */
+async function placeableAfterCheck(ctx: MutationCtx, order: Doc<"orders">, quoteId: Id<"quotes">): Promise<boolean> {
+  if ((order.termsChangedQuoteIds ?? []).includes(quoteId)) return false;
+  const quotes = (await ctx.db.query("quotes").withIndex("by_order", (q) => q.eq("orderId", order._id)).collect()).filter(
+    (q) => q.round !== "confirm" && q.supersededBy === undefined,
+  );
+  const standing = standingQuotes(quotes.map(contender)).find((c) => c.quoteId === quoteId);
+  const quote = quotes.find((q) => q._id === quoteId);
+  return standing !== undefined && quote !== undefined && placeableWithCheck(quote.flags);
+}
+
+/**
  * Places the order with the offer the contractor chose on Result: the winner, or another comparable
  * standing offer from the frozen ranking ("उन्हीं से लीजिए": his own dealer, DESIGN §12.7). Refuses
- * (`winner_changed`) anything else: a quote that can't win, one whose terms changed, or a stale screen. Starts the undo window (UNDO_WINDOW_SEC; 5 s for sim at demo pace):
- * the confirm call starts when it ends, unless undoPlace cancels it first. Returns when the window ends.
+ * (`winner_changed`) anything else: a quote that can't win, one whose terms changed, or a stale screen. The confirm
+ * call to that dealer starts at once (R50). Only when UNDO_WINDOW_SEC is set does it wait that long first, so
+ * undoPlace can still cancel it; returns when the window ends (now, without one).
  */
 export const place = userMutation({
-  args: { orderId: v.id("orders"), expectedQuoteId: v.id("quotes") },
-  handler: async (ctx, { orderId, expectedQuoteId }): Promise<{ undoUntil: number }> => {
+  args: { orderId: v.id("orders"), expectedQuoteId: v.id("quotes"), withCheck: v.optional(v.boolean()) },
+  handler: async (ctx, { orderId, expectedQuoteId, withCheck }): Promise<{ undoUntil: number }> => {
     const order = await requireOwnedOrder(ctx, orderId);
     if (order.status !== "ready") throw new ConvexError({ code: "not_ready", status: order.status });
-    const choosable =
-      expectedQuoteId === order.winningQuoteId ||
-      ((order.ranking ?? []).includes(expectedQuoteId) && !(order.termsChangedQuoteIds ?? []).includes(expectedQuoteId));
-    if (order.winningQuoteId === undefined || !choosable) throw new ConvexError({ code: "winner_changed" });
+    const ranked =
+      order.winningQuoteId !== undefined &&
+      (expectedQuoteId === order.winningQuoteId ||
+        ((order.ranking ?? []).includes(expectedQuoteId) && !(order.termsChangedQuoteIds ?? []).includes(expectedQuoteId)));
+    // R50: an offer that can't win, only when the contractor chose it knowingly (the screen sends withCheck).
+    const choosable = ranked || (withCheck === true && (await placeableAfterCheck(ctx, order, expectedQuoteId)));
+    if (!choosable) throw new ConvexError({ code: "winner_changed" });
     // R28: a follow-up call on now must finish first (its answer may change the result); one only queued is dropped.
     if (!(await closeFollowUpsForPlace(ctx, order))) throw new ConvexError({ code: "follow_up_running" });
     // A live confirm call dials through claimDial like every live call. Outside call hours it would be refused
@@ -39,7 +59,15 @@ export const place = userMutation({
         throw new ConvexError({ code: "call_hours", start: env.callHours.start, end: env.callHours.end });
       }
     }
-    const undoUntil = Date.now() + undoWindowMs(order.mode);
+    const windowMs = undoWindowMs();
+    if (windowMs === 0) {
+      const quote = await ctx.db.get(expectedQuoteId);
+      if (quote === null || quote.orderId !== order._id) throw new ConvexError({ code: "winner_changed" });
+      await ctx.db.patch(order._id, { status: "placing", placeJobId: undefined, undoUntil: undefined, placedQuoteId: expectedQuoteId });
+      await createCall(ctx, { ...order, status: "placing", placeJobId: undefined, undoUntil: undefined, placedQuoteId: expectedQuoteId }, { dealerId: quote.dealerId, round: "confirm", confirmQuoteId: expectedQuoteId, delayMs: 0 });
+      return { undoUntil: Date.now() };
+    }
+    const undoUntil = Date.now() + windowMs;
     const placeJobId = await ctx.scheduler.runAt(undoUntil, internal.placing.startConfirm, { orderId, roundSeq: order.roundSeq, quoteId: expectedQuoteId });
     await ctx.db.patch(order._id, { status: "placing", placeJobId, undoUntil, placedQuoteId: expectedQuoteId });
     return { undoUntil };

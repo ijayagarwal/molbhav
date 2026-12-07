@@ -14,11 +14,11 @@ import type { api } from "@/convex/_generated/api";
 import { noteMood } from "@/lib/callSummary";
 import { groupCallNotes } from "@/lib/callNotes";
 import { RETENTION } from "@/lib/config";
-import { speak } from "@/lib/client/speak";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
 import { spacedPhone } from "@/lib/profile";
 import { parseTurns } from "@/lib/transcript";
+import { useSpeech } from "./useSpeech";
 
 // The recordings of live calls (Phase 8C, B6), loaded only when there are some (DESIGN §20).
 const CallRecording = dynamic(() => import("./CallRecording").then((m) => m.CallRecording));
@@ -44,6 +44,7 @@ interface Props {
 
 export function CallNotesSection({ id, heading, sub, calls, dealers, contacts, dealerOrder, chosenDealerId, empty }: Props) {
   const { t, lang } = useT();
+  const speech = useSpeech();
   // Once, at mount: only to tell a recording deleted after 30 days from one still on its way.
   const [now] = useState(() => Date.now());
   const groups = groupCallNotes(calls, dealerOrder);
@@ -99,10 +100,12 @@ export function CallNotesSection({ id, heading, sub, calls, dealers, contacts, d
                       call.summary
                         ? {
                             label: t("notes.listen"),
+                            stopLabel: t("notes.stopListen"),
+                            playing: speech.playing(`note:${call._id}`),
                             onListen: () => {
                               const sum = call.summary!;
                               const text = [lang === "hi" ? sum.hi : sum.en, ...sum.points.map((p) => (lang === "hi" ? p.hi : p.en))].join(" । ");
-                              speak(text, lang);
+                              speech.toggle(`note:${call._id}`, text);
                             },
                           }
                         : undefined

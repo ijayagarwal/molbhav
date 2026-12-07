@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CallLine } from "./CallDetail";
-import { NextBold, PhoneBold, SpeakerHighBold, WarningBold } from "./icons";
+import { NextBold, PhoneBold, SpeakerHighBold, StopBold, WarningBold } from "./icons";
 import type { NoteTone } from "@/lib/callSummary";
 
 // CallNote (R34). Props only. One call, as the contractor reads it afterwards: which call, how it ended
@@ -34,8 +34,11 @@ export interface CallNoteBodyProps {
   points?: string[];
   /** Shown instead of the note while it is being written, or when it could not be. */
   placeholder?: string;
-  /** Reads the note aloud (the caller speaks it, e.g. with the phone's own voice). */
-  listen?: { label: string; onListen: () => void };
+  /**
+   * Reads the note aloud (the caller speaks it, e.g. with the phone's own voice). While it plays the same button
+   * stops it (`playing`, `stopLabel`; user feedback 8 Dec 2026: it couldn't be stopped half-way).
+   */
+  listen?: { label: string; stopLabel: string; playing: boolean; onListen: () => void };
 }
 
 /** The status line, the mood, the note and its points. */
@@ -53,10 +56,11 @@ export function CallNoteBody({ status, mood, summary, points, placeholder, liste
         <button
           type="button"
           onClick={listen.onListen}
-          className="inline-flex min-h-14 w-fit items-center gap-2 rounded-card border-[1.5px] border-ink bg-card px-4 text-label text-ink touch-manipulation"
+          aria-pressed={listen.playing}
+          className={`inline-flex min-h-14 w-fit items-center gap-2 rounded-card border-[1.5px] border-ink px-4 text-label touch-manipulation ${listen.playing ? "bg-ink text-paper" : "bg-card text-ink"}`}
         >
-          <SpeakerHighBold aria-hidden="true" className="size-5" />
-          {listen.label}
+          {listen.playing ? <StopBold aria-hidden="true" className="size-5" /> : <SpeakerHighBold aria-hidden="true" className="size-5" />}
+          {listen.playing ? listen.stopLabel : listen.label}
         </button>
       ) : null}
       {points && points.length > 0 ? (
