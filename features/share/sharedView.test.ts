@@ -36,10 +36,10 @@ describe("the shared parchi's words (page, preview and image say the same)", () 
     expect(sharedParchiText({ ...LIVE, basis: "median" }, "en", en).sub).toBe(en["shared.savedVsMedian"]);
   });
 
-  test("a demo saving says DEMO in the headline itself, never a real person's saving", () => {
+  test("a sample saving says so in the headline itself, never a real person's saving (R54: \"नमूना\" / \"Sample\")", () => {
     for (const [lang, t] of [["hi", hi], ["en", en]] as const) {
       const text = sharedParchiText({ ...LIVE, demo: true }, lang, t);
-      expect(text.headline).toBe(lang === "hi" ? "डेमो: ₹5,470 की बचत" : "Demo: ₹5,470 saved");
+      expect(text.headline).toBe(lang === "hi" ? "नमूना: ₹5,470 की बचत" : "Sample: ₹5,470 saved");
       expect(text.headline).not.toContain("रमेश");
       expect(text.sub).toBe(t["shared.demoSub"]);
       expect(text.title.startsWith(text.headline)).toBe(true);
@@ -47,12 +47,12 @@ describe("the shared parchi's words (page, preview and image say the same)", () 
     }
   });
 
-  test("a demo parchi without a saving still says DEMO in its title and under its heading", () => {
+  test("a sample parchi without a saving still says so in its title and under its heading", () => {
     const text = sharedParchiText({ ...LIVE, demo: true, mode: "munshi", saved: null, basis: null }, "en", en);
     expect(text.headline).toBe(en["shared.munshiTitle"]);
     expect(text.isSaving).toBe(false);
     expect(text.sub).toBe(en["shared.demoSub"]);
-    expect(text.title).toBe(`DEMO · ${en["shared.munshiTitle"]} · Molbhav`);
+    expect(text.title).toBe(`SAMPLE · ${en["shared.munshiTitle"]} · Molbhav`);
   });
 
   test("savings mode shows no dealer and no total, and the description no price", () => {

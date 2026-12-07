@@ -15,7 +15,7 @@ export type JoinResult = { ok: true } | { ok: false; code: "rate_limited"; retry
 export const join = serverMutation({
   args: {
     ipHash: v.string(),
-    role: v.union(v.literal("contractor"), v.literal("munshi"), v.literal("other"), v.literal("dealer")),
+    role: v.union(v.literal("home_builder"), v.literal("contractor"), v.literal("munshi"), v.literal("other"), v.literal("dealer")),
     name: v.string(),
     phone: v.string(),
     city: v.optional(v.string()),

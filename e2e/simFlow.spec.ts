@@ -30,7 +30,8 @@ test("a new contractor gets the cheapest comparable offer and places it", async 
   await expectNoHorizontalScroll(page);
   await page.getByRole("button", { name: L("कॉल शुरू कीजिए", "Start calling") }).last().click();
   await page.waitForURL(/\/sweep$/);
-  await expect(page.locator("main").getByText("DEMO", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  // R54: simulated orders are labelled "नमूना" / "SAMPLE" (no "demo" anywhere a visitor reads).
+  await expect(page.locator("main").getByText(L("नमूना", "SAMPLE"), { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
 
   // The first landed price shows on the board, and a person can actually see it (not just in the DOM).

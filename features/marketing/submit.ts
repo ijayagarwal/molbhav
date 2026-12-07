@@ -16,7 +16,7 @@ export interface SubmitDeps {
   missingConfig: () => string | null;
   join: (args: JoinArgs) => Promise<JoinResult>;
   /** Schedules the analytics event; must not throw. */
-  track: (event: { name: "waitlist_submit"; props: { role: "contractor" | "munshi" | "other"; ref: "none" | "parchi" | "other" } } | { name: "dealer_optin" }, ipHash: string) => void;
+  track: (event: { name: "waitlist_submit"; props: { role: "home_builder" | "contractor" | "munshi" | "other"; ref: "none" | "parchi" | "other" } } | { name: "dealer_optin" }, ipHash: string) => void;
   log: (entry: Record<string, unknown>) => void;
   seq: () => number;
 }

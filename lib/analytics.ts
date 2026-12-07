@@ -9,7 +9,7 @@ const SHARE_MODES = ["full", "savings", "munshi"] as const;
 export const EVENT_PROPS = {
   try_start: {},
   try_voice: {},
-  waitlist_submit: { role: ["contractor", "munshi", "other"], ref: ["none", "parchi", "other"] },
+  waitlist_submit: { role: ["home_builder", "contractor", "munshi", "other"], ref: ["none", "parchi", "other"] },
   dealer_optin: {},
   parchi_share: { mode: SHARE_MODES },
   parchi_open: { mode: SHARE_MODES },

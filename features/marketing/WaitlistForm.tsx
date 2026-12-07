@@ -1,11 +1,14 @@
 "use client";
 
-// The landing page's waitlist (DECISIONS G5, S4; DESIGN §21.4; design/reference/Landing.html): name, WhatsApp
-// number, city, work, next order (optional), the `ref` it came with, and the required consent. Sent through the
-// joinWaitlist server action; checks live in lib/waitlist.ts and again in waitlist.join.
+// The landing page's waitlist (DECISIONS G5, S4, R54; DESIGN §21.4; design/reference/Landing.html): name, WhatsApp
+// number, city (any city in India: typed, picked from the list, or found from the phone's location, matched on the
+// device and never sent), what you're building, next order (optional), the `ref` it came with, and the required
+// consent. Sent through the joinWaitlist server action; checks live in lib/waitlist.ts and again in waitlist.join.
 import Link from "next/link";
 import { useId, useState } from "react";
-import { PrimaryButton } from "@/components/mb/Buttons";
+import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
+import { PinBold } from "@/components/mb/icons";
+import { INDIA_CITIES, nearestCity } from "@/lib/cities";
 import type { DictKey } from "@/lib/i18n/getDict";
 import { useT } from "@/lib/i18n/useT";
 import type { WaitlistField } from "@/lib/waitlist";
@@ -24,26 +27,53 @@ const ERRORS: Record<WaitlistField, DictKey> = {
   consent: "waitlist.errConsent",
 };
 
+// R54: for anyone buying building material, not only contractors.
 const ROLES = [
+  { value: "home_builder", label: "waitlist.roleHome" },
   { value: "contractor", label: "waitlist.roleContractor" },
-  { value: "munshi", label: "waitlist.roleMunshi" },
   { value: "other", label: "waitlist.roleOther" },
 ] as const satisfies readonly { value: string; label: DictKey }[];
 
+type Locating = "idle" | "finding" | "none" | "error";
+
 export function WaitlistForm({ refCode }: { refCode?: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const id = useId();
   const { state, dispatch, pending, formRef, alertRef, onSubmit, invalid } = useFormFlow(joinWaitlist);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [city, setCity] = useState(() => t("waitlist.cityDefault"));
-  const [role, setRole] = useState<string>("contractor");
+  const [city, setCity] = useState("");
+  const [locating, setLocating] = useState<Locating>("idle");
+  const [role, setRole] = useState<string>("home_builder");
   const [nextOrder, setNextOrder] = useState("");
   const [consent, setConsent] = useState(false);
 
   if (state.status === "done") return <FormDone title={t("waitlist.doneTitle")} body={t("waitlist.done")} />;
 
   const err = (field: WaitlistField) => (invalid(field) ? t(ERRORS[field]) : null);
+
+  // The phone's location → the nearest listed city, worked out here; the coordinates never leave the page.
+  const locate = () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocating("error");
+      return;
+    }
+    setLocating("finding");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const found = nearestCity({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (found === null) {
+          setLocating("none");
+          return;
+        }
+        setCity(lang === "hi" ? found.hi : found.en);
+        setLocating("idle");
+      },
+      () => setLocating("error"),
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 },
+    );
+  };
+  const locateNote = locating === "none" ? t("waitlist.cityNone") : locating === "error" ? t("waitlist.cityError") : null;
   const described = (field: WaitlistField) => (invalid(field) ? `${id}-${field}-err` : undefined);
 
   return (
@@ -87,12 +117,33 @@ export function WaitlistForm({ refCode }: { refCode?: string }) {
           value={city}
           onChange={(e) => setCity(e.target.value)}
           autoComplete="address-level2"
+          list={`${id}-cities`}
           maxLength={40}
+          placeholder={t("waitlist.cityPlaceholder")}
           aria-invalid={invalid("city") || undefined}
-          aria-describedby={described("city")}
+          aria-describedby={[described("city"), locateNote ? `${id}-city-note` : undefined].filter(Boolean).join(" ") || undefined}
           data-field="city"
           className={inputClass}
         />
+        <datalist id={`${id}-cities`}>
+          {INDIA_CITIES.map((c) => (
+            <option key={c.en} value={lang === "hi" ? c.hi : c.en} />
+          ))}
+        </datalist>
+        <SecondaryButton
+          onClick={locate}
+          disabled={locating === "finding"}
+          aria-busy={locating === "finding"}
+          icon={<PinBold className="size-5" />}
+          className="mt-2 w-full"
+        >
+          {locating === "finding" ? t("waitlist.cityFinding") : t("waitlist.cityLocate")}
+        </SecondaryButton>
+        {locateNote ? (
+          <p id={`${id}-city-note`} role="status" className="text-meta text-ink-2">
+            {locateNote}
+          </p>
+        ) : null}
       </Field>
       <Field id={`${id}-next`} label={t("waitlist.nextOrder")} error={null}>
         <SelectBox id={`${id}-next`} name="nextOrder" value={nextOrder} onChange={(e) => setNextOrder(e.target.value)} data-field="nextOrder">

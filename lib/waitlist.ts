@@ -5,7 +5,8 @@ import { CITY_AREAS } from "./config";
 import type { Material } from "./domain";
 import { normaliseIndianMobile } from "./phone";
 
-export const WAITLIST_ROLES = ["contractor", "munshi", "other"] as const;
+// R54: "home_builder" (building or renovating one's own home) is the everyday buyer; "munshi" stays valid for old links.
+export const WAITLIST_ROLES = ["home_builder", "contractor", "munshi", "other"] as const;
 export type WaitlistRole = (typeof WAITLIST_ROLES)[number];
 export const NEXT_ORDER = ["this_week", "this_month", "later"] as const;
 export type NextOrder = (typeof NEXT_ORDER)[number];
