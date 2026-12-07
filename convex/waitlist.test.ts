@@ -58,6 +58,13 @@ describe("waitlist.join", () => {
     expect(row).not.toHaveProperty("serverSecret");
   });
 
+  test("R54: someone building their own home, in any Indian city (here Indore, in Hindi)", async () => {
+    const t = setup();
+    expect(await t.mutation(api.waitlist.join, { ...CONTRACTOR, role: "home_builder", city: "इंदौर" })).toEqual({ ok: true });
+    const [row] = await rows(t);
+    expect(row).toMatchObject({ role: "home_builder", city: "इंदौर" });
+  });
+
   test("refuses a wrong secret, and an unset or short one, before writing anything", async () => {
     const t = setup();
     await expect(t.mutation(api.waitlist.join, { ...CONTRACTOR, serverSecret: "x".repeat(40) })).rejects.toThrow(/forbidden/);
