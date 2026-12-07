@@ -59,7 +59,10 @@ export type Flag =
   // R48: a price change he said only as a percentage, never as a rupee figure (a surcharge or credit interest
   // raises the real price, so the quote can't win; a discount lowers it, so it only stops a citation).
   | "unpriced_surcharge"
-  | "unpriced_discount";
+  | "unpriced_discount"
+  // R51: a discount he gave as a percentage of the bill, applied in code (lib/pricing.ts). The quote can win, but
+  // is never cited to another dealer: his total is our arithmetic, not a figure he said.
+  | "percent_discount";
 
 /** R48: what a percentage the dealer gave without a rupee figure does to his price. */
 export type UnpricedKind = "discount" | "surcharge" | "credit_surcharge";
@@ -91,7 +94,9 @@ export interface QuoteLine {
 export type LumpSumPart = "gst" | "delivery" | "unloading";
 
 export interface Landed {
-  subtotal: number; // paise
+  subtotal: number; // paise, the items at his rates, before any discount
+  /** R51: a percentage discount he gave on the bill, worked out on the items (paise); GST is then on the rest. */
+  discount?: number;
   gst: number; // paise
   delivery: number; // paise
   unloading: number; // paise

@@ -1012,6 +1012,65 @@
         "saidFinal": true,
         "confidence": 0.85
       }
+    },
+    {
+      "id": "percent-off-the-bill",
+      "source": "live-2026-12-08",
+      "note": "R51: the 8 Dec live call. During the read-back the dealer said 'टोटल बिल में से 10%। 10% लेस कर देंगे।' and never gave rupee rates; code takes 10% off the items, GST on the rest (percent_discount)",
+      "round": "quote",
+      "items": [
+        {
+          "id": "steel",
+          "material": "tmt_steel",
+          "diameterMm": 12,
+          "grade": "Fe500D",
+          "tier": "local_isi",
+          "quantity": 2,
+          "unit": "ton"
+        },
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "any",
+          "quantity": 150,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। मानसरोवर साइट के लिए सरिया और सीमेंट का रेट चाहिए था, अभी दो मिनट बात हो सकती है?\nuser: हाँ जी हो जाएगी।\nassistant: जी, कल सुबह मानसरोवर साइट पे दो टन बारह mm लोकल ISI सरिया Fe500D, और डेढ़ सौ बोरी PPC सीमेंट चाहिए। पूरा माल मिल जाएगा?\nuser: आदिवाइ का पूरा माल है स्टॉक।\nassistant: जी, ठीक है। बारह mm सरिया किलो या टन के हिसाब से, और PPC सीमेंट बोरी का क्या रेट है?\nuser: सर, ये आपको 65 रुपये।\nassistant: जी, 65\nuser: रुपये किलो का मिलेगा और सीमेंट बोरी मिलेगी 425 रुपये कट्टा। कट्ठा।\nassistant: जी, सरिया 65 रुपये किलो का और सीमेंट 425 रुपये बोरी का। सरिया किस कंपनी का होगा, और सीमेंट कौन सा?\nuser: शक्ती।\nassistant: जी,\nuser: शक्ति का मिलेगा और सीमेंट अंबुजा का।\nassistant: जी, ठीक है। GST अलग या मिलाके?\nuser: जीएसटी अलग है।\nassistant: जी, GST अलग है। पक्का बिल?\nuser: आप।\nuser: हाँ, पक्का बिल मिल जाएगा।\nassistant: जी, पक्का बिल मिल जाएगा। भाड़ा कितना?\nuser: भाड़ा।\nassistant: जी, भाड़ा कितना?\nuser: आपका ₹350 लगेगा और उत्तरा के 1250।\nassistant: जी, भाड़ा तीन सौ पचास रुपये और उतराई बारह सौ पचास रुपये। कब तक पहुँचेगा?\nuser: या शाम तक पहुंचा देंगे।\nassistant: जी, शाम तक। पंद्रह दिन उधार पे यही रेट?\nuser: हाँ भाई साहब, 15 दिन 1000 रुपये यही रेट मिलेगी।\nassistant: जी, नोट कर लिया। तौल कांटे की होगी?\nuser: हाँ जी।\nassistant: जी, ठीक है। सबसे कम आखिरी रेट क्या होगा?\nuser: यही है, नो बारगेनिंग।\nassistant: जी, ठीक है। एक बार मिला लीजिए: सरिया\nuser: चलो सुनो, सुनो, सुनो।\nassistant: जी, बताइए।\nuser: आपके लिए।\nassistant: जी, माफ़\nuser: आपके लिए टोटल बिल में से 10%।\nuser: 10% लेस कर देंगे।\nassistant: जी, सरिया शक्ती कंपनी का, 65 रुपये किलो, GST अलग; सीमेंट अंबुजा कंपनी का, 425 रुपये बोरी, GST अलग। सही है?\nuser: हाँ जी, एकदम सही है।\nassistant: और पक्का बिल मिलेगा, भाड़ा तीन सौ पचास रुपये, उतराई बारह सौ पचास रुपये, शाम तक पहुँचेगा, पंद्रह दिन उधार पे यही रेट, तौल कांटे की होगी। सही है?\nuser: बिल्कुल सही है।\nassistant: रेट के लिए धन्यवाद जी, नमस्ते।",
+      "expected": {
+        "outcome": "quoted",
+        "lines": [
+          {
+            "orderItemId": "steel",
+            "rate": 65,
+            "rateUnit": "kg",
+            "gstMode": "extra",
+            "brandOffered": "शक्ती",
+            "inStock": "yes"
+          },
+          {
+            "orderItemId": "cement",
+            "rate": 425,
+            "rateUnit": "bag",
+            "gstMode": "extra",
+            "brandOffered": "अंबुजा",
+            "inStock": "yes"
+          }
+        ],
+        "deliveryCharge": 350,
+        "deliveryChargeBasis": "total",
+        "unloadingCharge": 1250,
+        "unloadingChargeBasis": "total",
+        "deliveryBy": "today",
+        "creditDays": 15,
+        "billType": "pakka",
+        "weightBasis": "kanta",
+        "discountPercent": 10,
+        "unpricedTerms": [],
+        "saidFinal": true,
+        "confidence": 0.85
+      }
     }
   ]
 }

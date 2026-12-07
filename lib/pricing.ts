@@ -45,6 +45,8 @@ export interface QuoteFacts {
   weightBasis: WeightBasis;
   /** R48: percentages he gave without a rupee figure (said in this call). */
   unpriced?: UnpricedKind[];
+  /** R51: a discount he gave as a percentage of the bill ("टोटल बिल में से 10% लेस": 10). */
+  discountPct?: number;
   confidence: number;
   /** A dealer "हाँ" right after the agent's read-back, found in code (C4). */
   readBackConfirmed: boolean;
@@ -149,6 +151,9 @@ export function placeableWithCheck(flags: readonly Flag[]): boolean {
 }
 
 const ALL_IN: readonly LumpSumPart[] = ["gst", "delivery", "unloading"];
+
+/** R51: the largest percentage discount applied in code; anything above is more likely a mishearing (left unpriced). */
+export const MAX_DISCOUNT_PCT = 25;
 
 // ── Tiers ──────────────────────────────────────────────────────────────────────────────
 
@@ -322,7 +327,14 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   const unloading = facts.unloadingCharge === undefined ? 0 : toPaise(facts.unloadingCharge);
   if (facts.deliveryCharge === undefined) flags.add("delivery_unknown");
   if (facts.unloadingCharge === undefined) flags.add("unloading_unknown");
-  const computed = subtotal + gst + delivery + unloading;
+  // R51: a percentage discount on the bill comes off the items (never the delivery or unloading he charges), and
+  // GST is on what is left. Worked out here, in paise; the agent never does this sum.
+  const pct = facts.discountPct;
+  const usablePct = pct !== undefined && pct > 0 && pct <= MAX_DISCOUNT_PCT ? pct : undefined;
+  const keep = (paise: number) => (usablePct === undefined ? paise : roundPaise((paise * (100 - usablePct)) / 100));
+  const discount = usablePct === undefined ? 0 : subtotal - keep(subtotal);
+  const gstAfter = keep(gst);
+  const computed = subtotal - discount + gstAfter + delivery + unloading;
 
   // R1: the dealer's own all-in figure.
   const coversAll = facts.lumpSumIncludes !== undefined && ALL_IN.every((p) => facts.lumpSumIncludes?.includes(p));
@@ -338,11 +350,12 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   if (everyRateSaid || statedAllIn === undefined || !facts.lumpSumSaidThisCall) {
     if (everyRateSaid && statedAllIn !== undefined && facts.lumpSumSaidThisCall && computed > 0) {
       // The all-in is asked before the credit rate (C2), so it may match the cash total or the credit one.
-      const cashComputed = cashSubtotalAndGst + delivery + unloading;
+      const cashComputed = keep(cashSubtotalAndGst) + delivery + unloading;
       const gap = (total: number) => (Math.abs(statedAllIn - total) * 10000) / total;
       if (Math.min(gap(computed), gap(cashComputed)) > PRICING.lumpSumToleranceBps) flags.add("lump_sum_mismatch");
     }
-    landed = { subtotal, gst, delivery, unloading, total: roundToRupee(computed) };
+    landed = { subtotal, ...(discount > 0 ? { discount } : {}), gst: gstAfter, delivery, unloading, total: roundToRupee(computed) };
+    if (discount > 0) flags.add("percent_discount");
   } else {
     // An all-in figure said without a rate for every item: his figure is the landed total. It already
     // includes GST, delivery and unloading, so those can't be unclear; the per-item lines aren't current.
@@ -366,7 +379,9 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   // R48: a percentage he never turned into rupees. Credit interest counts only when the contractor wants credit.
   const unpriced = facts.unpriced ?? [];
   if (unpriced.includes("surcharge") || (unpriced.includes("credit_surcharge") && ctx.wantsCredit)) flags.add("unpriced_surcharge");
-  if (unpriced.includes("discount")) flags.add("unpriced_discount");
+  // A discount priced in code (R51) is no longer unpriced; one we couldn't apply (too large, or on his own all-in figure) still is.
+  const discountApplied = flags.has("percent_discount");
+  if ((unpriced.includes("discount") || pct !== undefined) && !discountApplied) flags.add("unpriced_discount");
   for (const f of carried) flags.add(f);
 
   return finish(landed, [...flags], facts, ctx, totalSource);
@@ -412,7 +427,7 @@ function finish(landed: Landed, flags: Flag[], facts: QuoteFacts, ctx: PricingCo
 const FLAG_ORDER: readonly Flag[] = [
   "gst_unclear", "delivery_unknown", "unloading_unknown", "missing_item", "partial_stock", "stock_unknown",
   "low_confidence", "tier_mismatch", "no_bill", "weight_unknown", "brand_unknown", "unit_mismatch",
-  "not_read_back", "rate_not_in_transcript", "out_of_band", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount",
+  "not_read_back", "rate_not_in_transcript", "out_of_band", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount", "percent_discount",
 ];
 function sortFlags(flags: Flag[]): Flag[] {
   return [...new Set(flags)].sort((a, b) => FLAG_ORDER.indexOf(a) - FLAG_ORDER.indexOf(b));

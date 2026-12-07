@@ -22,7 +22,7 @@ const flag = v.union(
   v.literal("no_bill"), v.literal("weight_unknown"), v.literal("brand_unknown"),
   v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"),
   v.literal("stock_unknown"), v.literal("lump_sum_mismatch"),
-  v.literal("unpriced_surcharge"), v.literal("unpriced_discount"), // R48
+  v.literal("unpriced_surcharge"), v.literal("unpriced_discount"), v.literal("percent_discount"), // R48
 );
 // telephony lifecycle only (R4); rank table in §6.3
 const callStatus = v.union(
@@ -284,7 +284,8 @@ export default defineSchema({
     confidence: v.number(),
     readBackConfirmed: v.boolean(),      // computed in code from the transcript, not by the LLM
     totalSource: v.union(v.literal("computed"), v.literal("stated")), // stated = his own all-in figure (R1)
-    landed: v.object({ subtotal: v.number(), gst: v.number(), delivery: v.number(), unloading: v.number(), total: v.number() }), // integer paise; total is a whole rupee (R5)
+    discountPct: v.optional(v.number()), // R51: a discount he gave as a percentage of the bill (10 = 10%), applied in code
+    landed: v.object({ subtotal: v.number(), discount: v.optional(v.number()), gst: v.number(), delivery: v.number(), unloading: v.number(), total: v.number() }), // integer paise; total is a whole rupee (R5)
     flags: v.array(flag),
     comparable: v.boolean(),             // may win
     citable: v.boolean(),                // may be cited in haggle/match

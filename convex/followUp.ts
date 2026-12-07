@@ -240,6 +240,7 @@ export async function applyFollowUp(ctx: MutationCtx, order: Doc<"orders">, call
       deliveryEtaText: merged.filled.includes("delivery_time") ? (ex.deliveryEtaText ?? old.deliveryEtaText) : old.deliveryEtaText,
       deliveryBy: facts.deliveryBy,
       creditDays: facts.creditDays,
+      discountPct: facts.discountPct,
       billType: facts.billType,
       weightBasis: facts.weightBasis,
       validityText: old.validityText,

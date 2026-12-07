@@ -35,6 +35,8 @@ export function parchiLines(q: BoardQuote, items: OrderItem[], wantsCredit: bool
     const what = item.material === "tmt_steel" ? `TMT ${item.diameterMm ?? ""}mm ${item.grade ?? ""}`.trim() : `${item.cementType ?? ""}`;
     out.push({ label: `${what} · ${item.quantity} ${unitWord(item.unit!)} × ${formatRate(l.rate)}/${rateUnit(l.rateUnit)}`, amount: l.subtotal });
   }
+  // R51: the percentage discount he gave on the bill, worked out on the items; GST below is on what is left.
+  if (q.landed.discount && q.discountPct !== undefined) out.push({ label: t("parchi.discount", { pct: q.discountPct }), amount: -q.landed.discount, tone: "hara" });
   if (q.landed.gst > 0) out.push({ label: t("parchi.gst", { rate: 18 }), amount: q.landed.gst });
   const charges = q.landed.delivery + q.landed.unloading;
   out.push({ label: t("parchi.deliveryUnloading"), amount: charges === 0 ? t("parchi.free") : charges, tone: charges === 0 ? "hara" : undefined });
@@ -60,5 +62,6 @@ export function rateLines(q: BoardQuote | undefined, items: OrderItem[], t: T): 
     const b = displayRatePerBase(l as QuoteLine);
     return [`${itemName(item, t)} ${formatRate(b.rate)}/${rateUnit(b.unit)}`, l.brandOffered].filter(Boolean).join(" · ");
   });
+  if (q.discountPct !== undefined && lines.length > 0) lines.push(t("offer.discountLine", { pct: q.discountPct }));
   return lines.length > 0 ? lines : ["—"];
 }

@@ -130,6 +130,7 @@ export function factsFromQuote(q: Doc<"quotes">): QuoteFacts {
   if (q.unloadingCharge !== undefined) f.unloadingCharge = q.unloadingCharge;
   if (q.deliveryBy !== undefined) f.deliveryBy = q.deliveryBy;
   if (q.creditDays !== undefined) f.creditDays = q.creditDays;
+  if (q.discountPct !== undefined) f.discountPct = q.discountPct;
   return f;
 }
 

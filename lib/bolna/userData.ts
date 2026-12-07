@@ -110,6 +110,8 @@ export function finalSummarySpoken(f: QuoteFacts, totalPaise: number, items: rea
     ...brands,
     f.billType === "pakka" ? "पक्का बिल" : undefined,
     f.weightBasis === "kanta" ? "कांटे की तौल" : f.weightBasis === "standard" ? "standard तौल" : undefined,
+    // R51: his percentage discount is already in the total (lib/pricing.ts); the Confirm agent only names it.
+    f.discountPct !== undefined && Number.isInteger(f.discountPct) ? `पूरे बिल पे ${hindiNumberWords(f.discountPct)} प्रतिशत छूट` : undefined,
     `सब मिलाके ${hindiRupees(totalPaise / 100)}`,
     f.creditDays === undefined ? undefined : f.creditDays > 0 ? `${daysSpoken(f.creditDays)} उधार` : "कैश",
   ]);

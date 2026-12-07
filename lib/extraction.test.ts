@@ -319,3 +319,35 @@ describe("R48: what the live calls of 4–6 Dec showed", () => {
     expect(toFacts({ terms: ex, round: "quote", confidence: 0.9, readBackConfirmed: true, ratesInTranscript: true }).unpriced).toEqual(["discount", "credit_surcharge"]);
   });
 });
+
+describe("R51: a discount he gave as a percentage of the bill", () => {
+  const LINES = [
+    { orderItemId: "steel", rate: 65, rateUnit: "kg", gstMode: "extra", brandOffered: "शक्ती", inStock: "yes" },
+    { orderItemId: "cement", rate: 425, rateUnit: "bag", gstMode: "extra", brandOffered: "अंबुजा", inStock: "yes" },
+  ];
+  const raw = (pct: number | null, unpricedTerms: unknown[] = []) =>
+    parseExtraction({ outcome: "quoted", lines: LINES, discountPercent: pct, unpricedTerms, billType: "pakka", weightBasis: "kanta", saidFinal: true, confidence: 0.9 }, ITEMS);
+  // The 8 Dec live call: the figure and the discount words came in two turns, during the read-back.
+  const live = "assistant: बारह mm सरिया किलो या टन के हिसाब से, और PPC सीमेंट बोरी का क्या रेट है?\nuser: सर, ये आपको 65 रुपये।\nassistant: जी, 65\nuser: रुपये किलो का मिलेगा और सीमेंट बोरी मिलेगी 425 रुपये कट्टा।\nassistant: सबसे कम आखिरी रेट क्या होगा?\nuser: यही है, नो बारगेनिंग।\nassistant: जी, ठीक है। एक बार मिला लीजिए: सरिया\nuser: चलो सुनो, सुनो, सुनो।\nassistant: जी, बताइए।\nuser: आपके लिए।\nassistant: जी, माफ़\nuser: आपके लिए टोटल बिल में से 10%।\nuser: 10% लेस कर देंगे।\nassistant: जी, सरिया शक्ती कंपनी का, 65 रुपये किलो, GST अलग; सीमेंट अंबुजा कंपनी का, 425 रुपये बोरी, GST अलग। सही है?\nuser: हाँ जी, एकदम सही है।";
+
+  test("the percentage is kept as a number, and a discount with one is no longer 'unpriced'", () => {
+    const ex = raw(10, [{ kind: "discount", said: "10% लेस" }]);
+    expect(ex.discountPct).toBe(10);
+    expect(ex.unpriced).toBeUndefined();
+    expect(toFacts({ terms: ex, round: "quote", confidence: 0.9, readBackConfirmed: true, ratesInTranscript: true }).discountPct).toBe(10);
+  });
+
+  test("applied only as he said it: the live call's split turns keep it; his own base rates said again keep it", () => {
+    expect(settleUnpriced(live, raw(10)).discountPct).toBe(10);
+    expect(settleUnpriced(`${live}\nuser: सरिया पैंसठ रुपये किलो ही है, उसपे दस प्रतिशत।`, raw(10)).discountPct).toBe(10);
+  });
+
+  test("dropped when he never said that percentage (the model made it up), or later gave the new rupee rates", () => {
+    expect(settleUnpriced("assistant: सबसे कम आखिरी रेट?\nuser: यही है, नो बारगेनिंग।", raw(10)).discountPct).toBeUndefined();
+    expect(settleUnpriced(live.replace(/10%/g, "5%"), raw(10)).discountPct).toBeUndefined();
+    const newRates = parseExtraction({ outcome: "quoted", lines: [{ ...LINES[0], rate: 58.5 }, { ...LINES[1], rate: 382.5 }], discountPercent: 10, billType: "pakka", weightBasis: "kanta", saidFinal: true, confidence: 0.9 }, ITEMS);
+    const priced = "assistant: सबसे कम आखिरी रेट?\nuser: पैंसठ का है, दस प्रतिशत कम कर देंगे।\nassistant: जी, उसके बाद सरिया का रेट कितने रुपये होगा?\nuser: सरिया साढ़े अट्ठावन, सीमेंट 382.5 रुपये बोरी।";
+    expect(settleUnpriced(priced, newRates).discountPct).toBeUndefined();
+  });
+});
+

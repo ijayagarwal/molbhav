@@ -102,6 +102,16 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 8 Dec 2026 (late night): a 10% discount on the bill now counts (R51)
+- **Pushed** R48–R50 to GitHub (`4024ba9..9797642`), at the founders' word.
+- **The bug:** in the live call the dealer said "टोटल बिल में से 10% लेस कर देंगे" during the read-back. The agent read on over it, and the app kept the full total (₹2,30,225).
+- **Fixed:**
+  - Extraction keeps the percentage only if he said that number. Code takes it off the items, then GST on the rest; the total is now ₹2,07,363.
+  - The parchi shows "छूट 10%" and the table "पूरे बिल पे 10% छूट"; the Confirm call says the discount and the new total.
+  - The agent says a discount added during the read-back back to him.
+  - A credit answer's "1000 रुपये" is no longer read as ₹1,000/kg.
+- **Checked:** 1,329 unit tests, typecheck, lint; `eval:extract` 19/19 including the live call. Rehearsal "billdiscount": the discount is read back and priced. **Deployed:** `molbhav-56fqng6fk`; 8 agents synced.
+
 ### 8 Dec 2026 (night): the live test's list, fixed (R50)
 - **Read:** the two simultaneous live quote calls and the confirm call of 01:06–01:15 IST (Bolna's raw logs, turn timings, and what the app stored). One dealer quoted ₹65/kg and ₹425/bag. The other's ₹50/kg was flagged `out_of_band`. On the confirm call the first dealer said the stock was gone.
 - **Confirm calls start at once:** no 120 s wait (`UNDO_WINDOW_SEC` now defaults to 0; the undo window remains only if it is set).

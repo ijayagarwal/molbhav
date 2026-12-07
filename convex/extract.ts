@@ -280,6 +280,7 @@ export async function applyExtraction(ctx: MutationCtx, order: Doc<"orders">, ca
       deliveryEtaText: ex.deliveryEtaText,
       deliveryBy: facts.deliveryBy,
       creditDays: facts.creditDays,
+      discountPct: facts.discountPct,
       billType: facts.billType,
       weightBasis: facts.weightBasis,
       validityText: ex.validityText,

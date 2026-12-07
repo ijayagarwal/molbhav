@@ -41,6 +41,8 @@ export interface ExtractedTerms {
   validityText?: string;
   /** R48: percentages he gave in this call without a rupee figure (a discount, a surcharge, interest on credit). */
   unpriced?: UnpricedKind[];
+  /** R51: a discount he gave as a percentage of the bill (10 = 10%), which code applies (lib/pricing.ts). */
+  discountPct?: number;
 }
 
 export interface Extraction extends ExtractedTerms {
@@ -161,7 +163,13 @@ function mapTerms(raw: Raw, items: readonly OrderItem[]): ExtractedTerms {
   // in a rehearsal where the dealer gave both).
   const quoted = lines.filter((l) => l.inStock !== "no");
   const creditPriced = quoted.length > 0 && quoted.every((l) => l.creditRate !== undefined);
-  const kept = [...new Set(unpriced)].filter((k) => !(k === "credit_surcharge" && creditPriced));
+  let kept = [...new Set(unpriced)].filter((k) => !(k === "credit_surcharge" && creditPriced));
+  // R51: a discount with its percentage is priced in code; without one (or a percentage too large to trust) it stays unpriced.
+  const pct = amount(raw.discountPercent);
+  if (pct !== undefined && pct > 0 && pct <= 100) {
+    terms.discountPct = pct;
+    kept = kept.filter((k) => k !== "discount");
+  }
   if (kept.length > 0) terms.unpriced = kept;
   return terms;
 }
@@ -198,15 +206,46 @@ export function parseExtraction(raw: unknown, items: readonly OrderItem[], round
 // (the cash rate for a discount or surcharge, the credit rate for credit interest) settles it.
 const PERCENT = /%|प्रतिशत|परसेंट|पर्सेंट|percent/iu;
 const KIND_WORDS: Record<UnpricedKind, RegExp> = {
-  discount: /डिस्काउंट|छूट|कम|discount|less/iu,
+  // "लेस": the 8 Dec live call's "10% लेस कर देंगे" (R51).
+  discount: /डिस्काउंट|छूट|कम|लेस|घटा|discount|less/iu,
   credit_surcharge: /उधार|ब्याज|क्रेडिट|credit|interest/iu,
   surcharge: /ज़्यादा|ज्यादा|extra|अलग|ऊपर/iu,
 };
 
-/** The extraction with every percentage he later turned into a rupee rate taken off its unpriced list. */
-export function settleUnpriced(transcript: string, ex: Extraction): Extraction {
+/** The percentages a turn says: "10%", "10 प्रतिशत", "दस प्रतिशत" → [10]. */
+function percentsSaid(text: string): number[] {
+  if (!PERCENT.test(text)) return [];
+  const digits = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|प्रतिशत|परसेंट|पर्सेंट|percent)/giu)].map((m) => Number(m[1]));
+  return [...new Set([...digits, ...candidateAmounts(text)])];
+}
+
+/**
+ * R51: a percentage discount is applied only as he said it. It must be in one of his turns, with discount words
+ * and that very number (never a figure the model made up); and if a later turn of his says one of the quoted
+ * rates, the discount is already in those rates and is not applied again. Otherwise it is dropped.
+ */
+function settleDiscount(turns: Turn[], ex: Extraction): Extraction {
+  const pct = ex.discountPct;
+  if (pct === undefined) return ex;
+  const at = turns.findIndex((t) => t.speaker === "dealer" && KIND_WORDS.discount.test(t.text) && percentsSaid(t.text).includes(pct));
+  // His figure can sit in the turn before the discount words ("टोटल बिल में से 10%।" … "लेस कर देंगे।").
+  const atSplit = at >= 0 ? at : turns.findIndex((t, i) => t.speaker === "dealer" && percentsSaid(t.text).includes(pct) && turns.slice(i + 1, i + 3).some((n) => n.speaker === "dealer" && KIND_WORDS.discount.test(n.text)));
+  // A quoted rate he says after the percentage that he had NOT said before it is the new, discounted rate.
+  const before = new Set(turns.slice(0, Math.max(0, atSplit)).filter((t) => t.speaker === "dealer").flatMap((t) => candidateAmounts(t.text)));
+  const fresh = new Set(ex.lines.filter((l) => l.inStock !== "no").map((l) => l.rate).filter((r) => !before.has(r)));
+  const restated = atSplit >= 0 && turns.slice(atSplit + 1).some((t) => t.speaker === "dealer" && candidateAmounts(t.text).some((a) => fresh.has(a)));
+  if (atSplit >= 0 && !restated) return ex;
+  const out: Extraction = { ...ex };
+  delete out.discountPct;
+  return out;
+}
+
+/** The extraction with every percentage he later turned into a rupee rate taken off its unpriced list (and R51's discount checked). */
+export function settleUnpriced(transcript: string, exIn: Extraction): Extraction {
+  const turnsAll = parseTurns(transcript);
+  const ex = settleDiscount(turnsAll, exIn);
   if (ex.unpriced === undefined || ex.unpriced.length === 0) return ex;
-  const turns = parseTurns(transcript);
+  const turns = turnsAll;
   const cash = new Set(ex.lines.filter((l) => l.inStock !== "no").map((l) => l.rate));
   const credit = new Set(ex.lines.flatMap((l) => (l.creditRate === undefined ? [] : [l.creditRate])));
   const kept = ex.unpriced.filter((kind) => {
@@ -284,6 +323,10 @@ export function toFacts(i: FactsInput): QuoteFacts {
     ratesInTranscript: i.ratesInTranscript,
   };
   if (terms.unpriced !== undefined && terms.unpriced.length > 0) facts.unpriced = [...terms.unpriced];
+  // R51: a discount said in this call; one from an earlier call stays only while he gave no new rates (new rates
+  // replace the ones it was taken off).
+  const discountPct = terms.discountPct ?? (terms.lines.length === 0 ? earlier?.discountPct : undefined);
+  if (discountPct !== undefined) facts.discountPct = discountPct;
   const lumpFrom = lumpSaid ? terms : earlier;
   if (lumpFrom?.lumpSumTotal !== undefined) {
     facts.lumpSumTotal = lumpFrom.lumpSumTotal;

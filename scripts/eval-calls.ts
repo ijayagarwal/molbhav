@@ -95,6 +95,8 @@ export const PERSONAS: Record<string, string> = {
   followup: `${TRUTH} You already quoted this order yesterday. Answer only what the assistant asks, briefly and correctly. If it asks about anything you already told yesterday besides what it was sent to ask, say "वो कल बता दिया था भाई।".`,
   // 8 Dec 2026 live call (R50): his pieces came without any "…", and the agent answered each one over him.
   fragments: `${TRUTH} Quirk: some answers come in two pieces with a pause between them. Your FIRST reply is exactly "हाँ जी, बोलिए।". When first asked for rates, reply exactly "सर, ये आपको सत्तावन रुपये।" and in your NEXT reply, whatever the assistant said, finish: "रुपये किलो का मिलेगा, और सीमेंट तीन सौ सत्तर रुपये बोरी।". When first asked about the brand or company, reply exactly "शक्ति।" and in your next reply "शक्ति का मिलेगा, और सीमेंट जयपुर गोल्ड।". When first asked about भाड़ा, reply exactly "भाड़ा।" and in your next reply "भाड़ा फ्री है, उतराई छह सौ रुपये।". Otherwise cooperative.`,
+  // 8 Dec 2026 live call (R51): the discount came in the middle of the read-back and the agent read on over it.
+  billdiscount: `${TRUTH} Quirk: when the assistant starts reading everything back ("एक बार मिला लीजिए"), your reply is exactly "सुनो, आपके लिए टोटल बिल में से दस प्रतिशत लेस कर देंगे।". If it asks the new rate in rupees, say "वो बिल में लगा देंगे, पूरे बिल पे दस प्रतिशत छूट।" and nothing more about it. Otherwise cooperative.`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -318,6 +320,13 @@ async function main() {
         const toPiece = after((x) => firsts.includes(x.trim()));
         const spoke = toPiece.filter((x) => words(x) > 2 || /[?？]/.test(x));
         if (spoke.length > 0) notes.push(`answered a half sentence: ${JSON.stringify(spoke[0])}`);
+      }
+      if (persona === "billdiscount") {
+        // R51: never read on over a discount he adds; it is said back, and code prices it.
+        const toDisc = after((x) => x.includes("दस प्रतिशत लेस"))[0] ?? "";
+        if (!/प्रतिशत|छूट|रुपये/u.test(toDisc)) notes.push(`skipped the discount he added: ${JSON.stringify(toDisc)}`);
+        if (!said.some((x) => /प्रतिशत छूट|प्रतिशत लेस|प्रतिशत कम/u.test(x))) notes.push("never said the discount back");
+        if (!(out.priced?.flags ?? []).includes("percent_discount")) notes.push("the discount isn't in the total");
       }
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.

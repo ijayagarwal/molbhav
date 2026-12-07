@@ -76,6 +76,7 @@ export function publicQuote(q: Doc<"quotes">) {
     firstTotal: q.firstTotal,
     firstComparable: q.firstComparable,
     creditDays: q.creditDays,
+    discountPct: q.discountPct,
     deliveryBy: q.deliveryBy,
     deliveryEtaText: q.deliveryEtaText,
     billType: q.billType,

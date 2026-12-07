@@ -468,3 +468,25 @@ describe("R48: a percentage he never turned into rupees", () => {
     expect(disc).toMatchObject({ comparable: true, citable: false, flags: ["unpriced_discount"] });
   });
 });
+
+describe("R51: a discount he gave as a percentage of the bill", () => {
+  // The 8 Dec live call: steel ₹65/kg and cement ₹425/bag, GST extra, भाड़ा ₹350, उतराई ₹1,250, "टोटल बिल में से 10% लेस".
+  const live = facts({ lines: [steel(65, "kg", "extra"), cement(425, "extra")], deliveryCharge: 350, unloadingCharge: 1250, creditDays: 15 });
+  test("comes off the items, GST is on the rest, the charges stay; the quote can win but is never cited", () => {
+    const q = priceQuote({ ...live, discountPct: 10 }, CTX);
+    // Items ₹1,30,000 + ₹63,750 = ₹1,93,750; 10% = ₹19,375; GST 18% on ₹1,74,375 = ₹31,387.50; + ₹350 + ₹1,250
+    // = ₹2,07,362.50, a whole rupee: ₹2,07,363 (₹22,862 less than without the discount).
+    expect(q.landed).toEqual({ subtotal: 19_375_000, discount: 1_937_500, gst: 3_138_750, delivery: 35_000, unloading: 125_000, total: 20_736_300 });
+    expect(q).toMatchObject({ comparable: true, citable: false });
+    expect(q.flags).toContain("percent_discount");
+    expect(q.flags).not.toContain("unpriced_discount");
+    // Without the discount the same quote costs ₹2,30,225 (what the app showed after that call).
+    expect(priceQuote(live, CTX).landed.total).toBe(23_022_500);
+  });
+  test("a percentage too large to trust, or one on his own all-in figure, is not applied: it stays unpriced", () => {
+    const big = priceQuote({ ...live, discountPct: 40 }, CTX);
+    expect(big.landed.discount).toBeUndefined();
+    expect(big.flags).toContain("unpriced_discount");
+    expect(big.flags).not.toContain("percent_discount");
+  });
+});
