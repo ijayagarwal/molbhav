@@ -47,7 +47,7 @@ Vercel route /api/voice/order  (runtime nodejs, preferredRegion bom1)
                                  │
                     orders.advance ─► haggle ─► match call ─► ready (ranking frozen)
                                  │
-                    Result ─► place (undo window) ─► confirm call (relay)
+                    Result ─► place ─► confirm call (relay, at once)
                     Share ─► /p/[publicId] + /p/[publicId]/opengraph-image
 ```
 
@@ -500,7 +500,7 @@ export default defineSchema({
 4. Then rank by total within the tier (table order). The winner is the quote with the most credit days among those within 0.5% of the cheapest, then the earlier delivery, then the lower total. Freeze `ranking` and set `ready`.
 
 ### 6.7 Place and confirm (round 4, C5)
-`placing.place({ orderId, expectedQuoteId })` accepts the frozen winner or another standing ranked offer ("उन्हीं से लीजिए"), never one set aside, and starts the undo window (`UNDO_WINDOW_SEC`: 120 s live, 5 s sim demo). The chosen offer is stored in `placedQuoteId` and the scheduled job id in `placeJobId`, so "रद्द" cancels it; the job dials only if `placedQuoteId` still matches (an undo and a new place make an older job stale). Then a Confirm agent call (relay only).
+`placing.place({ orderId, expectedQuoteId, withCheck? })` accepts the frozen winner or another standing ranked offer ("उन्हीं से लीजिए"), never one set aside; with `withCheck: true` also a standing offer that can't win, which the contractor chose knowingly ("जाँच के साथ confirm कीजिए", R50), unless it leaves an item unpriced or is short of stock (`placeableWithCheck` in lib/pricing.ts). The confirm call (relay only) to that dealer starts at once (R50); it is the check, saying the full total and needing a clear हाँ. Only when `UNDO_WINDOW_SEC` (0–600 s, default 0) is set does an undo window come first: the chosen offer is stored in `placedQuoteId` and the scheduled job id in `placeJobId`, so "रद्द" cancels it; the job dials only if `placedQuoteId` still matches (an undo and a new place make an older job stale).
 - `outcome: confirmed` moves the order to `placed`.
 - `terms_changed`, `declined` or an opt-out set that offer aside (`termsChangedQuoteIds`, `setAsideReason`) and bring the contractor back to Result with the runner-up (pickWinner over the frozen ranking without it).
 - A confirm call that doesn't connect (no answer, busy, failed) or settles nothing leaves the order in `placing` with "dealer से बात नहीं हो पाई" (`placed.notReached`), one retry (R15, never to a dealer who said no or opted out) and "अगला सबसे सस्ता देखिए" (`placing.chooseAnother`, which sets the offer aside as `not_reached`).

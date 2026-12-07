@@ -59,7 +59,7 @@ Molbhav is a voice-first buying agent for small building contractors. Speak one 
 | 6 | Quote extraction and landed price | Transcript to quote JSON (LLM), then code: landed total, comparability (tier, pakka bill, brand, weighing, delivery stated) and citability (read-back confirmed, rates found in the transcript). |
 | 7 | Haggle round and match call | Call back the top two citing the exact best citable total; then the regular dealer's match call (his own rate first). Strike-through on drops. |
 | 8 | Result | Winner parchi, saving vs the regular dealer's first rate (or vs the middle quote), "your dealer also came down" card, comparable table, non-comparable list, recordings, spoken summary. |
-| 9 | Place and confirm | Undo window, then a confirm call that relays approved terms only; terms changed means the runner-up is offered. Share as a parchi image or `/p` link with three share modes. |
+| 9 | Place and confirm | A confirm call, the moment he confirms (R50), that relays approved terms only; terms changed means the runner-up is offered. Every dealer's offer stays visible on Result, and one that still needs a check can be confirmed with the confirm call as the check. Share as a parchi image or `/p` link with three share modes. |
 | 10 | Sim mode and live mode | Sim is the default, zero spend, deterministic. Live: Bolna, server-side guards, verified contractors and opted-in dealers only. |
 | 11 | Presenter view | The real app in an iframe (demo account) plus pipeline, event log and stats. |
 | 12 | Hindi and English UI | Language picked at onboarding, switchable anytime. (cookie, server-rendered). |
@@ -96,7 +96,7 @@ Molbhav is a voice-first buying agent for small building contractors. Speak one 
 6. Haggle: the second-best hears the exact best total and drops; the best then drops too. Prices strike through.
 7. Match call: his regular dealer gives his own rate first (₹2,04,300), hears the best real total, and comes down to ₹2,00,100.
 8. Result: the winner's parchi at ₹1,98,830; "₹5,470 कम · आपके dealer के पहले रेट से"; a card "your dealer also came down ₹4,200 · 15 days credit · ₹1,270 more" with "उन्हीं से लीजिए". He plays a recording.
-9. He says "अग्रवाल को confirm करो". After the undo window a relay confirm call runs and the order shows placed. He shares the parchi ("सिर्फ बचत") with the site owner on WhatsApp.
+9. He says "अग्रवाल को confirm करो". A relay confirm call to Agarwal starts at once and the order shows placed. He shares the parchi ("सिर्फ बचत") with the site owner on WhatsApp.
 
 ## 8. Edge cases that must be handled
 

@@ -302,17 +302,19 @@ Shown in sim mode; see `design/reference/Sweep.html` for the animated version.
 1. The winner's `Parchi`.
 2. The saving: "₹X कम · आपके dealer के पहले रेट (₹Y) से", or "बीच वाले रेट से" when there is no regular dealer quote.
 3. If the regular dealer dropped: a card "श्री बालाजी (आपके dealer) ने भी ₹Z कम किया · ₹T · 15 दिन उधार · ₹D ज़्यादा" with a secondary "उन्हीं से लीजिए".
-4. The comparison table (comparable quotes only), then a line "जाँच बाकी, जीत नहीं सकता: …" for non-comparable quotes.
-5. Recordings.
+4. "सभी dealers के रेट" (R50, 8 Dec 2026: the founders couldn't see the other dealers' quotes): one comparison table with every dealer's offer: the ranked ones cheapest first (the winner washed haldi, "सबसे सस्ता"), then those that can't win yet with a lal "जाँच बाकी" under the name, then any set aside after a confirm call, dimmed with the total struck through and "सौदा नहीं हुआ". The rate column has one line per item with the brand he named. Each dealer cell is a 56 px button, "पूरा रेट देखिए", that opens that dealer's whole offer under the table (`OfferDetail`): its Parchi (status lal for "जाँच बाकी", muted for a set-aside one), for a "जाँच बाकी" offer the list "अभी ये पक्का नहीं:" in plain words per flag and the secondary "जाँच के साथ confirm कीजिए" (the confirm call says the full total and needs a clear हाँ; never shown when an item has no rate or stock is short), for a ranked one "{dealer} को confirm कीजिए", for a set-aside one what the confirm call's note says. "बंद कीजिए" closes it.
+   After a confirm call that didn't go through, a lal-bordered card at the top: "{dealer} को ऑर्डर नहीं जा सका", that call's note, and "अगला सबसे सस्ता देखिए" when there is one. With no ranked offer left: "कोई पक्का रेट नहीं बचा" and the table below.
+   The decision lines never call a winner "सबसे कम" when it won on credit or an earlier delivery within 0.5%: "{dealer} से ₹X ज़्यादा, पर N दिन उधार मिलेगा, जो आपने माँगा था".
+5. Recordings. A call note's "सुनिए" button reads the note aloud with the phone's voice; while it plays the same button is "रोकिए" (ink fill, stop icon, `aria-pressed`) and stops it at once, and leaving the screen stops it too (user feedback, 8 Dec 2026: it couldn't be stopped half-way).
 
 Special states: "आपके dealer ही सबसे सस्ते" (hara check, no tally) and "सिर्फ 1 रेट मिला" (honest, no comparison).
 
 Primary "{dealer} को confirm कीजिए" (by tap or voice; see §13 voice commands). Secondary "WhatsApp पे भेजिए" opens the share-mode sheet (§21).
 
 ### 12.8 Placing and placed
-Placing the order is the one irreversible action, so it has an undo window before the confirm call dials (`UNDO_WINDOW_SEC`: 120 s normally, 5 s in demo pace).
-1. **Confirming:** "dealer से पक्का कर रहे हैं" with a countdown and a large "रद्द करना है?" (cancel) button. Then the confirm call runs, shown as a single DealerRow.
-2. **Placed:** big hara check, "ऑर्डर पक्का", dealer confirmation recording link, delivery time, "Parchi share kijiye".
+The confirm call starts the moment the contractor confirms (R50, 8 Dec 2026: the founders, "it should instantaneously do the call"). An undo window with a countdown and a large "रद्द करना है?" comes first only when `UNDO_WINDOW_SEC` is set (default 0).
+1. **Confirming:** "dealer से पक्का कर रहे हैं", one line saying what the call does ("AI कॉल पे {dealer} को आपके मंज़ूर रेट और सब मिलाके रकम बताई जा रही है…"), the call as a single DealerRow, and the whole Parchi (every item, GST, charges).
+2. **Placed:** a 64 px hara check beside "ऑर्डर पक्का" and the dealer's name (one row, so the first screen also shows what comes next), then a card "आगे क्या": डिलीवरी and भुगतान (उधार N दिन or कैश), what the dealer said on the confirm call (its note), the dealer's one-tap call link (real dealers only, R38) and the neel "रिकॉर्डिंग और बातचीत सुनिए" link; then the whole Parchi and "Parchi share kijiye".
 3. **Recordings and conversations (R43):** below the share and home buttons, "रिकॉर्डिंग और बातचीत": every finished call of the order, one card per dealer (the same `CallNoteGroup`/`CallNote` as Result's "हर कॉल का हाल"): how each call ended, the note, the recording (live calls; 30 days) and "पूरी बातचीत पढ़िए". The dealer the order went to comes first with a hara `NoteTag` "ऑर्डर इन्हें दिया" and his confirm call last in his card; then the ranked dealers, then the rest. The "dealer confirmation recording link" of item 2 is a neel text link under the hero, "रिकॉर्डिंग और बातचीत सुनिए" (56 px tall), that jumps to this section; the section keeps an 80 px scroll margin so the phone's sticky top bar never covers its heading. Sub-line: what the section is for (playing a dealer his own words later) and the 30-day deletion; in demo mode, that demo calls have no recording. Recordings are never offered as a download: they are deleted 30 days after the call, as every call tells the dealer.
 
 ### 12.10 A closed order's calls (`/app/order/[id]/calls`, R43)
