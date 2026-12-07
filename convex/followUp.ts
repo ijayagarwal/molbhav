@@ -253,7 +253,8 @@ export async function applyFollowUp(ctx: MutationCtx, order: Doc<"orders">, call
       landed: priced.landed,
       flags: priced.flags,
       comparable: priced.comparable,
-      citable: priced.citable,
+      // Never citable until the market check over the order's quotes says so (R52, engine.ts applyMarket).
+      citable: false,
       followUpOf: old._id,
     }),
   );

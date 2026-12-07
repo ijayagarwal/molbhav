@@ -2,7 +2,7 @@
 
 // /app/admin (Phase 8A, R18, R26): what the founders need to see before and during live calls. On top, the
 // overview (AdminStats: people, dealers, orders, live calls, spend, the Bolna wallet); below, the live-call
-// settings, contractors, dealers, price bands and the audit log. This page itself changes nothing: people and
+// settings, contractors, dealers and the audit log. This page itself changes nothing: people and
 // dealers are managed on their own tabs (/app/admin/users, /app/admin/dealers, admin-only and audit-logged), and
 // live-call settings, caps and TEST_PHONE_HASHES still come from the Convex CLI (admin:*, R18).
 import { useConvexAuth, useQuery } from "convex/react";
@@ -10,7 +10,6 @@ import type { ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import { CITY_AREAS, type City } from "@/lib/config";
 import type { DictKey } from "@/lib/i18n/hi";
-import { formatPaise } from "@/lib/numbers";
 import { formatWhen } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/useT";
 import { AdminNav } from "./AdminNav";
@@ -118,20 +117,6 @@ function Panel() {
             </li>
           ))}
         </ul>
-      </Section>
-
-      <Section title={t("admin.bands")}>
-        {o.bands.length === 0 ? <p className="text-meta text-ink-2">{t("admin.empty")}</p> : null}
-        <div>
-          {o.bands.map((b) => (
-            <Row
-              key={b._id}
-              label={`${b.city} · ${t(b.material === "tmt_steel" ? "admin.steelBand" : "admin.cementBand")}`}
-              value={`${formatPaise(b.minPaise)}–${formatPaise(b.maxPaise).replace("₹", "")} · ${t(b.fresh ? "admin.bandFresh" : "admin.bandStale")}`}
-              tone={b.fresh ? undefined : "lal"}
-            />
-          ))}
-        </div>
       </Section>
 
       <Section title={t("admin.audit")}>

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { PRICE_BAND_SEEDS } from "../config";
 import type { OrderItem } from "../domain";
 import type { PricingContext } from "../pricing";
 import { decideCite, parseReport, reportSlots, reportTotal } from "./reportQuote";
@@ -8,13 +7,10 @@ const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
   { id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" },
 ];
-const NOW = Date.UTC(2026, 10, 16, 5, 30);
 const CTX: PricingContext = {
   items: ITEMS,
   city: "Jaipur",
-  now: NOW,
   wantsCredit: true,
-  bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: NOW })),
 };
 
 // TEAM_TEST card D (Shree Balaji), the Match agent's "first" stage: ₹2,04,300.

@@ -8,7 +8,7 @@ import { formatPaise } from "@/lib/numbers";
 import { buildMoneyShot } from "@/features/moneyShot/data";
 
 export const FIXTURE_DATE = Date.UTC(2026, 10, 15);
-export const MS = buildMoneyShot(FIXTURE_DATE);
+export const MS = buildMoneyShot();
 
 export type DealerKey = keyof typeof MS.dealers;
 export type Lang = "hi" | "en";

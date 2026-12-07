@@ -791,12 +791,18 @@ describe("citing a haggle result (R17)", () => {
   test("a haggle drop more than 15% below the median is never cited to the next dealer", async () => {
     const { t, orderId, dealer } = await setup({ status: "haggling", roundSeq: 1 });
     const landed = (total: number) => ({ subtotal: total, gst: 0, delivery: 0, unloading: 0, total });
+    // Rates in step with the total (₹60/kg and ₹380/bag at ₹2,00,000), so the market check (R52) sees real rates:
+    // the ₹1,60,000 drop is exactly 20% under the others' rates (not below market), and the outlier rule catches it.
+    const lines = (total: number) => [
+      { orderItemId: "steel", rate: (60 * total) / 20_000_000, rateUnit: "kg" as const, gstMode: "included" as const, brandOffered: "Shakti TMT", tierOffered: "local_isi" as const, inStock: "yes" as const },
+      { orderItemId: "cement", rate: (380 * total) / 20_000_000, rateUnit: "bag" as const, gstMode: "included" as const, brandOffered: "Jaipur Gold", tierOffered: "any" as const, inStock: "yes" as const },
+    ];
     const ids = await t.run(async (ctx) => {
       const call = (dealerId: Id<"dealers">, round: "quote" | "haggle", citedQuoteId?: Id<"quotes">) =>
         ctx.db.insert("calls", { orderId, dealerId, round, mode: "sim", attempt: 1, roundSeq: 1, status: "completed", statusRank: 10, deadlineAt: 0, extract: "done", extractAttempts: 1, outcome: "quoted", ...(citedQuoteId ? { citedQuoteId } : {}) });
       const quote = async (dealerId: Id<"dealers">, round: "quote" | "haggle", total: number, citedQuoteId?: Id<"quotes">) =>
         ctx.db.insert("quotes", {
-          orderId, dealerId, callId: await call(dealerId, round, citedQuoteId), round, lines: [], billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 1,
+          orderId, dealerId, callId: await call(dealerId, round, citedQuoteId), round, lines: lines(total), billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 1,
           readBackConfirmed: true, totalSource: "computed", landed: landed(total), flags: [], comparable: true, citable: true,
         });
       const a = await quote(dealer.agarwal, "quote", 20_000_000);
@@ -812,6 +818,60 @@ describe("citing a haggle result (R17)", () => {
     // No second haggle citing ₹1,60,000 to Agarwal; the match call cites Agarwal's real ₹2,00,000 instead.
     expect(calls.filter((c) => c.round === "haggle")).toHaveLength(1);
     expect(calls.find((c) => c.round === "match")).toMatchObject({ dealerId: dealer.balaji, citedQuoteId: ids.a });
+  });
+});
+
+describe("the market from the order's own quotes (R52)", () => {
+  async function seedQuotes(rates: [Persona, number, number][]) {
+    const { t, orderId, dealer } = await setup({ status: "sweeping", roundSeq: 1 });
+    const ids = await t.run(async (ctx) => {
+      const out: Record<string, Id<"quotes">> = {};
+      for (const [who, steelKg, cementBag] of rates) {
+        const callId = await ctx.db.insert("calls", { orderId, dealerId: dealer[who], round: "quote", mode: "sim", attempt: 1, roundSeq: 1, status: "completed", statusRank: 10, deadlineAt: 0, extract: "done", extractAttempts: 1, outcome: "quoted" });
+        const total = Math.round((2000 * steelKg + 150 * cementBag) * 118);
+        out[who] = await ctx.db.insert("quotes", {
+          orderId, dealerId: dealer[who], callId, round: "quote", billType: "pakka", weightBasis: "kanta", saidFinal: false, confidence: 1, readBackConfirmed: true, totalSource: "computed",
+          lines: [
+            { orderItemId: "steel", rate: steelKg, rateUnit: "kg", gstMode: "extra", brandOffered: "Shakti TMT", tierOffered: "local_isi", inStock: "yes" },
+            { orderItemId: "cement", rate: cementBag, rateUnit: "bag", gstMode: "extra", brandOffered: "Jaipur Gold", tierOffered: "any", inStock: "yes" },
+          ],
+          landed: { subtotal: total, gst: 0, delivery: 0, unloading: 0, total }, flags: [], comparable: true, citable: false, deliveryCharge: 0, unloadingCharge: 0,
+        });
+      }
+      await ctx.db.patch(orderId, { selectedDealerIds: rates.map(([who]) => dealer[who]) });
+      return out;
+    });
+    return { t, orderId, dealer, ids };
+  }
+
+  test("a rate more than 20% below the others is flagged below_market, can't win plainly and is never cited; the haggle cites the cheapest believable quote", async () => {
+    const { t, orderId, dealer, ids } = await seedQuotes([["agarwal", 45, 300], ["omsai", 60, 380], ["rathore", 62, 390]]);
+    await t.mutation(internal.engine.advance, { orderId });
+    const { calls } = await snapshot(t, orderId);
+    const quotes = await t.run((ctx) => Promise.all(Object.values(ids).map((id) => ctx.db.get(id))));
+    const byId = new Map(quotes.map((q) => [q!._id, q!]));
+    expect(byId.get(ids.agarwal)).toMatchObject({ comparable: false, citable: false });
+    expect(byId.get(ids.agarwal)!.flags).toContain("below_market");
+    expect(byId.get(ids.omsai)).toMatchObject({ comparable: true, citable: true });
+    expect(byId.get(ids.rathore)).toMatchObject({ comparable: true, citable: true });
+    expect(calls.find((c) => c.round === "haggle")).toMatchObject({ dealerId: dealer.rathore, citedQuoteId: ids.omsai });
+  });
+
+  test("two dealers within 20% of each other: both are citable and the dearer one hears the cheaper total", async () => {
+    const { t, orderId, dealer, ids } = await seedQuotes([["agarwal", 57, 370], ["omsai", 62, 400]]);
+    await t.mutation(internal.engine.advance, { orderId });
+    const { calls } = await snapshot(t, orderId);
+    expect(calls.find((c) => c.round === "haggle")).toMatchObject({ dealerId: dealer.omsai, citedQuoteId: ids.agarwal });
+  });
+
+  test("a single quote has no market to compare with: it is never cited", async () => {
+    const { t, orderId, ids } = await seedQuotes([["agarwal", 57, 370]]);
+    await t.mutation(internal.engine.advance, { orderId });
+    const q = await t.run((ctx) => ctx.db.get(ids.agarwal));
+    expect(q).toMatchObject({ comparable: true, citable: false, flags: [] });
+    const { order, calls } = await snapshot(t, orderId);
+    expect(calls.filter((c) => c.round === "haggle")).toHaveLength(0);
+    expect(order.haggleSkipped).toBe(true);
   });
 });
 

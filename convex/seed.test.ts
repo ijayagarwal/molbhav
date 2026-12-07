@@ -19,7 +19,7 @@ async function dump(t: ReturnType<typeof convexTest>) {
 }
 
 describe("seed:reset", () => {
-  test("creates the demo contractor, 9 demo dealers with invalid numbers, the dealer book and fresh bands", async () => {
+  test("creates the demo contractor, 9 demo dealers with invalid numbers and the dealer book; no price bands (R52)", async () => {
     const t = convexTest(schema, modules);
     await t.mutation(internal.seed.reset, {});
     const d = await dump(t);
@@ -36,7 +36,7 @@ describe("seed:reset", () => {
     expect(d.book.filter((b) => b.relation === "saved")).toHaveLength(4);
     expect(d.book.filter((b) => b.relation === "regular")).toHaveLength(1);
     expect(d.sites.find((s) => s.isDefault)?.area).toBe("mansarovar");
-    expect(d.bands.map((b) => b.material).sort()).toEqual(["cement", "tmt_steel"]);
+    expect(d.bands).toHaveLength(0);
   });
 
   test("is idempotent, keeps the demo contractor's user, and never touches real rows", async () => {
@@ -62,7 +62,7 @@ describe("seed:reset", () => {
 });
 
 describe("admin.resetDemo", () => {
-  test("needs an admin and the demo deployment (never production, whose bands hold field data); refreshes seed bands there", async () => {
+  test("needs an admin and the demo deployment (never production)", async () => {
     const t = convexTest(schema, modules);
     const admin = await t.run((ctx) => ctx.db.insert("users", { email: "user@example.com", emailVerificationTime: 1, access: "approved" }));
     const asAdmin = t.withIdentity({ subject: `${admin}|s` });
@@ -70,11 +70,11 @@ describe("admin.resetDemo", () => {
 
     vi.stubEnv("ADMIN_USER_IDS", admin);
     await expect(asAdmin.mutation(api.admin.resetDemo, {})).rejects.toThrow(/not_demo_deployment/);
-    expect((await dump(t)).bands).toHaveLength(0); // production: nothing is touched
+    expect((await dump(t)).contractors).toHaveLength(0); // production: nothing is touched
 
     vi.stubEnv("DEMO_DEPLOYMENT", "true");
     await asAdmin.mutation(api.admin.resetDemo, {});
-    expect((await dump(t)).bands).toHaveLength(2);
+    expect((await dump(t)).contractors.filter((c) => c.isDemo === true)).toHaveLength(1);
   });
 });
 
@@ -98,14 +98,4 @@ describe("review fixes", () => {
     expect(dealer?.name).toBe("Agarwal Steels");
   });
 
-  test("seed:reset never overwrites price bands set from field data", async () => {
-    const t = convexTest(schema, modules);
-    await t.run((ctx) =>
-      ctx.db.insert("priceBands", { city: "Jaipur", material: "tmt_steel", unit: "kg", minPaise: 5000, maxPaise: 7000, updatedAt: 1, updatedBy: "admin:founder" }),
-    );
-    await t.mutation(internal.seed.reset, {});
-    const bands = (await dump(t)).bands;
-    expect(bands.find((b) => b.material === "tmt_steel")).toMatchObject({ minPaise: 5000, updatedBy: "admin:founder" });
-    expect(bands.find((b) => b.material === "cement")?.updatedBy).toBe("seed");
-  });
 });

@@ -1,10 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { PRICE_BAND_SEEDS } from "./config";
 import type { OrderItem, QuoteLine } from "./domain";
 import { followUpFigures, followUpOpening, followUpSpoken, listGaps, mergeFollowUp, type GapQuote } from "./followUp";
 import { priceQuote, type PricingContext, type QuoteFacts } from "./pricing";
 
-const NOW = Date.UTC(2026, 10, 16, 5, 30);
 const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
   { id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" },
@@ -12,9 +10,7 @@ const ITEMS: OrderItem[] = [
 const CTX: PricingContext = {
   items: ITEMS,
   city: "Jaipur",
-  now: NOW,
   wantsCredit: true,
-  bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: NOW })),
 };
 
 const facts = (over: Partial<QuoteFacts>): QuoteFacts => ({
@@ -65,7 +61,7 @@ describe("listGaps (R28)", () => {
   });
 
   test("what the dealer actually said is never a gap", () => {
-    // kachcha bill, another tier, a rate outside the band, part stock, no stock of one item, cash instead of credit
+    // kachcha bill, another tier, a very low rate, part stock, no stock of one item, cash instead of credit
     const said = facts({
       lines: [steel({ rate: 30, brandOffered: "Tata Tiscon", tierOffered: "branded", inStock: "partial" }), cement({ inStock: "no", rate: 0 })],
       billType: "kachcha",
@@ -75,7 +71,7 @@ describe("listGaps (R28)", () => {
       deliveryBy: "tomorrow",
     });
     const priced = priceQuote(said, CTX);
-    expect(priced.flags).toEqual(expect.arrayContaining(["no_bill", "tier_mismatch", "out_of_band", "partial_stock", "missing_item"]));
+    expect(priced.flags).toEqual(expect.arrayContaining(["no_bill", "tier_mismatch", "partial_stock", "missing_item"]));
     expect(listGaps(stored(said), ITEMS, { creditDaysWanted: 15 })).toEqual([]);
   });
 

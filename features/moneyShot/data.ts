@@ -2,7 +2,6 @@
 // priced by lib/pricing.ts. Nothing here is typed in by hand, so the design piece can't drift from the logic.
 // All dealers are fictional; all prices are test fixtures.
 import { personaCall } from "@/convex/sim/personas";
-import { PRICE_BAND_SEEDS } from "@/lib/config";
 import { DEMO_DEALERS } from "@/lib/fixtures/demoDealers";
 import { priceQuote, type PricingContext, type QuoteFacts } from "@/lib/pricing";
 
@@ -35,13 +34,11 @@ export interface MoneyShotData {
   firstRatePaise: number;
 }
 
-export function buildMoneyShot(now: number): MoneyShotData {
+export function buildMoneyShot(): MoneyShotData {
   const ctx: PricingContext = {
     items: DEMO_ITEMS,
     city: "Jaipur",
-    now,
     wantsCredit: true,
-    bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: now })),
   };
   const facts = (persona: Parameters<typeof personaCall>[0]["persona"], round: "quote" | "haggle", earlier?: QuoteFacts) => {
     const out = personaCall({ persona, round, items: DEMO_ITEMS, earlier });

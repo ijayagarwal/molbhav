@@ -7,7 +7,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PRICE_BAND_SEEDS } from "../lib/config";
 import type { OrderItem, Round } from "../lib/domain";
 import { checkCall, parseExtraction, settleUnpriced, toFacts, type ExtractedTerms, type Extraction } from "../lib/extraction";
 import { extractBody } from "../lib/llm/extractPrompt";
@@ -33,13 +32,10 @@ export function loadGolden(path = GOLDEN_PATH): GoldenCase[] {
 }
 
 function pricingCtx(items: OrderItem[]): PricingContext {
-  const now = Date.now();
   return {
     items,
     city: "Jaipur",
-    now,
     wantsCredit: true,
-    bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: now })),
   };
 }
 

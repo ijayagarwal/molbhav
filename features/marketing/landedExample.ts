@@ -1,6 +1,5 @@
 import "server-only";
 import { personaCall } from "@/convex/sim/personas";
-import { PRICE_BAND_SEEDS } from "@/lib/config";
 import { DEMO_ITEMS } from "@/lib/fixtures/demoOrder";
 import { extraCostPaise, priceQuote, type PricingContext, type QuoteFacts } from "@/lib/pricing";
 
@@ -8,7 +7,6 @@ import { extraCostPaise, priceQuote, type PricingContext, type QuoteFacts } from
 // real quote: dealer A has the lower steel rate but charges for delivery and more for unloading; dealer B is the
 // TEAM_TEST Agarwal card. Both fictional, labelled as an example. The client gets plain numbers only.
 
-const FIXTURE_DATE = Date.UTC(2026, 10, 15);
 
 export interface LandedCard {
   steelRate: number;
@@ -29,9 +27,7 @@ export function landedExample(): LandedExample {
   const ctx: PricingContext = {
     items: DEMO_ITEMS,
     city: "Jaipur",
-    now: FIXTURE_DATE,
     wantsCredit: false,
-    bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: FIXTURE_DATE })),
   };
   const out = personaCall({ persona: "perkg_gst_extra", round: "quote", items: DEMO_ITEMS });
   if (out.kind !== "quoted") throw new Error("the example persona didn't quote");

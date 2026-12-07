@@ -21,8 +21,7 @@ import { CUES, snapshot, T, type DealerKey, type RowSnap } from "./timeline";
 
 const ORDER: DealerKey[] = ["agarwal", "omsai", "balaji", "rathore", "gupta"];
 /** The fixtures are priced as of this date (bands fresh on it); the totals don't depend on it. */
-const FIXTURE_DATE = Date.UTC(2026, 10, 15);
-const DATA = buildMoneyShot(FIXTURE_DATE);
+const DATA = buildMoneyShot();
 /** ₹12,40,500: the widest common total, D4's "money never wraps" test case at 360 px. */
 const BIG_ORDER_PAISE = 124_050_000;
 const STRIKE_VARIANT: Record<DealerKey, number> = { agarwal: 0, omsai: 1, balaji: 2, rathore: 0, gupta: 1 };

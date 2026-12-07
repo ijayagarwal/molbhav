@@ -14,11 +14,8 @@ import type { HeroBoardData } from "./HeroBoard";
 // lib/pricing.ts (features/moneyShot/data.ts), so the client gets plain numbers and words and none of the
 // pricing or persona code. All dealers are fictional; all prices are test fixtures (labelled DEMO).
 
-/** The fixtures are priced as of this date (bands fresh on it); the totals don't depend on it. */
-const FIXTURE_DATE = Date.UTC(2026, 10, 15);
-
 export function heroBoardData(lang: Lang, t: Dict): HeroBoardData {
-  const ms = buildMoneyShot(FIXTURE_DATE);
+  const ms = buildMoneyShot();
   const area = (key: string) => CITY_AREAS.Jaipur.find((a) => a.key === key)?.[lang] ?? key;
   const dealer = (k: DealerKey) => ({ name: lang === "hi" ? ms.dealers[k].nameHi : ms.dealers[k].name, area: area(ms.dealers[k].area) });
   const term = (k: "agarwal" | "omsai" | "balaji") => ({

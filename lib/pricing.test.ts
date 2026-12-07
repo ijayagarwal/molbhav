@@ -2,7 +2,8 @@
 import { describe, expect, test } from "vitest";
 import type { OrderItem, QuoteLine } from "./domain";
 import {
-  bandsFresh,
+  marketRates,
+  marketVerdicts,
   rankStanding,
   computeSavings,
   lowerMedian,
@@ -13,26 +14,19 @@ import {
   roundToRupee,
   standingQuotes,
   type Contender,
-  type PriceBand,
+  type MarketQuote,
   type PricingContext,
   type QuoteFacts,
   extraCostPaise,
   chargeForOrder,
 } from "./pricing";
 
-const NOW = Date.UTC(2026, 10, 15);
-const DAY = 86_400_000;
-
 // The golden order: 2 ton TMT 12 mm local ISI + 150 bags PPC, any brand.
 const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
   { id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" },
 ];
-const BANDS: PriceBand[] = [
-  { material: "tmt_steel", unit: "kg", minPaise: 4500, maxPaise: 8500, updatedAt: NOW - DAY },
-  { material: "cement", unit: "bag", minPaise: 30000, maxPaise: 48000, updatedAt: NOW - DAY },
-];
-const CTX: PricingContext = { items: ITEMS, city: "Jaipur", bands: BANDS, now: NOW, wantsCredit: false };
+const CTX: PricingContext = { items: ITEMS, city: "Jaipur", wantsCredit: false };
 
 const steel = (rate: number, rateUnit: QuoteLine["rateUnit"], gstMode: QuoteLine["gstMode"], extra: Partial<QuoteLine> = {}): QuoteLine => ({
   orderItemId: "steel", rate, rateUnit, gstMode, brandOffered: "Shakti TMT", tierOffered: "local_isi", inStock: "yes", ...extra,
@@ -193,13 +187,11 @@ describe("rank, winner and savings (§9)", () => {
     expect(pickWinner(rankQuotes([cash, credit]), { wantsCredit: false })?.quoteId).toBe("cash");
   });
 
-  test("an out-of-band quote can't win, even when it's the cheapest (R17)", () => {
+  test("an unconfirmed slip can't win, even when it's the cheapest (C4)", () => {
     const slip = facts({ ...A, lines: [steel(27, "kg", "extra"), cement(370, "extra")], readBackConfirmed: false, confidence: 0.7 });
     const priced = priceQuote(slip, CTX);
-    expect(priced.flags).toContain("out_of_band");
-    expect(priced.comparable).toBe(false);
-    const ranked = rankQuotes([contender("slip", slip), contender("A", A)]);
-    expect(pickWinner(ranked)?.quoteId).toBe("A");
+    expect(priced.flags).toEqual(expect.arrayContaining(["low_confidence", "not_read_back"]));
+    expect(priced.citable).toBe(false);
   });
 
   test("outliers are checked across all standing offers, not one round at a time (R17)", () => {
@@ -251,13 +243,6 @@ describe("haggle and match quotes (§6.6 2a, R1)", () => {
     expect(priceQuote(noScope, CTX).citable).toBe(false);
   });
 
-  test("a stated total below the GST-inclusive band floor is out of band (R17)", () => {
-    // Floor: (2,000 kg × ₹45 + 150 × ₹300) × 1.18 = ₹1,59,300
-    const Bh = facts({ ...B, round: "haggle", ratesSaidThisCall: [], lumpSumTotal: 140000, lumpSumIncludes: ["gst", "delivery", "unloading"], lumpSumScope: "order", lumpSumSaidThisCall: true });
-    expect(priceQuote(Bh, CTX)).toMatchObject({ comparable: false, citable: false });
-    expect(priceQuote(Bh, CTX).flags).toContain("out_of_band");
-  });
-
   test("a stated drop of more than 5% from his own earlier total needs checking (R17)", () => {
     const big = facts({ ...B, round: "haggle", ratesSaidThisCall: [], lumpSumTotal: 180000, lumpSumIncludes: ["gst", "delivery", "unloading"], lumpSumScope: "order", lumpSumSaidThisCall: true, previousTotal: 20075000 });
     expect(priceQuote(big, CTX).flags).toContain("outlier");
@@ -283,10 +268,8 @@ describe("haggle and match quotes (§6.6 2a, R1)", () => {
     expect(q).toMatchObject({ comparable: false, citable: false });
   });
 
-  test("a stated total far outside the bands is out of band, not citable", () => {
-    const q = priceQuote(facts({ ...B, round: "haggle", ratesSaidThisCall: [], lumpSumTotal: 1, lumpSumIncludes: ["gst", "delivery", "unloading"], lumpSumScope: "order", lumpSumSaidThisCall: true }), CTX);
-    expect(q.flags).toContain("out_of_band");
-    expect(q.citable).toBe(false);
+  test("no price bands (R52): no rate is flagged on its own for being high or low", () => {
+    for (const rate of [27, 95]) expect(priceQuote(facts({ ...A, lines: [steel(rate, "kg", "extra"), cement(370, "extra")] }), CTX).flags).toEqual([]);
   });
 });
 
@@ -363,13 +346,6 @@ describe("flags and rules", () => {
     expect(priceQuote(A, { ...CTX, items: [{ ...ITEMS[0], quantity: undefined }, ITEMS[1]] }).flags).toContain("missing_item");
   });
 
-  test("the band check takes GST out of a GST-included rate (R17)", () => {
-    // ₹80/kg GST included = ₹67.8 before GST, inside a ₹45–₹70 band.
-    const ctx = { ...CTX, bands: [{ ...BANDS[0], maxPaise: 7000 }, BANDS[1]] };
-    const incl = facts({ ...B, lines: [steel(80, "kg", "included"), cement(435, "included")] });
-    expect(priceQuote(incl, ctx).flags).not.toContain("out_of_band");
-  });
-
   test("unit mismatch: cement per kg, steel per bag", () => {
     expect(priceQuote(facts({ ...A, lines: [steel(57, "kg", "extra"), cement(7.4, "extra", { rateUnit: "kg" })] }), CTX).flags).toContain("unit_mismatch");
     expect(priceQuote(facts({ ...A, lines: [steel(57, "bag", "extra"), cement(370, "extra")] }), CTX).flags).toContain("unit_mismatch");
@@ -379,13 +355,6 @@ describe("flags and rules", () => {
     const withCredit = facts({ ...A, lines: [steel(57, "kg", "extra", { creditRate: 58 }), cement(370, "extra")] });
     expect(rupees(priceQuote(withCredit, CTX).landed.total)).toBe(200610);
     expect(rupees(priceQuote(withCredit, { ...CTX, wantsCredit: true }).landed.total)).toBe(200610 + 2000 * 1.18);
-  });
-
-  test("bands: a rate outside the band is out_of_band; a stale band stops all citing (C4)", () => {
-    expect(priceQuote(facts({ ...A, lines: [steel(95, "kg", "extra"), cement(370, "extra")] }), CTX).flags).toContain("out_of_band");
-    const stale = { ...CTX, bands: BANDS.map((b) => ({ ...b, updatedAt: NOW - 15 * DAY })) };
-    expect(bandsFresh(stale)).toBe(false);
-    expect(priceQuote(A, stale)).toMatchObject({ comparable: true, citable: false, flags: [] });
   });
 
   test("outlier: more than 15% from the median of 3+ comparable quotes", () => {
@@ -488,5 +457,84 @@ describe("R51: a discount he gave as a percentage of the bill", () => {
     expect(big.landed.discount).toBeUndefined();
     expect(big.flags).toContain("unpriced_discount");
     expect(big.flags).not.toContain("percent_discount");
+  });
+});
+
+describe("the market from this order's own quotes (R52)", () => {
+  const mq = (id: string, dealerId: string, f: QuoteFacts, over: Partial<MarketQuote> = {}): MarketQuote => {
+    const p = priceQuote(f, CTX);
+    return {
+      quoteId: id,
+      dealerId,
+      rates: p.totalSource === "stated" ? {} : marketRates(ITEMS, f.lines, false),
+      stated: p.totalSource === "stated",
+      total: p.landed.total,
+      comparable: p.comparable,
+      heard: f.ratesInTranscript,
+      ...over,
+    };
+  };
+  const at = (steelKg: number, cementBag: number, gst: QuoteLine["gstMode"] = "extra") => facts({ ...A, lines: [steel(steelKg, "kg", gst), cement(cementBag, gst)] });
+  const judge = (qs: MarketQuote[]) => marketVerdicts(qs, qs);
+
+  test("rates are compared per kg or per bag, before GST", () => {
+    expect(marketRates(ITEMS, [steel(57000, "ton", "extra"), cement(370, "extra")], false)).toEqual({ steel: 5700, cement: 37000 });
+    const incl = marketRates(ITEMS, [steel(118, "kg", "included"), cement(472, "included")], false);
+    expect(incl.steel).toBeCloseTo(10000);
+    expect(incl.cement).toBeCloseTo(40000);
+  });
+
+  test("one dealer alone: no market yet, so nothing is cited", () => {
+    expect(judge([mq("a", "1", at(57, 370))]).get("a")).toBe("unknown");
+  });
+
+  test("two dealers within 20%: both ok, so the haggle can cite the cheaper one", () => {
+    const v = judge([mq("a", "1", at(57, 370)), mq("b", "2", at(65, 400))]);
+    expect([v.get("a"), v.get("b")]).toEqual(["ok", "ok"]);
+  });
+
+  test("two dealers, one more than 20% below the other on any item: that one is below (checked, never cited)", () => {
+    // Cement ₹290 vs ₹400: 27.5% below. Steel alone fine.
+    const v = judge([mq("a", "1", at(57, 290)), mq("b", "2", at(60, 400))]);
+    expect([v.get("a"), v.get("b")]).toEqual(["below", "ok"]);
+  });
+
+  test("exactly 20% below is still ok; just over is below", () => {
+    expect(judge([mq("a", "1", at(48, 320)), mq("b", "2", at(60, 400))]).get("a")).toBe("ok");
+    expect(judge([mq("a", "1", at(47.9, 320)), mq("b", "2", at(60, 400))]).get("a")).toBe("below");
+  });
+
+  test("three or more: judged against the lower median of the OTHER dealers, so one dear quote can't make a fair one look cheap", () => {
+    const qs = [mq("a", "1", at(55, 360)), mq("b", "2", at(58, 370)), mq("c", "3", at(90, 520)), mq("d", "4", at(40, 360))];
+    const v = judge(qs);
+    expect(v.get("a")).toBe("ok"); // others 58, 90, 40 → lower median 58
+    expect(v.get("c")).toBe("ok"); // dear, never cited anyway
+    expect(v.get("d")).toBe("below"); // 40 vs lower median of 55, 58, 90 = 58 → 31% below
+  });
+
+  test("a GST-included rate is compared before GST: ₹67.26 incl. is ₹57 + GST, the same as ₹57 + GST", () => {
+    const v = judge([mq("a", "1", at(67.26, 436.6, "included")), mq("b", "2", at(57, 370))]);
+    expect([v.get("a"), v.get("b")]).toEqual(["ok", "ok"]);
+  });
+
+  test("the dealer's own other quotes don't count, and rates not heard in his words don't set the market", () => {
+    const own = [mq("a1", "1", at(57, 370)), mq("a2", "1", at(40, 260))];
+    expect(marketVerdicts(own, own).get("a2")).toBe("unknown");
+    const unheard = mq("b", "2", at(80, 520), { heard: false });
+    expect(marketVerdicts([mq("a", "1", at(57, 370))], [unheard]).get("a")).toBe("unknown");
+  });
+
+  test("an item no other dealer priced leaves the market unknown, unless another item is already far below", () => {
+    const steelOnly = mq("b", "2", facts({ ...A, lines: [steel(60, "kg", "extra")] }));
+    expect(marketVerdicts([mq("a", "1", at(57, 370))], [steelOnly]).get("a")).toBe("unknown");
+    expect(marketVerdicts([mq("a", "1", at(40, 370))], [steelOnly]).get("a")).toBe("below");
+  });
+
+  test("a stated all-in total is judged by total against the other dealers' comparable totals", () => {
+    const stated = facts({ ...B, round: "haggle", ratesSaidThisCall: [], lumpSumTotal: 140000, lumpSumIncludes: ["gst", "delivery", "unloading"], lumpSumScope: "order", lumpSumSaidThisCall: true });
+    const others = [mq("x", "2", A), mq("y", "3", D)];
+    expect(marketVerdicts([mq("s", "1", stated)], others).get("s")).toBe("below"); // ₹1,40,000 vs ~₹2,00,000
+    const fair = facts({ ...stated, lumpSumTotal: 195000 });
+    expect(marketVerdicts([mq("s", "1", fair)], others).get("s")).toBe("ok");
   });
 });

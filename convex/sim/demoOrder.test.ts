@@ -2,7 +2,6 @@
 // haggle quotes → match → rank → savings. It must land on the TEAM_TEST numbers: winner ₹1,98,830,
 // "₹5,470 कम · आपके dealer के पहले रेट से", regular dealer ₹2,04,300 → ₹2,00,100 (₹4,200 drop, ₹1,270 more).
 import { describe, expect, test } from "vitest";
-import { PRICE_BAND_SEEDS } from "../../lib/config";
 import type { OrderItem } from "../../lib/domain";
 import { nextCall, type HaggleState } from "../../lib/haggle";
 import { amountSaid, hindiRupees } from "../../lib/numbers";
@@ -18,7 +17,6 @@ import {
 } from "../../lib/pricing";
 import { isDemoOrder, PERSONA_KEYS, personaCall, type PersonaKey } from "./personas";
 
-const NOW = Date.UTC(2026, 10, 15);
 const DEMO_ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
   { id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" },
@@ -26,9 +24,7 @@ const DEMO_ITEMS: OrderItem[] = [
 const CTX: PricingContext = {
   items: DEMO_ITEMS,
   city: "Jaipur",
-  now: NOW,
   wantsCredit: true, // "15 din ka udhaar chahiye"; no card gives a separate credit rate
-  bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: NOW })),
 };
 
 const DEALERS: Record<string, PersonaKey> = { agarwal: "perkg_gst_extra", omsai: "perton_gst_incl", rathore: "whatsapp_dodger", gupta: "no_answer" };

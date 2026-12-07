@@ -53,7 +53,10 @@ export type Flag =
   | "brand_unknown"
   | "not_read_back"
   | "rate_not_in_transcript"
+  // Retired by R52 (no price bands); kept only so quotes stored before it still read.
   | "out_of_band"
+  // R52: a rate more than 20% below the other dealers' rates in the same order; not cited, wins only after a check.
+  | "below_market"
   | "stock_unknown"
   | "lump_sum_mismatch"
   // R48: a price change he said only as a percentage, never as a rupee figure (a surcharge or credit interest

@@ -12,7 +12,7 @@
 // /app/admin/users: access (approve, block) and real calls for a contractor (verify with the number they gave, stop,
 // the daily limit) through adminUsers.ts (R26).
 import { ConvexError, v } from "convex/values";
-import { CALLS, CITIES, PRICING } from "../lib/config";
+import { CALLS } from "../lib/config";
 import { liveChecklist } from "../lib/liveGuards";
 import { normaliseIndianMobile } from "../lib/phone";
 import type { Id } from "./_generated/dataModel";
@@ -64,7 +64,6 @@ export const overview = adminQuery({
     const contractors = await ctx.db.query("contractors").order("desc").take(200);
     const dealers = await ctx.db.query("dealers").order("desc").take(300);
     const audit = await ctx.db.query("auditLog").order("desc").take(30);
-    const bands = await ctx.db.query("priceBands").take(50);
     return {
       live: liveChecklist(liveEnv()),
       panelTestPhones: await panelTestPhoneCount(ctx),
@@ -80,16 +79,6 @@ export const overview = adminQuery({
         })),
       ),
       dealers: dealers.map((d) => ({ ...publicDealer(d), nameHi: d.nameHi ?? null, consent: d.consent, source: d.source, restricted: d.restricted === true })),
-      bands: bands.map((b) => ({
-        _id: b._id,
-        city: b.city,
-        material: b.material,
-        unit: b.unit,
-        minPaise: b.minPaise,
-        maxPaise: b.maxPaise,
-        updatedAt: b.updatedAt,
-        fresh: now - b.updatedAt <= PRICING.bandMaxAgeDays * 24 * 60 * 60 * 1000,
-      })),
       audit: audit.map((a) => ({ _id: a._id, actor: a.actor, action: a.action, target: a.target, at: a.at, detail: a.detail ?? null })),
     };
   },
@@ -124,15 +113,14 @@ function requireDemoDeployment(): void {
 
 /**
  * "Reset demo" (B8, §6.12) on /present: wipes and re-creates the demo rows only (the isDemo contractor, his
- * sites, orders, calls, quotes and dealer book; demo dealers are updated in place) and refreshes the seed-owned
- * price bands. Admins only, and only on the demo deployment (DEMO_DEPLOYMENT=true). The demo contractor keeps
+ * sites, orders, calls, quotes and dealer book; demo dealers are updated in place). Admins only, and only on the demo deployment (DEMO_DEPLOYMENT=true). The demo contractor keeps
  * the session that claimed it, so the presenter's iframe stays signed in as him.
  */
 export const resetDemo = adminMutation({
   args: {},
   handler: async (ctx) => {
     requireDemoDeployment();
-    const result = await resetDemoData(ctx, { refreshBands: true });
+    const result = await resetDemoData(ctx);
     await audit(ctx, `admin:${ctx.adminUserId}`, "demo.reset", result.contractorId, { deleted: result.deleted });
     return result;
   },
@@ -379,38 +367,6 @@ export const setRegularDealer = internalMutation({
       await ctx.db.patch(own._id, { relation: "regular" });
     }
     await audit(ctx, who, "contractor.set_regular", args.contractorId, { dealerId: args.dealerId });
-  },
-});
-
-/**
- * A city's sanity band for one material (C4, R13), in whole rupees per kg (steel) or per bag (cement).
- * Citing stops when a band is older than PRICING.bandMaxAgeDays, so the founders refresh these from
- * field checks before live runs (TEAM_TEST). Seed refreshes never overwrite a band set here.
- */
-export const setPriceBand = internalMutation({
-  args: { city: v.string(), material: v.union(v.literal("tmt_steel"), v.literal("cement")), minRupees: v.number(), maxRupees: v.number(), actor },
-  handler: async (ctx, args) => {
-    const who = actorTag(args.actor);
-    if (!(CITIES as readonly string[]).includes(args.city)) throw new ConvexError({ code: "invalid_city" });
-    const { minRupees, maxRupees } = args;
-    if (!Number.isInteger(minRupees) || !Number.isInteger(maxRupees) || minRupees <= 0 || maxRupees <= minRupees || maxRupees > minRupees * 3) {
-      throw new ConvexError({ code: "invalid_band" });
-    }
-    const rows = await ctx.db
-      .query("priceBands")
-      .withIndex("by_city_material", (q) => q.eq("city", args.city).eq("material", args.material))
-      .collect();
-    for (const r of rows) await ctx.db.delete(r._id);
-    await ctx.db.insert("priceBands", {
-      city: args.city,
-      material: args.material,
-      unit: args.material === "tmt_steel" ? "kg" : "bag",
-      minPaise: minRupees * 100,
-      maxPaise: maxRupees * 100,
-      updatedAt: Date.now(),
-      updatedBy: who,
-    });
-    await audit(ctx, who, "band.set", `${args.city}:${args.material}`, { minRupees, maxRupees });
   },
 });
 

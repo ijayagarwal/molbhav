@@ -27,7 +27,7 @@ describe("money shot timeline", () => {
   });
 
   test("the numbers come from the brain: the TEAM_TEST totals", () => {
-    const d = buildMoneyShot(Date.UTC(2026, 10, 15));
+    const d = buildMoneyShot();
     expect(d.totals.agarwal).toEqual({ quote: 20061000, haggle: 19883000 });
     expect(d.totals.omsai).toEqual({ quote: 20075000, haggle: 19940000 });
     expect(d.totals.rathore.quote).toBe(20296000);

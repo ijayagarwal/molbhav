@@ -3,7 +3,7 @@
 // and his dealer book. Every demo dealer has an invalid number (+9100000000NN), so it can never ring anyone
 // (B10), and claimDial refuses isDemo dealers anyway. Only isDemo rows are ever touched.
 import { v } from "convex/values";
-import { CITY_AREAS, PRICE_BAND_SEEDS, type City } from "../lib/config";
+import { CITY_AREAS, type City } from "../lib/config";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { hashDemoPhone } from "./lib/hash";
@@ -49,22 +49,6 @@ async function deleteDemoRows(ctx: MutationCtx): Promise<{ deleted: number; prev
   return { deleted, previousUserId };
 }
 
-/** Writes the fixture bands only where there is no band or only a seed-owned one: field data set in /app/admin is never overwritten. */
-async function refreshPriceBands(ctx: MutationCtx, now: number) {
-  for (const seed of PRICE_BAND_SEEDS[CITY]) {
-    const rows = await ctx.db
-      .query("priceBands")
-      .withIndex("by_city_material", (q) => q.eq("city", CITY).eq("material", seed.material))
-      .collect();
-    if (rows.some((r) => r.updatedBy !== "seed")) continue;
-    for (const r of rows) await ctx.db.delete(r._id);
-    await ctx.db.insert("priceBands", {
-      city: CITY, material: seed.material, unit: seed.unit,
-      minPaise: seed.minRupees * 100, maxPaise: seed.maxRupees * 100, updatedAt: now, updatedBy: "seed",
-    });
-  }
-}
-
 /** Creates or updates the 9 demo dealers, matched by persona, so their ids never change. */
 async function upsertDemoDealers(ctx: MutationCtx): Promise<Record<string, Id<"dealers">>> {
   const existing = (await ctx.db.query("dealers").withIndex("by_city", (q) => q.eq("city", CITY)).collect()).filter((d) => d.isDemo);
@@ -89,10 +73,9 @@ async function upsertDemoDealers(ctx: MutationCtx): Promise<Record<string, Id<"d
 }
 
 /** Wipes and re-creates every demo row. Returns what it did. */
-export async function resetDemoData(ctx: MutationCtx, opts: { refreshBands: boolean; demoUserId?: Id<"users"> }) {
+export async function resetDemoData(ctx: MutationCtx, opts: { demoUserId?: Id<"users"> } = {}) {
   const now = Date.now();
   const { deleted, previousUserId } = await deleteDemoRows(ctx);
-  if (opts.refreshBands) await refreshPriceBands(ctx, now);
 
   // The demo contractor keeps its user across resets, so a presenter session that claimed it
   // (admin.claimDemoContractor, Phase 7) stays linked. The first seed creates a placeholder user.
@@ -115,13 +98,13 @@ export async function resetDemoData(ctx: MutationCtx, opts: { refreshBands: bool
       await ctx.db.insert("contractorDealers", { contractorId, dealerId: dealerIds[d.key], relation: d.relation, askFirst: false });
     }
   }
-  return { deleted, contractorId, dealers: Object.keys(dealerIds).length, bandsRefreshed: opts.refreshBands };
+  return { deleted, contractorId, dealers: Object.keys(dealerIds).length };
 }
 
-/** CLI only: `npx convex run seed:reset`. Also refreshes seed-owned price bands (never field data set in /app/admin). */
+/** CLI only: `npx convex run seed:reset`. (`keepBands` is accepted and ignored: there are no price bands, R52.) */
 export const reset = internalMutation({
   args: { keepBands: v.optional(v.boolean()) },
-  handler: async (ctx, { keepBands }) => {
-    return await resetDemoData(ctx, { refreshBands: keepBands !== true });
+  handler: async (ctx) => {
+    return await resetDemoData(ctx);
   },
 });

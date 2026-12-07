@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { quoteOpening } from "../../lib/bolna/userData";
-import { PRICE_BAND_SEEDS } from "../../lib/config";
 import type { OrderItem, Round } from "../../lib/domain";
 import { checkCall, isReadBackQuestion, toFacts } from "../../lib/extraction";
 import { candidateAmounts, spokenOrder } from "../../lib/numbers";
@@ -23,13 +22,10 @@ const OTHER: OrderItem[] = [
   { id: "s", material: "tmt_steel", diameterMm: 16, grade: "Fe550D", tier: "branded", quantity: 3, unit: "ton" },
   { id: "c", material: "cement", cementType: "OPC53", tier: "branded", quantity: 200, unit: "bag" },
 ];
-const NOW = Date.UTC(2026, 10, 16);
 const ctxFor = (items: OrderItem[]): PricingContext => ({
   items,
   city: "Jaipur",
-  now: NOW,
   wantsCredit: true,
-  bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: NOW })),
 });
 
 function scriptCtx(persona: PersonaKey, round: Round, items: OrderItem[], extra: Partial<ScriptContext> = {}): ScriptContext {

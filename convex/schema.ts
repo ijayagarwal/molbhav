@@ -20,7 +20,7 @@ const flag = v.union(
   v.literal("outlier"), v.literal("low_confidence"), v.literal("partial_stock"),
   v.literal("missing_item"), v.literal("unit_mismatch"), v.literal("tier_mismatch"),
   v.literal("no_bill"), v.literal("weight_unknown"), v.literal("brand_unknown"),
-  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"),
+  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"), v.literal("below_market"),
   v.literal("stock_unknown"), v.literal("lump_sum_mismatch"),
   v.literal("unpriced_surcharge"), v.literal("unpriced_discount"), v.literal("percent_discount"), // R48
 );
@@ -339,7 +339,7 @@ export default defineSchema({
     .index("by_contractor_at", ["contractorId", "at"])
     .index("by_at", ["at"]),                          // the 1-year retention cron (§6.11)
 
-  priceBands: defineTable({              // dated sanity bands for citing (C4); seeded from lib/config.ts, set with admin:setPriceBand (R13, R18)
+  priceBands: defineTable({              // RETIRED by R52 (the market is each order's own quotes): nothing reads or writes it; kept so stored rows still validate
     city: v.string(), material,
     unit,                                // kg for steel, bag for cement
     minPaise: v.number(), maxPaise: v.number(),

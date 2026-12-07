@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { PRICE_BAND_SEEDS } from "./config";
 import type { OrderItem } from "./domain";
 import {
   checkCall,
@@ -22,13 +21,10 @@ const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
   { id: "cement", material: "cement", cementType: "PPC", tier: "any", quantity: 150, unit: "bag" },
 ];
-const NOW = Date.UTC(2026, 10, 16);
 const CTX: PricingContext = {
   items: ITEMS,
   city: "Jaipur",
-  now: NOW,
   wantsCredit: true,
-  bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: NOW })),
 };
 
 /** An LLM answer to the §8.2 schema, as strict mode hands it back (nulls for "not said"). */

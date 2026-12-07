@@ -29,7 +29,7 @@ Do `START_HERE.md` C5 first. Then:
    - `LIVE_CONCURRENCY=2` (the trial dials 2 at a time; the rest queue);
    - `TEST_DAILY_CALLS=15` and `MAX_LIVE_SWEEPS_PER_HOUR=6` on test days (Claude Code sets and resets them);
    - the wallet: `pnpm bolna:check`. Milestone 1 needs about 10 live orders and the $5 trial covers about 5, so top up before the Team test (first check that a top-up keeps trial mode);
-   - the Jaipur `priceBands` rows (set with `admin:setPriceBand`, shown in `/app/admin`, R13, R18) updated within the last 14 days and covering the card prices (steel ₹55–70/kg, cement ₹360–450/bag). Otherwise every live quote is "out of band", none is citable, and the haggle is skipped.
+   - no price table to update (R52): a quote is judged against the other dealers' rates in the same order. Keep the cards' rates within 20% of each other per item, or the cheaper card is flagged `below_market` and isn't cited.
 4. **Before Run 6:** download the Run 2 clips. Run 6 opts out P2, and opting out deletes **all** of that dealer's recordings.
 
 ## The order (said in the app, every run)

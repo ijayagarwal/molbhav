@@ -1,9 +1,8 @@
 // Configuration for pricing, calls and places.
 //
-// FIXTURE DATA: every price band and brand list below is test data for the simulator and
-// the Team test, NOT market prices. Replace the bands with field data (spread test) before
-// real dealers; the live bands are the Convex `priceBands` table, set with `admin:setPriceBand` (R13, R18).
-import type { DeliverBy, Material, Unit } from "./domain";
+// FIXTURE DATA: the brand lists below are test data for the simulator and the Team test; confirm them in the
+// field. There are no price bands (R52): the market for an order is the rates its own dealers quote.
+import type { DeliverBy, Material } from "./domain";
 
 /** GST in basis points (18% = 1800) per material (cement fell from 28% to 18% on 22 Sep 2025). */
 export const GST_BPS: Record<Material, number> = { tmt_steel: 1800, cement: 1800 };
@@ -23,8 +22,11 @@ export const PRICING = {
   /** A stated all-in this far below the same dealer's earlier total needs checking (R17). */
   maxStatedDropBps: 500, // 5%
   minConfidence: 0.8,
-  /** Citing stops when the city's price band is older than this (C4). */
-  bandMaxAgeDays: 14,
+  /**
+   * R52: the market is this order's own quotes. A rate more than this far below the middle (lower median) of the
+   * other dealers' rates for the same item is never cited, and can win only after a check (the confirm call).
+   */
+  belowMarketBps: 2000, // 20%
 } as const;
 
 export const CALLS = {
@@ -62,22 +64,6 @@ export const RETENTION = {
 
 export type City = "Jaipur";
 export const CITIES: readonly City[] = ["Jaipur"];
-
-export interface PriceBandSeed {
-  material: Material;
-  unit: Unit; // kg for steel, bag for cement
-  minRupees: number;
-  maxRupees: number;
-  updatedAt: string; // ISO date the band was last checked
-}
-
-/** FIXTURE bands. They cover the Team test cards (steel ₹55–70/kg, cement ₹360–450/bag). */
-export const PRICE_BAND_SEEDS: Record<City, PriceBandSeed[]> = {
-  Jaipur: [
-    { material: "tmt_steel", unit: "kg", minRupees: 45, maxRupees: 85, updatedAt: "2026-11-15" },
-    { material: "cement", unit: "bag", minRupees: 300, maxRupees: 480, updatedAt: "2026-11-15" },
-  ],
-};
 
 export interface BrandTiers {
   /** Steel brands compared as "ब्रांडेड". */

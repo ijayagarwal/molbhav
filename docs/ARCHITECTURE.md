@@ -88,7 +88,7 @@ lib/
   transcript.ts                transcript turns and the S5 disclosure check
   i18n/reasons.ts              cancelReason → dictionary key
   i18n/{hi,en}.ts getDict.ts useT.ts
-  config.ts                    GST, call hours, limits, price-band seeds, brand tiers and CITY_AREAS per city, DELIVER_BY
+  config.ts                    GST, call hours, limits, the market rule's 20%, brand tiers and CITY_AREAS per city, DELIVER_BY
   client/{recorder,ptt,earcons,haptics}.ts
 convex/
   schema.ts auth.ts auth.config.ts http.ts crons.ts
@@ -149,7 +149,7 @@ const flag = v.union(
   v.literal("outlier"), v.literal("low_confidence"), v.literal("partial_stock"),
   v.literal("missing_item"), v.literal("unit_mismatch"), v.literal("tier_mismatch"),
   v.literal("no_bill"), v.literal("weight_unknown"), v.literal("brand_unknown"),
-  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"),
+  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"), v.literal("below_market"),
   v.literal("stock_unknown"), v.literal("lump_sum_mismatch"),
 );
 // telephony lifecycle only (R4); rank table in §6.3
@@ -413,7 +413,7 @@ export default defineSchema({
   }).index("by_phoneHash_at", ["phoneHash", "at"]).index("by_order", ["orderId"])
     .index("by_contractor_at", ["contractorId", "at"]),
 
-  priceBands: defineTable({              // dated sanity bands for citing (C4); seeded from lib/config.ts, set with admin:setPriceBand (R13, R18)
+  priceBands: defineTable({              // RETIRED by R52 (the market is each order's own quotes): nothing reads or writes it; kept so stored rows still validate
     city: v.string(), material,
     unit,                                // kg for steel, bag for cement
     minPaise: v.number(), maxPaise: v.number(),
@@ -423,7 +423,7 @@ export default defineSchema({
 ```
 
 ## 5. Identity, auth and access
-- **Google sign-in** (R26): `convex/auth.ts` registers Convex Auth's Google provider (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`). The client calls `signIn("google", { redirectTo })`; Google returns to `<CONVEX_SITE_URL>/api/auth/callback/google`, Convex sends the browser back to `SITE_URL` with a one-time code, and the Next.js proxy (`proxy.ts`) swaps it for the session cookies. Only name, email (with Google's verified flag) and picture are stored on `users`. Anonymous sign-in is gone. The client asks to come back to its own origin (`${location.origin}/app`); `callbacks.redirect` allows only SITE_URL and AUTH_REDIRECT_ORIGINS. A one-off `freshStart:wipe` (CLI, confirmation phrase) deletes everything but the admins, DEMO dealers and price bands.
+- **Google sign-in** (R26): `convex/auth.ts` registers Convex Auth's Google provider (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`). The client calls `signIn("google", { redirectTo })`; Google returns to `<CONVEX_SITE_URL>/api/auth/callback/google`, Convex sends the browser back to `SITE_URL` with a one-time code, and the Next.js proxy (`proxy.ts`) swaps it for the session cookies. Only name, email (with Google's verified flag) and picture are stored on `users`. Anonymous sign-in is gone. The client asks to come back to its own origin (`${location.origin}/app`); `callbacks.redirect` allows only SITE_URL and AUTH_REDIRECT_ORIGINS. A one-off `freshStart:wipe` (CLI, confirmation phrase) deletes everything but the admins and DEMO dealers (and the retired price-band rows).
 - **Access** (R26): `users.access` = `pending` (absent), `approved` or `blocked`, set by the founders in `/app/admin/users` (`adminUsers.setAccess`, audited). `accessOf()` (`convex/lib/access.ts`) treats admins (ADMIN_USER_IDS, or a Google-verified email in ADMIN_EMAILS) as approved. `/app` asks `account.me` and shows sign-in, onboarding (name, WhatsApp number, address, consent, site), the waiting screen, the blocked screen or Home.
 - **Where it's enforced:** `userQuery`/`userMutation` refuse blocked people; `contractorQuery`/`contractorMutation` need approval; `limits.consumeVoice` and `sweep.start` for app orders need approval; `calls.claimDial` treats an unapproved owner as unverified. The sandbox (`/try`) is open to pending people with its own caps.
 - **Every public query and mutation** is built with a guarded builder (`convex/lib/functions.ts`), loads the contractor from `ctx.auth` and checks ownership of every order, call and quote it touches. Results go through allowlist projections (`publicDealer`, `publicCall`). Clients never receive `dealers.phoneE164`, phone hashes, provider ids, storage ids or costs.
@@ -716,27 +716,30 @@ total (R1, R5):
   - this call gave a rate for every item → computed; if statedAllIn was also said in this call and it is more than
     0.5% from both the computed and the cash-rate total → flag lump_sum_mismatch     (totalSource: computed)
   - else, statedAllIn said in this call → statedAllIn; the quote's lines are not cited  (totalSource: stated)
-    it must sit inside the bands' GST-inclusive range (else out_of_band), and a drop of more than 5% below the
-    same dealer's earlier total (previousTotal) flags outlier (R17)
+    a drop of more than 5% below the same dealer's earlier total (previousTotal) flags outlier (R17)
   - else → computed from what exists (inherited lines for haggle/match-final), with flags  (totalSource: computed)
   then round the total to the nearest rupee ONCE (half up); that rupee figure is used everywhere
 
 flags: gst_unclear, delivery_unknown, unloading_unknown, missing_item, partial_stock, stock_unknown, low_confidence (<0.8),
        tier_mismatch, no_bill (billType ≠ pakka), weight_unknown, brand_unknown, unit_mismatch,
-       not_read_back, rate_not_in_transcript, out_of_band (a line's per-kg/per-bag rate before GST outside priceBands[city][material]), lump_sum_mismatch,
+       not_read_back, rate_not_in_transcript, lump_sum_mismatch,
+       below_market (R52, set by the market check below, not by priceQuote),
        outlier (|total − median| / median > 0.15, the median of the round's otherwise-comparable totals, so a no-bill lowball can't move it; needs 3+ of them)
        (a stated all-in figure covers GST, delivery and unloading, so it clears gst_unclear, delivery_unknown and unloading_unknown)
 
 comparable (may win) = no missing_item, no partial_stock, no stock_unknown, no tier_mismatch, no no_bill,
                        no brand_unknown, no weight_unknown, no delivery_unknown, no unloading_unknown (R6),
                        no gst_unclear, no outlier, no unit_mismatch, no rate_not_in_transcript, no lump_sum_mismatch,
-                       no out_of_band (R17)
+                       no below_market (R52); quotes stored before R52 may still carry the retired out_of_band
        tier: a brand on the city's list decides it (an LLM tag that disagrees is tier_mismatch); steel must be ordered
              in exactly one tier and an item without quantity is missing_item (R17)
+market check (R52, no price bands; lib/pricing.ts marketVerdicts, stored by convex/engine.ts applyMarket before every
+       decision): each quote against the OTHER dealers' latest quotes in this order. Per item he priced: his rate per kg
+       or per bag before GST vs the lower median of the other dealers' rates for that item (only rates heard in their
+       own words). More than 20% below on any item → below_market. A stated all-in → its total vs the others'
+       comparable totals. No other dealer to compare with → "unknown" (may win, never cited).
 citable (may be cited) = comparable AND readBackConfirmed AND confidence ≥ 0.8 AND flags = []
-                         AND the city's priceBands row updated within 14 days
-                         (sim: the band check uses the persona's own band, always fresh; seed:reset and
-                          admin.resetDemo write updatedAt = now, so the demo never goes stale)
+                         AND the market check says ok (new quotes are stored uncitable until it runs)
 rank: each dealer's standing offer (latest comparable quote), the outlier rule over all of them, comparable ones by total ascending
 winner: among comparable quotes within 0.5% of the cheapest, the most creditDays (only if the contractor wants credit),
         then earlier deliveryBy, then lower total
@@ -747,7 +750,7 @@ savings: vs the regular dealer's first rate ("आपके dealer के पह�
          maximum; with fewer than 2 comparable quotes and no regular-dealer rate, no saving is shown ("सिर्फ 1 रेट मिला");
          also report the regular dealer's own drop
 ```
-`GST_RATE = { tmt_steel: 0.18, cement: 0.18 }` (cement fell from 28% to 18% on 22 Sep 2025). `BRAND_TIERS`, `CITY_AREAS` and the price-band seeds live in `lib/config.ts` per city; the live bands are the Convex `priceBands` table (dated, editable in `/app/admin`, R13).
+`GST_RATE = { tmt_steel: 0.18, cement: 0.18 }` (cement fell from 28% to 18% on 22 Sep 2025). `BRAND_TIERS` and `CITY_AREAS` live in `lib/config.ts` per city. There are no price bands (R52); the `priceBands` table is retired and kept only so stored rows validate.
 
 ### Golden tests (order: 2 ton TMT 12 mm local ISI + 150 bags PPC, any brand)
 Unless a row says otherwise, every quote has a named brand, tier offered local ISI (steel) / any (cement), inStock yes for both items, and confidence 0.9.

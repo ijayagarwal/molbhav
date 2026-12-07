@@ -111,7 +111,7 @@ Bolna's **Web Call SDK** ([docs](https://www.bolna.ai/docs/developer-resources/s
 1. Founders: steps 1–3 of section 1 (account, key, verified phones).
 2. `npx convex env set` on dev: `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` (generated), `REC_TOKEN_SECRET` (generated), `BOLNA_TRIAL=true`, `LIVE_CONCURRENCY=2`.
 3. `npx convex dev --once` (pushes Phase 8B, regenerates `convex/_generated`).
-4. `START_HERE.md` C5: `admin:verifyContractor` (the founder's session), `admin:addDealer` for each teammate's phone with consent `test_ok` and the TEAM_TEST names, then `TEST_PHONE_HASHES` from the hashes it returns; `admin:setPriceBand` for Jaipur steel and cement covering the card prices (bands older than 14 days stop all citing).
+4. `START_HERE.md` C5: `admin:verifyContractor` (the founder's session), `admin:addDealer` for each teammate's phone with consent `test_ok` and the TEAM_TEST names, then `TEST_PHONE_HASHES` from the hashes it returns. (No price bands since R52: quotes are judged against each other.)
 5. `pnpm bolna:check --from-convex` (key, wallet, concurrency 2).
 6. `pnpm bolna:sync --from-convex --target dev --copy-webhook-secret`, then `npx convex env set` the four `BOLNA_*_AGENT_ID`s it prints.
 7. Founders: the webhook header on each agent (section 1, step 4). Then `pnpm bolna:check --from-convex` shows four `checks: ok`.

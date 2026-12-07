@@ -22,7 +22,7 @@ import { decideCite, parseReport, reportSlots, reportTotal } from "../lib/bolna/
 import { isFinalStatus, watchdogDecision } from "../lib/bolna/status";
 import { STOP_EVENT } from "../lib/bolna/stopEvent";
 import { buildUserData, UserDataError } from "../lib/bolna/userData";
-import { CITY_AREAS, PRICE_BAND_SEEDS, type City } from "../lib/config";
+import { CITY_AREAS, type City } from "../lib/config";
 import { listGaps } from "../lib/followUp";
 import type { Round } from "../lib/domain";
 import { internal } from "./_generated/api";
@@ -534,13 +534,10 @@ function demoReport(fields: Record<string, string>): ReportReply {
   const report = parseReport(fields, DEMO_ITEMS);
   if (report === null) return { received: false };
   if (report.stage !== "first") return { received: true };
-  const now = Date.now();
   const total = reportTotal(report, "match", {
     items: DEMO_ITEMS,
     city: "Jaipur",
-    now,
     wantsCredit: true,
-    bands: PRICE_BAND_SEEDS.Jaipur.map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: now })),
   });
   return { received: true, cite: decideCite(total, DEMO_MATCH_CITED_TOTAL) };
 }

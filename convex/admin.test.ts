@@ -192,21 +192,6 @@ describe("admin.setRegularDealer (P1)", () => {
   });
 });
 
-describe("admin.setPriceBand (C4, R13)", () => {
-  test("replaces the city's band, stamps it fresh, and refuses nonsense", async () => {
-    const { t } = await setup();
-    await t.mutation(internal.seed.reset, {});
-    await t.mutation(internal.admin.setPriceBand, { city: "Jaipur", material: "tmt_steel", minRupees: 52, maxRupees: 72, actor: "jay" });
-    const steel = await t.run(async (ctx) => await ctx.db.query("priceBands").withIndex("by_city_material", (q) => q.eq("city", "Jaipur").eq("material", "tmt_steel")).collect());
-    expect(steel).toHaveLength(1);
-    expect(steel[0]).toMatchObject({ unit: "kg", minPaise: 5200, maxPaise: 7200, updatedBy: "cli:jay" });
-    for (const bad of [{ minRupees: 72, maxRupees: 52 }, { minRupees: 0, maxRupees: 52 }, { minRupees: 10, maxRupees: 500 }, { minRupees: 52.5, maxRupees: 72 }]) {
-      await expect(t.mutation(internal.admin.setPriceBand, { city: "Jaipur", material: "tmt_steel", actor: "jay", ...bad })).rejects.toThrow(/invalid_band/);
-    }
-    await expect(t.mutation(internal.admin.setPriceBand, { city: "Delhi", material: "cement", minRupees: 300, maxRupees: 480, actor: "jay" })).rejects.toThrow(/invalid_city/);
-  });
-});
-
 describe("admin reads", () => {
   test("overview: admins only, and no phone numbers, hashes or setting values in it", async () => {
     const { t, asAdmin, asUser } = await setup();

@@ -249,7 +249,7 @@ Claude Code does this with the Vercel and Convex CLIs after you approve the two 
    - verifies you as a contractor;
    - adds each teammate's phone as a dealer with consent `test_ok`, named as in `docs/TEAM_TEST.md` Setup;
    - copies each phone's hash (`addDealer` returns it);
-   - sets the Jaipur price bands (`admin:setPriceBand`) to the Team test card ranges.
+   - (no price bands to set since R52: each quote is judged against the other dealers' rates in the same order).
 3. **Claude Code** sets the Convex dev env: `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` (generated), `BOLNA_TRIAL=true`, `TEST_PHONE_HASHES`, `OPENAI_API_KEY`, `REC_TOKEN_SECRET` (generated).
 4. **Claude Code** runs `pnpm bolna:sync` (written in 8B): it creates the four agents from `bolna/agents/` with the webhook `https://<your-dev>.convex.site/bolna/webhook`, the `x-molbhav-secret` header and `report_quote` pointing at `https://<your-dev>.convex.site/bolna/report-quote`. It then sets the four agent ids, and sets `LIVE_CALLS_ENABLED=true` (dev only) once you say go.
 5. Trial mode skips the call-hours guard for listed test phones only, so you can test at any time. Real dealers are only ever called 10:00–19:00 IST.

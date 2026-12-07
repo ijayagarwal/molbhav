@@ -7,9 +7,22 @@
 // call's and the order is still in a status where that call's round can matter (`roundOpen`), so a
 // restart (roundSeq bump), "सब कॉल रोकिए" or an undo makes every pending job a no-op.
 import { v } from "convex/values";
-import { CALLS, PRICE_BAND_SEEDS, type City } from "../lib/config";
+import { CALLS, type City } from "../lib/config";
 import { nextCall, type HaggleCall, type HaggleState } from "../lib/haggle";
-import { pickWinner, rankStanding, standingQuotes, type Contender, type PriceBand, type PricingContext, type QuoteFacts } from "../lib/pricing";
+import {
+  comparableFlags,
+  marketRates,
+  marketVerdicts,
+  ownCitable,
+  pickWinner,
+  rankStanding,
+  sortFlags,
+  standingQuotes,
+  type Contender,
+  type MarketQuote,
+  type PricingContext,
+  type QuoteFacts,
+} from "../lib/pricing";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -156,27 +169,57 @@ export async function orderCity(ctx: Ctx, order: Doc<"orders">): Promise<City> {
   return "Jaipur";
 }
 
-/**
- * Pricing context for an order (§9). Sim citing uses each persona's own band, always fresh (§9, Phase 3
- * review): the fixture seeds dated now. Live orders use the dated `priceBands` rows.
- */
+/** Pricing context for an order (§9). No price bands (R52): the market check runs over the order's quotes (applyMarket). */
 export async function pricingContext(ctx: Ctx, order: Doc<"orders">): Promise<PricingContext> {
   const city = await orderCity(ctx, order);
-  const now = Date.now();
-  let bands: PriceBand[];
-  if (order.mode === "sim") {
-    bands = (PRICE_BAND_SEEDS[city] ?? []).map((b) => ({ material: b.material, unit: b.unit as "kg" | "bag", minPaise: b.minRupees * 100, maxPaise: b.maxRupees * 100, updatedAt: now }));
-  } else {
-    bands = [];
-    for (const material of ["tmt_steel", "cement"] as const) {
-      const row = await ctx.db
-        .query("priceBands")
-        .withIndex("by_city_material", (q) => q.eq("city", city).eq("material", material))
-        .first();
-      if (row !== null) bands.push({ material, unit: row.unit as "kg" | "bag", minPaise: row.minPaise, maxPaise: row.maxPaise, updatedAt: row.updatedAt });
+  return { items: order.items, city, wantsCredit: (order.creditDaysWanted ?? 0) > 0 };
+}
+
+/**
+ * The market check over this round's quotes (R52, lib/pricing.ts marketVerdicts): every quote is judged against the
+ * other dealers' latest quotes. A quote more than 20% below them gets `below_market` (can't win plainly, never
+ * cited); a quote is citable only when it is citable on its own AND the market says "ok". Stored on the rows, so the
+ * haggle and match steps, the dial-time check in convex/bolna.ts and the screens all read the same answer. Runs
+ * before every decision (advanceOrder, rankResult); idempotent: rows already right are not written.
+ * Returns the quotes as they now are, in the same order.
+ */
+export async function applyMarket(ctx: MutationCtx, order: Doc<"orders">, quotes: Doc<"quotes">[]): Promise<Doc<"quotes">[]> {
+  const judged = quotes.filter((q) => q.round !== "confirm");
+  if (judged.length === 0) return quotes;
+  const wantsCredit = (order.creditDaysWanted ?? 0) > 0;
+  const asMarket = (q: Doc<"quotes">): MarketQuote => ({
+    quoteId: q._id,
+    dealerId: q.dealerId,
+    rates: q.totalSource === "stated" ? {} : marketRates(order.items, q.lines, wantsCredit),
+    stated: q.totalSource === "stated",
+    total: q.landed.total,
+    comparable: comparableFlags(q.flags.filter((f) => f !== "below_market")),
+    heard: !q.flags.includes("rate_not_in_transcript"),
+  });
+  // The market now: each dealer's latest quote (quotes come oldest first).
+  const latest = new Map<string, Doc<"quotes">>();
+  for (const q of judged) latest.set(q.dealerId, q);
+  const verdicts = marketVerdicts(judged.map(asMarket), [...latest.values()].map(asMarket));
+  const out: Doc<"quotes">[] = [];
+  for (const q of quotes) {
+    const verdict = verdicts.get(q._id);
+    if (verdict === undefined) {
+      out.push(q);
+      continue;
     }
+    const base = q.flags.filter((f) => f !== "below_market");
+    const flags = verdict === "below" ? sortFlags([...base, "below_market"]) : base;
+    const flagsChanged = flags.length !== q.flags.length;
+    const comparable = flagsChanged ? comparableFlags(flags) : q.comparable;
+    const citable = comparable && verdict === "ok" && ownCitable(base, q.readBackConfirmed, q.confidence);
+    if (!flagsChanged && citable === q.citable) {
+      out.push(q);
+      continue;
+    }
+    await ctx.db.patch(q._id, { flags, comparable, citable });
+    out.push({ ...q, flags, comparable, citable });
   }
-  return { items: order.items, city, bands, now, wantsCredit: (order.creditDaysWanted ?? 0) > 0 };
+  return out;
 }
 
 // ── Writing calls ──────────────────────────────────────────────────────────────────────
@@ -306,7 +349,7 @@ export async function advanceOrder(ctx: MutationCtx, orderId: Id<"orders">): Pro
   const order = await ctx.db.get(orderId);
   if (order === null || !isSweeping(order.status)) return;
   const calls = await roundCalls(ctx, order);
-  const quotes = await roundQuotes(ctx, order, calls);
+  const quotes = await applyMarket(ctx, order, await roundQuotes(ctx, order, calls));
 
   // Stopped by the contractor: no next round; freeze once every completed call has been read.
   if (order.stopRequested === true) {
@@ -393,6 +436,7 @@ export async function rankResult(
   order: Doc<"orders">,
   quotes: Doc<"quotes">[],
 ): Promise<{ ranking: Id<"quotes">[]; winningQuoteId: Id<"quotes"> | undefined }> {
+  quotes = await applyMarket(ctx, order, quotes);
   const contenders = quotes.map(contender);
   const standing = standingQuotes(contenders);
   const ranked = rankStanding(standing);

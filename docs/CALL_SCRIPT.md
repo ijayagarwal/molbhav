@@ -323,7 +323,7 @@ Never discuss other dealers or prices.
 | "TMT का", "पक्की कंपनी का" as the brand | Not a company: "जी, किस कंपनी का?" once (R48) | code reads it as no brand (`brand_unknown`) |
 | Speaks English | Stays in simple Hindi with the English words he used (R23: Hindi only) | continue |
 | Unclear words (cut off, garbled) | "साफ़ सुनाई नहीं दिया, <that part> एक बार फिर बताएँगे?", once; never guesses | continue |
-| A rate that sounds too high or too low | Takes it as said; reads it back at the end, where he can correct it; never judges it or names a range (R41) | outcome `quoted`; code flags it `out_of_band` if he confirms it |
+| A rate that sounds too high or too low | Takes it as said; reads it back at the end, where he can correct it; never judges it or names a range (R41) | outcome `quoted`; code compares it with the other dealers' rates in the same order and flags it `below_market` if it is more than 20% under them (R52) |
 | A rate with no unit, or a unit that doesn't fit ("900 रुपये कट्टा" for सरिया) | Asks only the unit, as a choice: "किलो के हिसाब से या टन के?" | continue |
 | Speaks in pieces with pauses ("सरिया का रेट है… 900… टन", "सर, ये आपको 65 रुपये।" … "रुपये किलो का मिलेगा") | Waits; on a half sentence says only "जी।" (R50); takes every fact in all the pieces; a line of its own cut off by him is finished, never started again | continue |
 | "क्या मज़ाक है?", "बोला ना", "आप सुनते ही नहीं" (annoyed at a repeated question or at not being heard) | "जी, माफ़ कीजिए।", answers his question if he asked one, takes his last answer, next item; not abuse (R41, R42) | continue |

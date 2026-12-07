@@ -293,7 +293,8 @@ export async function applyExtraction(ctx: MutationCtx, order: Doc<"orders">, ca
       landed: priced.landed,
       flags: priced.flags,
       comparable: priced.comparable,
-      citable: priced.citable,
+      // Never citable until the market check over the order's quotes says so (R52, engine.ts applyMarket).
+      citable: false,
     }),
   );
   await finish("quoted");

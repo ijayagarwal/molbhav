@@ -1,6 +1,7 @@
 // All money math for Molbhav (CLAUDE.md hard rules 4–5, ARCHITECTURE §9, DECISIONS P2–P4, B7, C4, R1, R5, R6).
 // Pure TypeScript, integer paise. The LLM only extracts what was said; this file decides every total,
-// every flag, and what is comparable (may win) and citable (may be cited in a haggle or match call).
+// every flag, and what is comparable (may win) and citable (may be cited in a haggle or match call). There are no
+// price bands (R52): whether a rate is believable is judged against the other dealers' rates in the same order.
 import { BRAND_TIERS, DELIVER_BY, GST_BPS, PRICING, type BrandTiers, type City } from "./config";
 import type {
   BillType,
@@ -54,21 +55,9 @@ export interface QuoteFacts {
   ratesInTranscript: boolean;
 }
 
-export interface PriceBand {
-  material: Material;
-  unit: "kg" | "bag";
-  minPaise: number;
-  maxPaise: number;
-  /** ms since epoch */
-  updatedAt: number;
-}
-
 export interface PricingContext {
   items: OrderItem[];
   city: City;
-  bands: PriceBand[];
-  /** ms since epoch, for the 14-day band freshness rule. */
-  now: number;
   /** The contractor asked for credit, so a quoted credit rate is the one that counts (§9). */
   wantsCredit: boolean;
   brandTiers?: BrandTiers;
@@ -78,6 +67,10 @@ export interface PricedQuote {
   landed: Landed;
   flags: Flag[];
   comparable: boolean;
+  /**
+   * Citable on its own: comparable, read back, confident and with no flag at all. A quote is cited only when the
+   * market check over the order's quotes (marketVerdicts, R52) also says "ok"; convex/engine.ts applyMarket stores that.
+   */
   citable: boolean;
   totalSource: "computed" | "stated";
 }
@@ -133,7 +126,8 @@ const NOT_COMPARABLE: ReadonlySet<Flag> = new Set<Flag>([
   "unit_mismatch",
   "rate_not_in_transcript",
   "lump_sum_mismatch",
-  "out_of_band", // R17: a rate outside the dated band can't win either
+  "out_of_band", // retired (R52); a quote stored with it before then still can't win
+  "below_market", // R52: more than 20% below the other dealers' rates; wins only after a check
   "unpriced_surcharge", // R48: the real price is higher than any total we can compute
 ]);
 
@@ -209,7 +203,7 @@ function tierMatches(item: OrderItem, line: QuoteLine, tiers: BrandTiers): boole
 interface LineMath {
   subtotal: number;
   gst: number;
-  /** Paise per kg (steel) or per bag (cement) before GST, for the band check. */
+  /** Paise per kg (steel) or per bag (cement) before GST, for the market check (R52). */
   perUnitPaise: number | null;
   unitMismatch: boolean;
 }
@@ -237,7 +231,7 @@ function lineMath(item: OrderItem, line: QuoteLine, useCreditRate: boolean): Lin
     }
   }
   const gst = line.gstMode === "included" ? 0 : roundPaise((subtotal * GST_BPS[item.material]) / 10000);
-  // Bands are before GST: take GST out of a GST-included rate before comparing (R17).
+  // Rates are compared before GST: take GST out of a GST-included rate (R17, R52).
   if (perUnitPaise !== null && line.gstMode === "included") perUnitPaise = perUnitPaise / (1 + GST_BPS[item.material] / 10000);
   return { subtotal, gst, perUnitPaise, unitMismatch };
 }
@@ -272,21 +266,6 @@ export function lineBreakdown(items: OrderItem[], lines: QuoteLine[], wantsCredi
   });
 }
 
-function bandFor(bands: PriceBand[], material: Material): PriceBand | undefined {
-  return bands.find((b) => b.material === material);
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** True when every band the order needs exists and was updated within 14 days (C4). */
-export function bandsFresh(ctx: PricingContext): boolean {
-  const materials = new Set(ctx.items.map((i) => i.material));
-  return [...materials].every((m) => {
-    const band = bandFor(ctx.bands, m);
-    return band !== undefined && ctx.now - band.updatedAt <= PRICING.bandMaxAgeDays * DAY_MS;
-  });
-}
-
 /**
  * Landed total, flags, comparable and citable for one quote (ARCHITECTURE §9). Outliers need all quotes: see priceQuotes.
  * `carried`: flags a re-price keeps from the quote's earlier pricing because its facts can't reproduce them
@@ -299,7 +278,6 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   let subtotal = 0;
   let gst = 0;
   let cashSubtotalAndGst = 0;
-  let outOfBand = false;
   for (const item of ctx.items) {
     const line = facts.lines.find((l) => l.orderItemId === item.id);
     if (item.quantity === undefined || item.unit === undefined || line === undefined || line.inStock === "no") {
@@ -317,10 +295,6 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
     gst += m.gst;
     const cash = lineMath(item, line, false);
     cashSubtotalAndGst += cash.subtotal + cash.gst;
-    const band = bandFor(ctx.bands, item.material);
-    if (m.perUnitPaise !== null && (band === undefined || m.perUnitPaise < band.minPaise || m.perUnitPaise > band.maxPaise)) {
-      outOfBand = true;
-    }
   }
 
   const delivery = facts.deliveryCharge === undefined ? 0 : toPaise(facts.deliveryCharge);
@@ -365,7 +339,6 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
     flags.delete("unloading_unknown");
     const total = roundToRupee(statedAllIn);
     landed = { subtotal: total, gst: 0, delivery: 0, unloading: 0, total };
-    outOfBand = statedOutOfBand(total, ctx);
     // A stated drop of more than 5% from his own earlier total is more likely a mishearing than a haggle (R17).
     if (facts.previousTotal !== undefined && total < facts.previousTotal * (1 - PRICING.maxStatedDropBps / 10000)) flags.add("outlier");
   }
@@ -375,7 +348,6 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   if (facts.confidence < PRICING.minConfidence) flags.add("low_confidence");
   if (!facts.readBackConfirmed) flags.add("not_read_back");
   if (!facts.ratesInTranscript) flags.add("rate_not_in_transcript");
-  if (outOfBand) flags.add("out_of_band");
   // R48: a percentage he never turned into rupees. Credit interest counts only when the contractor wants credit.
   const unpriced = facts.unpriced ?? [];
   if (unpriced.includes("surcharge") || (unpriced.includes("credit_surcharge") && ctx.wantsCredit)) flags.add("unpriced_surcharge");
@@ -384,7 +356,7 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
   if ((unpriced.includes("discount") || pct !== undefined) && !discountApplied) flags.add("unpriced_discount");
   for (const f of carried) flags.add(f);
 
-  return finish(landed, [...flags], facts, ctx, totalSource);
+  return finish(landed, [...flags], facts, totalSource);
 }
 
 /**
@@ -398,39 +370,108 @@ export function sameLineRate(a: Pick<QuoteLine, "rate" | "rateUnit">, b: Pick<Qu
   return Math.abs(perBase(a) - perBase(b)) < 0.5;
 }
 
-/** A stated all-in total must sit between the bands' minimum and maximum, both with GST (the maximum plus 5% for charges). */
-function statedOutOfBand(totalPaise: number, ctx: PricingContext): boolean {
-  let min = 0;
-  let max = 0;
-  for (const item of ctx.items) {
-    const band = bandFor(ctx.bands, item.material);
-    if (band === undefined || item.quantity === undefined || item.unit === undefined) return true;
-    const units = item.material === "tmt_steel" && item.unit !== "bag" ? item.quantity * KG_PER[item.unit] : item.quantity;
-    // An all-in figure always includes GST, so both bounds do (R17).
-    min += units * band.minPaise * (1 + GST_BPS[item.material] / 10000);
-    max += units * band.maxPaise * (1 + GST_BPS[item.material] / 10000);
-  }
-  return totalPaise < min || totalPaise > max * 1.05;
+/** Whether a quote with these flags may win (§9): none of the exclusion flags. */
+export function comparableFlags(flags: readonly Flag[]): boolean {
+  return !flags.some((f) => NOT_COMPARABLE.has(f));
 }
 
-function finish(landed: Landed, flags: Flag[], facts: QuoteFacts, ctx: PricingContext, totalSource: PricedQuote["totalSource"]): PricedQuote {
-  const comparable = !flags.some((f) => NOT_COMPARABLE.has(f));
-  const citable =
-    comparable &&
-    facts.readBackConfirmed &&
-    facts.confidence >= PRICING.minConfidence &&
-    flags.length === 0 &&
-    bandsFresh(ctx);
-  return { landed, flags: sortFlags(flags), comparable, citable, totalSource };
+/**
+ * Citable on its own merits (C4): no flag at all (so comparable), the dealer's "हाँ" to the read-back, and a
+ * confident extraction. The market check (R52) comes on top: see marketVerdicts.
+ */
+export function ownCitable(flags: readonly Flag[], readBackConfirmed: boolean, confidence: number): boolean {
+  return flags.length === 0 && readBackConfirmed && confidence >= PRICING.minConfidence;
+}
+
+function finish(landed: Landed, flags: Flag[], facts: QuoteFacts, totalSource: PricedQuote["totalSource"]): PricedQuote {
+  return {
+    landed,
+    flags: sortFlags(flags),
+    comparable: comparableFlags(flags),
+    citable: ownCitable(flags, facts.readBackConfirmed, facts.confidence),
+    totalSource,
+  };
 }
 
 const FLAG_ORDER: readonly Flag[] = [
   "gst_unclear", "delivery_unknown", "unloading_unknown", "missing_item", "partial_stock", "stock_unknown",
   "low_confidence", "tier_mismatch", "no_bill", "weight_unknown", "brand_unknown", "unit_mismatch",
-  "not_read_back", "rate_not_in_transcript", "out_of_band", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount", "percent_discount",
+  "not_read_back", "rate_not_in_transcript", "out_of_band", "below_market", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount", "percent_discount",
 ];
-function sortFlags(flags: Flag[]): Flag[] {
+export function sortFlags(flags: Flag[]): Flag[] {
   return [...new Set(flags)].sort((a, b) => FLAG_ORDER.indexOf(a) - FLAG_ORDER.indexOf(b));
+}
+
+// ── The market from this order's own quotes (R52) ──────────────────────────────────────
+
+/** One quote as the market check sees it. */
+export interface MarketQuote {
+  quoteId: string;
+  dealerId: string;
+  /** Paise per kg (steel) or per bag (cement) before GST, by order item id: only the items he gave a usable rate for. */
+  rates: Record<string, number>;
+  /** His own all-in figure is the total (R1): judged by its total, since its per-item lines are not current. */
+  stated: boolean;
+  /** paise */
+  total: number;
+  /** Whether the quote may win (its total may stand for the market). */
+  comparable: boolean;
+  /** Every figure he gave was heard in his own words (C4); only such quotes set the market. */
+  heard: boolean;
+}
+
+/** ok: believable next to the others; below: more than 20% under them; unknown: no other dealer to compare with yet. */
+export type MarketVerdict = "ok" | "below" | "unknown";
+
+/** A quote's per-item rates for the market check: paise per kg (steel) or per bag (cement), before GST (R52). */
+export function marketRates(items: readonly OrderItem[], lines: readonly QuoteLine[], wantsCredit: boolean): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const item of items) {
+    const line = lines.find((l) => l.orderItemId === item.id);
+    if (line === undefined || line.inStock === "no" || item.quantity === undefined || item.unit === undefined) continue;
+    const m = lineMath(item, line, wantsCredit);
+    if (!m.unitMismatch && m.perUnitPaise !== null && m.perUnitPaise > 0) out[item.id] = m.perUnitPaise;
+  }
+  return out;
+}
+
+const farBelow = (value: number, reference: number) => value * 10000 < reference * (10000 - PRICING.belowMarketBps);
+
+/**
+ * R52 (the founders, 8 Dec 2026: "the rates we get on the calls are the market; bargain on that basis, no bands"):
+ * whether each quote's price is believable, judged only against the OTHER dealers' quotes in the same order.
+ * For every item he priced, his rate (per kg or bag, before GST) is set against the lower median of the other
+ * dealers' rates for that item; more than 20% below it on any item is "below" (a misheard rate, or one too good to
+ * repeat to another dealer: never cited; it can win only after a check, the confirm call). A quote whose total is
+ * his own all-in figure is set against the other dealers' comparable totals the same way. "unknown" when no other
+ * dealer has a rate to compare with: such a quote can still win, but is never cited.
+ * `reference` is the market now (each dealer's latest quote); `quotes` are the quotes to judge.
+ */
+export function marketVerdicts(quotes: readonly MarketQuote[], reference: readonly MarketQuote[]): Map<string, MarketVerdict> {
+  const out = new Map<string, MarketVerdict>();
+  for (const q of quotes) {
+    const others = reference.filter((r) => r.dealerId !== q.dealerId && r.heard);
+    if (q.stated) {
+      const totals = others.filter((r) => r.comparable).map((r) => r.total);
+      out.set(q.quoteId, totals.length === 0 ? "unknown" : farBelow(q.total, lowerMedian(totals)) ? "below" : "ok");
+      continue;
+    }
+    const items = Object.keys(q.rates);
+    let verdict: MarketVerdict = items.length === 0 ? "unknown" : "ok";
+    for (const id of items) {
+      const theirs = others.filter((r) => !r.stated && r.rates[id] !== undefined).map((r) => r.rates[id]);
+      if (theirs.length === 0) {
+        verdict = "unknown";
+        continue;
+      }
+      if (farBelow(q.rates[id], lowerMedian(theirs))) {
+        verdict = "below";
+        break;
+      }
+    }
+    out.set(q.quoteId, verdict);
+  }
+  return out;
 }
 
 /**
@@ -446,7 +487,7 @@ export function priceQuotes(round: QuoteFacts[], ctx: PricingContext): PricedQuo
     if (!p.comparable || median === 0) return p;
     const gapBps = (Math.abs(p.landed.total - median) * 10000) / median;
     if (gapBps <= PRICING.outlierBps) return p;
-    return finish(p.landed, [...p.flags, "outlier"], round[i], ctx, p.totalSource);
+    return finish(p.landed, [...p.flags, "outlier"], round[i], p.totalSource);
   });
 }
 
