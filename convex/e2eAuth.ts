@@ -38,6 +38,16 @@ export const markApproved = internalMutation({
   },
 });
 
+export const markPending = internalMutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const user = await ctx.db.get(userId);
+    if (user !== null && user.access === undefined && EMAIL.test(user.email ?? "")) {
+      await ctx.db.patch(userId, { access: "pending", accessChangedAt: Date.now(), accessChangedBy: "e2e" });
+    }
+  },
+});
+
 export const E2ELogin = ConvexCredentials({
   id: "e2e",
   authorize: async (params, ctx) => {
@@ -53,6 +63,8 @@ export const E2ELogin = ConvexCredentials({
     });
     const userId = user._id as Id<"users">;
     if (m[1].startsWith("approved")) await ctx.runMutation(internal.e2eAuth.markApproved, { userId });
+    // R56: a new Google sign-in is approved at once; "pending-…" test users are put on hold, as a founder can.
+    else if (m[1].startsWith("pending")) await ctx.runMutation(internal.e2eAuth.markPending, { userId });
     return { userId };
   },
 });

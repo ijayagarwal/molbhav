@@ -97,10 +97,14 @@ export async function isAdmin(ctx: Ctx, userId: Id<"users"> | null): Promise<boo
   return isAdminUser(await ctx.db.get(userId));
 }
 
-/** The founders' decision for this user (R26). Admins are always approved; absent means pending. */
+/** The founders' decision for this user (R26). Admins are always approved; absent means approved for a Google sign-in, pending for an old anonymous session (R56). */
 export function accessOf(user: Doc<"users">): Access {
   if (isAdminUser(user)) return "approved";
-  return user.access ?? "pending";
+  if (user.access !== undefined) return user.access;
+  // R56 (the founders, 9 Dec 2026: "let everyone sign in and run sample orders"): a Google sign-in is approved at
+  // once. Real calls still need a founder's "Allow real calls" (verified, 3 orders a day by default). An old
+  // anonymous session (before R26) still has to sign in with Google first.
+  return user.isAnonymous === true || user.email === undefined ? "pending" : "approved";
 }
 
 async function loadUser(ctx: Ctx): Promise<Doc<"users">> {

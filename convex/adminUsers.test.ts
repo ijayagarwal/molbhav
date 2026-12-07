@@ -39,7 +39,8 @@ async function setup() {
     const admin = await ctx.db.insert("users", { email: "founder@example.com", emailVerificationTime: 1, name: "Founder" });
     const legacy = await ctx.db.insert("users", { isAnonymous: true });
     const visitor = await ctx.db.insert("users", { isAnonymous: true });
-    const ramesh = await ctx.db.insert("users", { email: "ramesh@gmail.com", emailVerificationTime: 1, name: "Ramesh Kumar", image: IMAGE });
+    // On hold (R56: a new Google sign-in is approved at once; a founder can still put someone back on hold).
+    const ramesh = await ctx.db.insert("users", { email: "ramesh@gmail.com", emailVerificationTime: 1, name: "Ramesh Kumar", image: IMAGE, access: "pending" });
     const sunita = await ctx.db.insert("users", { email: "sunita@gmail.com", emailVerificationTime: 1, name: "Sunita Devi", access: "approved" });
     const spammer = await ctx.db.insert("users", { email: "spam@gmail.com", emailVerificationTime: 1, access: "blocked" });
     const legacyC = await ctx.db.insert("contractors", {
@@ -215,7 +216,7 @@ describe("adminUsers.setAccess", () => {
   test("a note of at least 8 characters is required", async () => {
     const s = await setup();
     await expect(s.asAdmin.mutation(api.adminUsers.setAccess, { userId: s.ramesh, access: "approved", note: " ok  " })).rejects.toThrow(/invalid_note/);
-    expect((await s.t.run(async (ctx) => ctx.db.get(s.ramesh)))?.access).toBeUndefined();
+    expect((await s.t.run(async (ctx) => ctx.db.get(s.ramesh)))?.access).toBe("pending"); // unchanged
   });
 
   test("an admin can't be blocked or moved, and nobody changes their own access", async () => {

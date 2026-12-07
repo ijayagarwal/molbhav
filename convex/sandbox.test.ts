@@ -42,8 +42,9 @@ function setup() {
 type T = ReturnType<typeof setup>;
 
 /** A /try visitor (R26): signed in with Google, not yet approved by the founders. */
-async function visitor(t: T, access?: "approved" | "blocked") {
-  const userId = await t.run(async (ctx) => ctx.db.insert("users", { email: "visitor@example.com", emailVerificationTime: 1, ...(access ? { access } : {}) }));
+async function visitor(t: T, access: "approved" | "pending" | "blocked" = "pending") {
+  // Default: on hold (R56 approves new Google sign-ins; the sandbox must still work for someone a founder put on hold).
+  const userId = await t.run(async (ctx) => ctx.db.insert("users", { email: "visitor@example.com", emailVerificationTime: 1, access }));
   return { userId, as: t.withIdentity({ subject: `${userId}|s` }) };
 }
 

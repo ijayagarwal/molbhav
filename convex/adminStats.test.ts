@@ -85,7 +85,7 @@ async function setup() {
   );
 
   vi.setSystemTime(T0 - 2 * DAY);
-  const pendingNew = await t.run(async (ctx) => await ctx.db.insert("users", { email: "new@example.com", emailVerificationTime: 1 }));
+  const pendingNew = await t.run(async (ctx) => await ctx.db.insert("users", { email: "new@example.com", emailVerificationTime: 1, access: "pending" }));
 
   vi.setSystemTime(T0);
   const now = await t.run(async (ctx) => {

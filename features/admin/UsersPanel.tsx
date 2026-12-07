@@ -359,7 +359,7 @@ function useSettled(value: string): string {
 
 function Panel() {
   const { t } = useT();
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useState<Tab>("all"); // R56: new sign-ins are approved at once, so "pending" is only who a founder put on hold
   const [search, setSearch] = useState("");
   const query = useSettled(search.trim());
   const [open, setOpen] = useState<{ p: PersonView; action: Action } | null>(null);

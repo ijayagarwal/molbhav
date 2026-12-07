@@ -42,14 +42,14 @@ async function person(t: T, fields: { email?: string; verified?: boolean; access
 }
 
 describe("account.me", () => {
-  test("signed out: null. A new Google user: pending, no profile. After onboarding: the profile, still pending", async () => {
+  test("signed out: null. A new Google user: approved at once (R56), no profile. After onboarding: the profile", async () => {
     const t = setup();
     expect(await t.query(api.account.me, {})).toBeNull();
     const p = await person(t, { email: "ramesh@gmail.com" });
-    expect(await p.as.query(api.account.me, {})).toMatchObject({ email: "ramesh@gmail.com", access: "pending", isAdmin: false, anonymous: false, profile: null });
+    expect(await p.as.query(api.account.me, {})).toMatchObject({ email: "ramesh@gmail.com", access: "approved", isAdmin: false, anonymous: false, profile: null });
     await p.as.mutation(api.contractors.create, PROFILE);
     expect(await p.as.query(api.account.me, {})).toMatchObject({
-      access: "pending",
+      access: "approved",
       profile: { name: "Ramesh", phone: "+919829012345", address: "Plot 12, Sector 5, Mansarovar", verified: false },
     });
   });
@@ -96,10 +96,10 @@ describe("onboarding and the profile", () => {
 });
 
 describe("the wall (R26)", () => {
-  test("pending: own profile and language, but no orders and no voice; approved: the app", async () => {
+  test("put on hold by a founder (pending): own profile and language, but no orders and no voice; approved: the app", async () => {
     const t = setup();
     await t.mutation(internal.seed.reset, {});
-    const p = await person(t, { email: "r@gmail.com" });
+    const p = await person(t, { email: "r@gmail.com", access: "pending" });
     await p.as.mutation(api.contractors.create, PROFILE);
     await p.as.mutation(api.contractors.setLanguage, { language: "en" });
     await expect(p.as.mutation(api.orders.createDraft, { transcript: "2 ton sariya", items: [] })).rejects.toThrow(/pending/);
