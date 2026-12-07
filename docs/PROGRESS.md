@@ -102,6 +102,14 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 8 Dec 2026: what the 4–6 Dec live calls got wrong, fixed (R48)
+- **Read:** all twelve production calls since 4 Dec (eleven Quote, one Confirm), turn by turn, against what the app stored (rates, flags, notes, outcomes).
+- **Found and fixed, by where it came from:**
+  - *Speech-to-text:* it read our own keyword list back as the dealer's answer ("हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग, मिलाके…"). The list is now only codes and company names.
+  - *The agent:* ended a call as "abuse" on a garbled phrase; read the order over a dealer handing the phone to his manager and then ended on a bare "नहीं"; ignored "10% डिस्काउंट" and "उधार पे 10% ब्याज"; took "TMT" and "पक्की कंपनी" as brands; said "350" as "पैंतीस सौ"; re-asked units; skipped weighing or the best price; a follow-up call asked everything again; the Confirm call never said the rate it was confirming and took "हम्म" as yes. Each has a rule now, and the follow-up gate opens the Quote prompt.
+  - *Code safety nets:* per-quintal/ton/bag charges are worked out for the order (a quote had stored "350 per quintal" as a flat 350 and still counted as comparable); an unpriced percentage flags the quote; a type word is never a brand; an answered call where nobody spoke gets a code-written note and "फ़ोन उठा, पर कोई नहीं बोला" (an LLM had invented a reason).
+- **Checked:** tests for every safety net; extraction eval 16/17 with three new cases from these calls; six new rehearsal dealers. After the fixes every new rehearsal dealer ends as it should, and the earlier ones still pass. Left: gpt-4.1-mini's occasional mid-call "सही है?" and a "सत्तावन" heard back as "पचहत्तर" (code flags it, so the quote can't win). Deployed to production (molbhav-f1wmvdhx6); all 16 agents synced and read back. Next live calls will show the follow-up routing and the new waits.
+
 ### 4 Dec 2026 (morning, later): the agent matches the dealer's pace (R47)
 - **The founders' ask:** "if the dealer is saying 'speak fast', then we need to make our agent speak fast". Bolna fixes the voice's own speed per agent (Sarvam's pace), and neither a graph node nor a custom voice server can change it mid-call, so the agent changes how much it says: on "जल्दी बोलो", "फटाफट", "टाइम नहीं है", two-word answers or cutting in it says "जी, बिल्कुल।" and then asks only short questions ("भाड़ा कितना?", "कब तक पहुँचेगा?") with no acknowledgments, and reads back in one part; on "धीरे बोलो" or "समझ नहीं आया" it uses simpler words, one thing per turn.
 - **Rehearsal:** new "hurry" and "slow" dealers. Slow ends complete every time; fast turns shrank (the longest from 18 words to about 11), though gpt-4.1-mini still sometimes adds "जी, ठीक है।" or skips an item, which the post-call check flags. Synced to all 16 agents; not yet heard on a real call.
