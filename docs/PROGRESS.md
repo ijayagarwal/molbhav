@@ -102,6 +102,11 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 8 Dec 2026 (late night): the BUILD 2036 finale and the vision
+- **Molbhav is a Top 10 finalist of BUILD 2036** (TiE Global Summit 2026). Demo day is Mon 14 Dec and the awards are Tue 15 Dec, at Brilliant Convention Centre, Indore. docs/FINALE.md has the pitch, the live-demo runbook and fallbacks, the Q&A, the day plan and a draft 2036 Capsule message.
+- **The vision** is written down in docs/VISION.md: the buyer's agent for every deal settled on a phone call, one engine with a deal pack per market. Deal pack #2 is recommended as truck freight.
+- **Found while preparing:** the bargaining round has never run on a real call. 0 of 31 live quotes were citable, because the price bands are dated 17 Nov (citing needs bands updated in the last 14 days), and 22 of 31 were `out_of_band`. The cement minimum (₹300/bag before GST) flags a normal ₹350 GST-included quote. The founders must check today's prices; Claude then sets the bands.
+
 ### 8 Dec 2026 (late night): a 10% discount on the bill now counts (R51)
 - **Pushed** R48–R50 to GitHub (`4024ba9..9797642`), at the founders' word.
 - **The bug:** in the live call the dealer said "टोटल बिल में से 10% लेस कर देंगे" during the read-back. The agent read on over it, and the app kept the full total (₹2,30,225).

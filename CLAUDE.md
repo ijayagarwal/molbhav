@@ -19,6 +19,8 @@ Molbhav is a voice-first buying agent for small building contractors (thekedars)
 6. `docs/CALL_SCRIPT.md`: the four phone agents (Quote, Haggle, Match, Confirm) and call rules.
 7. `docs/TEAM_TEST.md`: the teammate live-call test that closes Milestone 1.
 8. `docs/DEMO.md`: the judge demo we are building toward.
+9. `docs/FINALE.md`: the BUILD 2036 Grand Finale (TiE Global Summit, Indore, 14–15 Dec 2026): pitch, live-demo runbook, Q&A, day plan.
+10. `docs/VISION.md`: the founders' vision (the buyer's agent for every deal settled on a phone call), deal packs, roadmap.
 
 ## Stack (do not swap without asking)
 - **Web:** Next.js **≥ 16.3.6** (App Router, TypeScript strict) on Vercel. Route groups `app/(marketing)` (server components, no Convex client) and `app/(product)` (Convex provider).
