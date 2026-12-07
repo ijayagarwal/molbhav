@@ -111,7 +111,7 @@ describe("the wall (R26)", () => {
   test("blocked: not even reading one's own orders", async () => {
     const t = setup();
     const p = await person(t, { email: "b@gmail.com", access: "blocked" });
-    await expect(p.as.query(api.orders.listMine, {})).rejects.toThrow(/blocked/);
+    expect(await p.as.query(api.orders.listMine, {})).toEqual([]); // R53: an empty list, never their orders
     await expect(p.as.mutation(api.contractors.create, PROFILE)).rejects.toThrow(/blocked/);
   });
 });

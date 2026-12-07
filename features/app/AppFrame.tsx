@@ -8,7 +8,7 @@
 // in, the desk shows the take in its dock, and both the desk composer and the phone's "लिख के बताइए" send
 // typed text instead. Every failure says what went wrong (V5); "voice.soon" shows only when the server
 // isn't configured for voice yet.
-import { useConvexAuth, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -69,9 +69,8 @@ export function AppFrame({ children, back, title, phoneDock, deskDock = true, pa
   const pathname = usePathname();
   const prefs = usePrefs();
   const isDesk = useMedia("(min-width: 1024px)");
-  // listMine needs a session; a signed-out visitor (fresh browser) would otherwise crash the frame.
-  const { isAuthenticated } = useConvexAuth();
-  const orders = useQuery(api.orders.listMine, isAuthenticated ? {} : "skip");
+  // Safe signed out (an empty list), and the same subscription Home starts first (R53), so it is already here.
+  const orders = useQuery(api.orders.listMine, {});
   const voice = useVoiceOrder();
   const mic = voice.mic;
   const [composer, setComposer] = useState("");

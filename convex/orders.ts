@@ -5,8 +5,8 @@ import { DEMO_CREDIT_DAYS, DEMO_DELIVER_BY, DEMO_ITEMS, DEMO_TRANSCRIPT } from "
 import { PARSE_LIMITS, PARSE_NOTES, TMT_DIAMETERS_MM, cleanText, itemsAreSanitized, missingFields, resolveSite } from "../lib/parse";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { requireOwnedOrder } from "./lib/access";
-import { contractorMutation, userMutation, userQuery } from "./lib/functions";
+import { accessOf, requireOwnedOrder } from "./lib/access";
+import { contractorMutation, optionalUserQuery, userMutation, userQuery } from "./lib/functions";
 import { rateLimiter } from "./limits";
 
 const deliverBy = v.union(
@@ -41,13 +41,22 @@ export const getOrNull = userQuery({
  * shows (the one being placed while placing or placed, else the frozen winner; null before a result), for
  * Home's history rows (DESIGN §12.2: "12 Nov · Mansarovar  ₹1,96,200"; audit, 2 Dec 2026).
  */
-export const listMine = userQuery({
+/**
+ * The caller's app orders, newest first. Safe to ask signed out or blocked (an empty list), so the app can send it
+ * in its very first batch, before the sign-in is confirmed (R53: "Open App" was slow because Home asked for it last,
+ * after the client's token refresh had paused the connection).
+ */
+export const listMine = optionalUserQuery({
   args: {},
   handler: async (ctx) => {
+    const userId = ctx.userId;
+    if (userId === null) return [];
+    const user = await ctx.db.get(userId);
+    if (user === null || accessOf(user) === "blocked") return [];
     // App orders only: a visitor's /try sandbox orders (G3) never show in /app's Home or Bahi.
     const rows = await ctx.db
       .query("orders")
-      .withIndex("by_owner", (q) => q.eq("ownerUserId", ctx.userId))
+      .withIndex("by_owner", (q) => q.eq("ownerUserId", userId))
       .order("desc")
       .take(80);
     const orders = rows.filter((o) => o.kind === "app").slice(0, 50);

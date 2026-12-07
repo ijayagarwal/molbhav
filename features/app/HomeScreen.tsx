@@ -3,38 +3,34 @@
 // /app (DESIGN §12.1, §12.2, R26): Google sign-in, then onboarding, then the founders' approval, then Home.
 // Each screen loads on demand, so a first-time visitor's first load carries only sign-in and a returning one's
 // only Home (DESIGN §20: /app under 200 KB). account.me is reactive: an approval opens Home without a reload.
+//
+// Speed (R53, "lag after Open App"): everything Home needs is asked for in the connection's FIRST batch (account,
+// profile, orders; each is safe signed out), and the screen the visitor will most likely see starts downloading at
+// once (`returning`: the server saw a session cookie). Before, Home asked account → profile → (load Home's code) →
+// orders one after another, and the last one waited out the auth client's token refresh: about 2.4 s on a phone.
 import { useQuery } from "convex/react";
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
 import { api } from "@/convex/_generated/api";
+import { Loading } from "./AppLoading";
 
-function Skeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-4 pt-2">
-      {[48, 64, 160, 40, 40].map((h, i) => (
-        <span key={i} className="block rounded-card bg-cement" style={{ height: h }} />
-      ))}
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <main className="mx-auto w-full max-w-[640px] px-4 py-6" aria-busy="true">
-      <Skeleton />
-    </main>
-  );
-}
+const loadHome = () => import("./HomeBody");
+const loadSignIn = () => import("./SignInScreen");
 
 const Onboarding = dynamic(() => import("./Onboarding").then((m) => m.Onboarding), { loading: Loading });
-const HomeBody = dynamic(() => import("./HomeBody").then((m) => m.HomeBody), { loading: Loading });
-const SignInScreen = dynamic(() => import("./SignInScreen").then((m) => m.SignInScreen), { loading: Loading });
+const HomeBody = dynamic(() => loadHome().then((m) => m.HomeBody), { loading: Loading });
+const SignInScreen = dynamic(() => loadSignIn().then((m) => m.SignInScreen), { loading: Loading });
 const PendingScreen = dynamic(() => import("./AccessScreens").then((m) => m.PendingScreen), { loading: Loading });
 const BlockedScreen = dynamic(() => import("./AccessScreens").then((m) => m.BlockedScreen), { loading: Loading });
 
-export function HomeScreen() {
+export function HomeScreen({ returning = false }: { returning?: boolean }) {
   const account = useQuery(api.account.me, {});
-  const approved = account !== undefined && account !== null && account.access === "approved" && account.profile !== null;
-  const me = useQuery(api.contractors.me, approved ? {} : "skip");
+  const me = useQuery(api.contractors.me, {});
+  // Not read here: it starts Home's (and the frame's) orders subscription with the first batch (R53).
+  useQuery(api.orders.listMine, {});
+  useEffect(() => {
+    void (returning ? loadHome() : loadSignIn());
+  }, [returning]);
   if (account === undefined) return <Loading />;
   if (account === null) return <SignInScreen />;
   if (account.access === "blocked") return <BlockedScreen email={account.email} />;

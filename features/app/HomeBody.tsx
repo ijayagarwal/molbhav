@@ -5,7 +5,7 @@
 // that works before voice arrives in Phase 4), a running sweep banner, recent orders and the mic. Loaded on
 // demand by HomeScreen, so a first-time visitor's /app carries only onboarding (DESIGN §20 budget).
 import type { FunctionReturnType } from "convex/server";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -74,8 +74,8 @@ export type Me = NonNullable<FunctionReturnType<typeof api.contractors.me>>;
 export function HomeBody({ me }: { me: Me }) {
   const { t, lang } = useT();
   const router = useRouter();
-  const { isAuthenticated } = useConvexAuth();
-  const orders = useQuery(api.orders.listMine, isAuthenticated ? {} : "skip");
+  // Started by HomeScreen with the first batch (R53), so this is usually answered already.
+  const orders = useQuery(api.orders.listMine, {});
   const createExample = useMutation(api.orders.createExampleDraft);
   const [starting, setStarting] = useState(false);
 

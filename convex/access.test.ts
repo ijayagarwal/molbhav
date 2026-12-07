@@ -101,7 +101,7 @@ describe("ownership", () => {
   test("signed-out callers get nothing", async () => {
     const { t, ids } = await setup();
     await expect(t.query(api.orders.get, { orderId: ids.order })).rejects.toThrow(/unauthenticated/);
-    await expect(t.query(api.orders.listMine, {})).rejects.toThrow(/unauthenticated/);
+    expect(await t.query(api.orders.listMine, {})).toEqual([]); // R53: safe to ask before sign-in is confirmed
     await expect(t.query(api.calls.listForOrder, { orderId: ids.order })).rejects.toThrow(/unauthenticated/);
     await expect(t.mutation(api.orders.cancel, { orderId: ids.order })).rejects.toThrow(/unauthenticated/);
     expect(await t.query(api.contractors.me, {})).toBeNull();

@@ -1,5 +1,6 @@
 import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import type { Metadata } from "next";
+import { preconnect } from "react-dom";
 import { ServiceWorker } from "@/features/app/ServiceWorker";
 import { BackendNotSet } from "./BackendNotSet";
 import { ConvexClientProvider } from "./ConvexClientProvider";
@@ -11,6 +12,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // Without the backend address (a copy started with no keys) they show a "backend not set" page instead of crashing.
 export default function ProductLayout({ children }: { children: React.ReactNode }) {
   if (!process.env.NEXT_PUBLIC_CONVEX_URL) return <BackendNotSet />;
+  // Start the DNS and TLS work for the backend while the page's code loads (R53).
+  preconnect(process.env.NEXT_PUBLIC_CONVEX_URL);
   return (
     <ConvexAuthNextjsServerProvider>
       <ConvexClientProvider>

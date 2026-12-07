@@ -239,7 +239,7 @@ describe("adminUsers.setAccess", () => {
     const [row] = await auditRows(s);
     expect(row.action).toBe("access.block");
     expect(JSON.parse(row.detail ?? "{}")).toMatchObject({ stoppedLive: true, contractorId: s.legacyC, note: NOTE });
-    await expect(s.as(s.legacy).query(api.orders.listMine, {})).rejects.toThrow(/blocked/);
+    expect(await s.as(s.legacy).query(api.orders.listMine, {})).toEqual([]); // R53: blocked sees an empty list
   });
 
   test("an unknown user is not_found", async () => {
