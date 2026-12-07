@@ -9,7 +9,8 @@ tracks what is built.
 
 ## 1. The one-line version
 
-**Molbhav is the buyer's agent for every deal settled on a phone call.** You say what you need once. Molbhav calls
+**Molbhav is the buyer's agent for every deal settled on a phone call.** It is for everyday buyers (someone
+building a home, not only professionals), across India first. You say what you need once. Molbhav calls
 every seller at the same time and gets offers you can compare. It bargains honestly, using only real quotes, and
 hands back the best deal with proof, in your language.
 
@@ -51,7 +52,10 @@ What changes per market is a **deal pack**:
 
 Construction materials is deal pack #1, and the deepest. Adding a market should take days, not months.
 
-## 4. Deal pack #2: truck freight ("ट्रक का भाड़ा"), recommended
+## 4. Deal pack #2: truck freight ("ट्रक का भाड़ा"), after the finale
+
+The founders decided on 8 Dec: first make construction materials excellent for everyday buyers across India; the
+second deal pack waits until after 15 Dec.
 
 **Why it comes next:**
 - It is the contractor's next phone call after the material: the same users and the same trust.
@@ -81,7 +85,8 @@ Construction materials is deal pack #1, and the deepest. Adding a market should 
 
 | When | Market and reach | What gets built |
 |---|---|---|
-| Now (Dec 2026) | Construction materials; team-run pilot in Jaipur (and Indore after the finale) | The finale; live bargaining on real cited quotes; deal pack #2 (freight) in demo |
+| Now (Dec 2026) | Construction materials for anyone building or renovating; team-run pilot in Jaipur; an all-India waitlist by city | The finale; live bargaining on real cited quotes (R52); real users and their clips |
+| Jan 2027 | + the first waitlist cities with the most sign-ups | Dealers there opted in; deal pack #2 (freight) |
 | Q1 2027 | Construction + freight; 2 cities; 50 contractors | A registered business number + TRAI A2P; seller discovery from the web with opt-in on the first call; WhatsApp ordering; the pilot's north star (a second order within 30 days) |
 | Q2–Q3 2027 | + PG / rentals, kirana wholesale, home services | A deal-pack toolkit (a new market in a week); 5 Indian languages; seller app for one-tap quotes; city price index |
 | 2028 | All of India | Sellers pay per delivered order (never for ranking); procurement API for SMEs and enterprises |

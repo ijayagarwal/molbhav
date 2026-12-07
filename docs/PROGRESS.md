@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 8 Dec 2026
+**Last updated:** 9 Dec 2026
 
 ---
 
@@ -101,6 +101,26 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 (Phase 9).
 
 ## 4. Session log (what happened, newest first)
+
+### 9 Dec 2026 (overnight): the market from the calls, a fast app, for everyone across India (R52–R55)
+The founders' word before sleeping (8 Dec): no price bands (bargain on the rates the calls bring back), make the current flow excellent before any new market, the product is for everyday buyers across India, no "demo" on the site, the app opens slowly, and users struggle with reading the result and with what happens after confirming. They chose the 20% rule.
+- **R52, the market is the order's own quotes.** Each rate is judged against the other dealers' rates in the same order (per kg or bag, before GST). More than 20% below them gets `below_market`: never cited, and confirmable only "जाँच के साथ". A single quote is never cited; two within 20% let the dearer dealer hear the cheaper total. The band checks, `admin:setPriceBand` and the admin bands are gone. This fixes "0 of 31 live quotes citable".
+- **R53, "Open the app" is fast.** The skeleton shows the moment it is tapped. Home's data comes in one first batch, its code downloads in parallel, there is no token refresh on every open, and signed-out visitors get sign-in at once. Phone profile: Home at about 1.3–1.5 s (was about 2.4 s, with 0.85 s of a frozen page first).
+- **R54, for anyone, anywhere in India.**
+  - The landing speaks to anyone building or renovating.
+  - The waitlist asks who you're buying for (own home first) and takes any city: typed, from a 59-city list, or "मेरी जगह से ढूँढिए", which is matched on the phone and never sent.
+  - "Try it free" and "Example" replace "demo" on the site. Simulated orders say "नमूना / SAMPLE", still clearly fictional.
+  - The Jaipur pilot line is unchanged.
+- **R55, Result and Placed.** At 360 px:
+  - offers are cards (the table cut its rate column off);
+  - each dealer's calls fold;
+  - long "बाकी जानकारी" lists fold after three things;
+  - Placed has "सामान आए तो ये देख लीजिए", built from the confirmed offer.
+
+  Result is 13,300 → 9,400 px and Placed 11,200 → 7,000 px.
+- **Docs:** DECISIONS R52–R55, ARCHITECTURE §9, DESIGN §11, §12.7, §12.8, CALL_SCRIPT, TEAM_TEST and BOLNA_SETUP have no bands. FINALE.md has the induction slot (8 Dec, 4:00–4:15 pm), the everyday-buyer and all-India pitch, a new day plan with a code freeze on 12 Dec evening, three new jury questions, the "हम मोलभाव use करते हैं" clips plan, and what Antigravity can do. In VISION.md, truck freight comes after the finale.
+- **Checked:** 1,344 unit tests, typecheck and lint pass; the e2e sim, access, admin and landing flows pass at 360 px (en) and 1440 px (hi); screenshots compared. Deployed to www.callagent.dev. No live call was placed and no live setting was changed.
+- **Not pushed yet:** commits `119f58e` to `f88e2b4` wait for the founders' "push".
 
 ### 8 Dec 2026 (late night): the BUILD 2036 finale and the vision
 - **Molbhav is a Top 10 finalist of BUILD 2036** (TiE Global Summit 2026). Demo day is Mon 14 Dec and the awards are Tue 15 Dec, at Brilliant Convention Centre, Indore. docs/FINALE.md has the pitch, the live-demo runbook and fallbacks, the Q&A, the day plan and a draft 2036 Capsule message.
