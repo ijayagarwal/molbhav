@@ -10,8 +10,8 @@ detail; this page has the story. Newest entries are at the top of each section.
 
 ## 1. What we are building (one paragraph)
 
-Molbhav (मोलभाव, "bargaining") is a voice-first buying agent for small building contractors (thekedars) in
-India.
+Molbhav (मोलभाव, "bargaining") is a voice-first buying agent for anyone buying building material in India:
+people building or renovating their own homes, and small building contractors (thekedars) (R54).
 1. The contractor speaks one order in Hindi or Hinglish ("कल सुबह तक 2 टन 12mm सरिया Fe500D और 150 बोरी PPC…").
 2. Molbhav's AI phone agents call nearby dealers and collect landed prices (rate + GST + delivery + unloading).
 3. They bargain with the best two using only real, read-back-confirmed quotes.

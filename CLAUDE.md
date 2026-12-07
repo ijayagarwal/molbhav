@@ -1,6 +1,6 @@
 # Molbhav (मोलभाव): project memory for Claude Code
 
-Molbhav is a voice-first buying agent for small building contractors (thekedars) in India.
+Molbhav is a voice-first buying agent for anyone buying building material in India: people building or renovating their own homes, and small building contractors (thekedars) (R54).
 
 1. The contractor speaks one order in Hindi or Hinglish ("Kal subah tak 2 ton 12mm sariya Fe500D aur 150 bori PPC cement…").
 2. Molbhav calls nearby dealers and collects landed prices.
