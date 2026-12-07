@@ -12,8 +12,7 @@
 // - Tools: report_quote only (CALL_SCRIPT "Tools"). Never transfer_call or anything that dials, books or messages.
 // - Bolna-side retries and rescheduling stay off (R2): `auto_reschedule: false`, no `calling_guardrails` (which
 //   would reschedule calls outside hours), and every POST /call sends `retry_config: { enabled: false }`.
-// - Voice (R20): a calm male Sarvam Bulbul v4 Flash voice; `pnpm bolna:sync --voice elevenlabs` swaps in an
-//   ElevenLabs male voice for the comparison on the number test (CALL_SCRIPT "Number test").
+// - Voice (R20, R49): a calm male Sarvam Bulbul v4 Flash voice, the only voice.
 // - Hindi + English auto-switch (C7): `multilingual_config` with Hindi first; the welcome is always the Hindi one.
 import { BRAND_TIERS } from "../config";
 import type { Round } from "../domain";
@@ -121,10 +120,8 @@ export function parseCallScript(md: string): CallScript {
 
 // ── Voices (R20) ───────────────────────────────────────────────────────────────────────
 
-export type VoiceChoice = "sarvam" | "elevenlabs";
-
 export interface VoiceSpec {
-  provider: VoiceChoice;
+  provider: "sarvam";
   /** Hindi (the call's language) and English (after an auto-switch). */
   hi: { voice: string; voiceId: string };
   en: { voice: string; voiceId: string };
@@ -139,46 +136,13 @@ export const SARVAM_VOICE: VoiceSpec = {
   en: { voice: "Dev (Conversational)", voiceId: "dev_en_conversational" },
 };
 
-/**
- * The ElevenLabs voice: "Abhay – Smart BFSI Customer Care Agent" (Indian, male), listed in Bolna's Hindi and
- * English catalogue for every ElevenLabs model, on Eleven Turbo v2.5 (Bolna's standard production model, Hindi, the
- * standard TTS socket; https://www.bolna.ai/docs/elevenlabs-voice). Not Flash v2.5 (2 Dec 2026, the founders: the
- * welcome's rhythm was off; measured on the demo welcome, Flash ran the last clause on and paused unevenly, Turbo v2.5
- * paused at every comma and longest at the sentence end, for ~0.2 s more latency). Not Eleven v4 Turbo: it is
- * beta on Bolna, served over ElevenLabs' Text-to-Dialogue socket that closes after 20 s without a message, and
- * outside Bolna's flat-rate models; and "Raju" isn't in Bolna's Hindi catalogue at all. Overridable with
- * BOLNA_ELEVENLABS_VOICE_ID / BOLNA_ELEVENLABS_MODEL; the sync checks it against Bolna's catalogue.
- */
-export const ELEVENLABS_VOICE: VoiceSpec = {
-  provider: "elevenlabs",
-  model: "eleven_turbo_v2_5",
-  hi: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
-  en: { voice: "Abhay – Smart BFSI Customer Care Agent", voiceId: "E0XZpcnyzAqDnxXoA920" },
-};
-
 function synthesizer(v: VoiceSpec, lang: "hi" | "en") {
   const pick = v[lang];
-  if (v.provider === "sarvam") {
-    return {
-      provider: "sarvam",
-      provider_config: { voice: pick.voice, voice_id: pick.voiceId, model: v.model, language: lang, speed: 1 },
-      stream: true,
-      buffer_size: 150,
-      audio_format: "wav",
-      caching: true,
-    };
-  }
-  // ElevenLabs takes no `language` in provider_config (Bolna create-agent docs).
-  // Every voice setting is spelled out, in the base synthesizer AND in each language's (2 Dec 2026). Bolna fills
-  // the defaults only into the base one; the per-language copies stay as sent, and the conversation speaks through
-  // them. Sent without these, ElevenLabs' socket got null voice settings, refused the turn (1008 "Could not parse
-  // input message") and every reply was silent while the welcome, synthesized on the base voice, played.
-  // `temperature` is Bolna's name for ElevenLabs' stability.
   return {
-    provider: "elevenlabs",
-    provider_config: { voice: pick.voice, voice_id: pick.voiceId, model: v.model, temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 },
+    provider: "sarvam",
+    provider_config: { voice: pick.voice, voice_id: pick.voiceId, model: v.model, language: lang, speed: 1 },
     stream: true,
-    buffer_size: 250,
+    buffer_size: 150,
     audio_format: "wav",
     caching: true,
   };
@@ -492,8 +456,8 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
             api_tools: round === "match" ? reportQuoteTool() : null,
             // R23: Hindi only. Auto-switching to English misfired on unclear Hindi in the first live tests. And no
             // multi-language block at all, not even a switched-off one (2 Dec 2026): with one, Bolna runs a voice
-            // pool that reads its voice socket only once (bolna-ai/bolna#1092), so after ElevenLabs drops an idle
-            // socket (the welcome comes from a saved clip, so the socket sits idle ~20 s) every reply is silent.
+            // pool that reads its voice socket only once (bolna-ai/bolna#1092), so once the voice provider drops an
+            // idle socket (the welcome comes from a saved clip, so the socket sits idle ~20 s) every reply is silent.
             // A single-language agent reconnects and keeps reading. Sent as null so an update clears the old one.
             multilingual_config: null,
           },

@@ -2,7 +2,6 @@
 
 // /app/admin/agents (Phase 8B): a founder talks to one of the four Bolna agents in the browser, playing the
 // dealer, with the Team test demo order (CALL_SCRIPT "Testing ladder" step 2). No phone call is placed.
-// The voice chips (R20) pick this deployment's Sarvam or ElevenLabs set; real calls keep the active one.
 // - A call starts ONLY from a tap on "बात शुरू कीजिए"; nothing here starts one on load or on a timer.
 // - The browser never sees BOLNA_API_KEY: it asks our Convex site for a 2-minute, single-use session
 //   (POST /bolna/web-call-session, admin-checked on the server, convex/bolnaHttp.ts), the pattern Bolna
@@ -13,9 +12,7 @@ import { useAuthToken } from "@convex-dev/auth/react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "@/components/mb/Buttons";
-import { Chip } from "@/components/mb/Chip";
 import { api } from "@/convex/_generated/api";
-import type { VoiceName } from "@/lib/bolna/voiceSets";
 import type { DictKey } from "@/lib/i18n/hi";
 import { useT } from "@/lib/i18n/useT";
 import { loadWebCallSdk, type BolnaWebCallCtor } from "./webCallSdk";
@@ -24,7 +21,6 @@ import { AdminNav } from "./AdminNav";
 type Agent = "quote" | "haggle" | "match" | "confirm";
 const AGENTS: readonly Agent[] = ["quote", "haggle", "match", "confirm"];
 const AGENT_KEY: Record<Agent, DictKey> = { quote: "agents.quote", haggle: "agents.haggle", match: "agents.match", confirm: "agents.confirm" };
-const VOICE_KEY: Record<VoiceName, DictKey> = { sarvam: "agents.voiceSarvam", elevenlabs: "agents.voiceElevenlabs" };
 
 type Call = InstanceType<BolnaWebCallCtor>;
 type State = "idle" | "connecting" | "ringing" | "active" | "ended";
@@ -60,8 +56,6 @@ function Panel() {
   const [state, setState] = useState<State>("idle");
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<DictKey | null>(null);
-  // R20: which voice set to talk to (default: the one real calls use now).
-  const [voice, setVoice] = useState<VoiceName | null>(null);
 
   // Load the SDK ahead of the tap, so start() runs inside the click (browsers block audio otherwise).
   useEffect(() => {
@@ -86,7 +80,6 @@ function Panel() {
 
   const site = convexSiteUrl();
   const busy = active !== null && state !== "ended" && state !== "idle";
-  const chosen: VoiceName | null = voice ?? status.voice;
 
   // The only place a web call starts: the founder's tap.
   const start = (agent: Agent) => {
@@ -100,7 +93,7 @@ function Panel() {
         const res = await fetch(`${site}/bolna/web-call-session`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify(chosen === null ? { agent } : { agent, voice: chosen }),
+          body: JSON.stringify({ agent }),
         });
         if (!res.ok) throw new Error(`session ${res.status}`);
         return await res.json();
@@ -139,19 +132,6 @@ function Panel() {
           {t("agents.keyMissing")}
         </p>
       )}
-      {status.voices.length > 1 ? (
-        <section aria-labelledby="agents-voice" className="flex flex-col gap-2">
-          <h2 id="agents-voice" className="text-label">
-            {t("agents.voice")}
-          </h2>
-          <div role="group" aria-labelledby="agents-voice" className="flex flex-wrap gap-2">
-            {status.voices.map((v) => (
-              <Chip key={v} label={t(VOICE_KEY[v])} selected={chosen === v} disabled={busy} onClick={() => setVoice(v)} />
-            ))}
-          </div>
-          {status.voice === null ? null : <p className="text-meta text-ink-2">{t("agents.voiceHint", { voice: t(VOICE_KEY[status.voice]) })}</p>}
-        </section>
-      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {AGENTS.map((agent) => {
           const configured = status.agents[agent] && status.apiKeySet;

@@ -7,13 +7,13 @@ import {
   agentProblems,
   buildAgentConfigs,
   CallScriptError,
-  ELEVENLABS_VOICE,
   fillPlaceholders,
   FOLLOWUP_EDGE,
   graphVariables,
   parseCallScript,
   PLACEHOLDER,
   ROUNDS,
+  SARVAM_VOICE,
   STOPPABLE_ROUNDS,
   transcriberKeywords,
   withVoice,
@@ -160,15 +160,14 @@ describe("the agents are built from docs/CALL_SCRIPT.md (R12)", () => {
     }
   });
 
-  test("R20: a calm male Sarvam voice by default; ElevenLabs is a swap", () => {
+  test("R20, R49: a calm male Sarvam voice, the only voice", () => {
     const synth = built.quote.agent_config.tasks[0].tools_config.synthesizer;
-    expect(synth).toMatchObject({ provider: "sarvam", provider_config: { voice_id: "ashutosh_hi_conversational", model: "bulbul:v4-flash", language: "hi" } });
-    const el = withVoice(built.quote, ELEVENLABS_VOICE).agent_config.tasks[0].tools_config;
-    expect(el.synthesizer.provider).toBe("elevenlabs");
-    expect(el.synthesizer.provider_config).not.toHaveProperty("language");
-    expect(el.multilingual_config).toBeNull();
-    // 2 Dec 2026: every voice setting is spelled out (ElevenLabs refuses a turn with null settings).
-    expect(el.synthesizer.provider_config).toMatchObject({ temperature: 0.5, similarity_boost: 0.75, speed: 1, style: 0 });
+    expect(synth).toMatchObject({ provider: "sarvam", provider_config: { voice_id: "ashutosh_hi_conversational", model: "bulbul:v4-flash", language: "hi", speed: 1 } });
+    for (const r of ROUNDS) expect(built[r].agent_config.tasks[0].tools_config.synthesizer.provider).toBe("sarvam");
+    // The sync swaps in the catalogue's exact display name (resolveVoice); nothing else about the agent changes.
+    const named = withVoice(built.quote, { ...SARVAM_VOICE, hi: { voice: "Ashutosh", voiceId: "ashutosh_hi_conversational" } }).agent_config.tasks[0].tools_config;
+    expect(named.synthesizer.provider_config).toMatchObject({ voice: "Ashutosh", voice_id: "ashutosh_hi_conversational" });
+    expect(named.multilingual_config).toBeNull();
     expect(built.quote.agent_config.tasks[0].tools_config.transcriber).toMatchObject({ provider: "sarvam", model: "saaras:v4", language: "hi" });
   });
 

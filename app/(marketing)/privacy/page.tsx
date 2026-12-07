@@ -12,7 +12,7 @@ import { getServerDict } from "@/lib/i18n/server";
 // publicly. Facts it states and where they come from: storage in Convex production, AWS EU (Ireland), R16;
 // Vercel functions in Mumbai (bom1, vercel.json); the Team test on the dev deployment, AWS US East (live trial
 // calls run on production); Sarvam, OpenAI (R19), Google (R26) and Bolna with the services its agents use
-// (bolna/agents: Plivo, Sarvam or ElevenLabs, OpenAI) as processors; recordings 30 days, call log 1 year (§6.11);
+// (bolna/agents: Plivo, Sarvam, OpenAI) as processors; recordings 30 days, call log 1 year (§6.11);
 // read-back audio is streamed, never stored (the ttsCache table has no writer); contractor order audio never
 // stored (B6); numbers are kept to call people back, and only their keyed hashes in limits and call counts. The
 // team's contact comes from NEXT_PUBLIC_CONTACT_EMAIL and NEXT_PUBLIC_WHATSAPP_NUMBER (else the founder's, R46), and Bolna's residency

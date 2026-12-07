@@ -6,7 +6,6 @@
 // Options:
 //   --target dev|demo|prod     which deployment the agents serve (their names end in [target]); default dev
 //   --site-url https://….convex.site   the deployment's site; default from CONVEX_SITE_URL or NEXT_PUBLIC_CONVEX_URL
-//   --voice sarvam|elevenlabs  R20: Sarvam ashutosh (default) or the ElevenLabs comparison voice; or BOLNA_VOICE
 //   --telephony plivo|exotel|vobiz|twilio   the agents' telephony provider; default plivo, or BOLNA_TELEPHONY
 //   --from-convex              read BOLNA_API_KEY and BOLNA_WEBHOOK_SECRET from the Convex env (npx convex env get)
 //   --dry-run                  build and check everything, send nothing
@@ -20,7 +19,6 @@ import { createBolnaClient, SCRIPT_ENDPOINTS, type BolnaClient } from "../lib/bo
 import {
   agentProblems,
   buildAgentConfigs,
-  ELEVENLABS_VOICE,
   fillPlaceholders,
   ROUNDS,
   SARVAM_VOICE,
@@ -72,8 +70,8 @@ const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
 /**
  * Checks the voice against Bolna's catalogue (GET /api/v1/voice-config/tts…) and takes its exact display
- * name. A Sarvam voice that isn't offered falls back to the closest male conversational voice of the same
- * language, said out loud; an ElevenLabs voice that isn't offered stops the sync.
+ * name. A voice that isn't offered falls back to the closest male conversational voice of the same
+ * language, said out loud.
  */
 export async function resolveVoice(client: BolnaClient, spec: VoiceSpec, log: (s: string) => void): Promise<VoiceSpec> {
   const out: VoiceSpec = JSON.parse(JSON.stringify(spec));
@@ -94,7 +92,6 @@ export async function resolveVoice(client: BolnaClient, spec: VoiceSpec, log: (s
       out[lang] = { voice: String(wanted.name), voiceId: spec[lang].voiceId };
       continue;
     }
-    if (spec.provider !== "sarvam") throw new Error(`voice ${spec[lang].voiceId} isn't in Bolna's ${spec.provider} catalogue (connect your own key, or set BOLNA_ELEVENLABS_VOICE_ID)`);
     const male = voices.filter((v) => v.gender === "male");
     const fallback = male.find((v) => String(v.voice_id).includes("conversational")) ?? male[0];
     if (fallback === undefined) throw new Error(`no male Sarvam ${spec.model} voice for "${lang}" in Bolna's catalogue`);
@@ -150,14 +147,14 @@ export async function syncAgents(client: BolnaClient, configs: Record<Round, Age
 }
 
 export async function main(argv: readonly string[], log: (s: string) => void = console.log, client?: BolnaClient): Promise<number> {
-  const args = parseArgs(argv, ["target", "site-url", "voice", "telephony"]);
+  const args = parseArgs(argv, ["target", "site-url", "telephony"]);
   const md = readCallScript();
   const changed = writeAgentFiles(md);
   log(changed.length === 0 ? "bolna/agents/*.json are up to date with docs/CALL_SCRIPT.md" : `wrote ${changed.join(", ")}`);
   if (args.flags.has("build-only")) return 0;
 
   const target = args.values.get("target") ?? "dev";
-  // "prod" and any "prod-…" set (e.g. prod-elevenlabs) belong to production: its secrets and its site.
+  // "prod" and any "prod-…" set belong to production: its secrets and its site.
   const prod = target === "prod" || target.startsWith("prod-");
   const fromConvex = args.flags.has("from-convex");
   const apiKey = readSetting("BOLNA_API_KEY", { fromConvex, prod });
@@ -179,25 +176,12 @@ export async function main(argv: readonly string[], log: (s: string) => void = c
     log("No Convex site URL: pass --site-url https://<deployment>.convex.site (or set CONVEX_SITE_URL). Nothing was sent.");
     return 1;
   }
-  const voiceName = args.values.get("voice") ?? process.env.BOLNA_VOICE ?? "sarvam";
-  if (voiceName !== "sarvam" && voiceName !== "elevenlabs") {
-    log(`--voice must be sarvam or elevenlabs, not "${voiceName}"`);
-    return 1;
-  }
   const telephony = (args.values.get("telephony") ?? process.env.BOLNA_TELEPHONY ?? "plivo") as NonNullable<BuildOptions["telephony"]>;
   if (!["plivo", "exotel", "vobiz", "twilio"].includes(telephony)) {
     log(`--telephony must be plivo, exotel, vobiz or twilio, not "${telephony}"`);
     return 1;
   }
-  let voice: VoiceSpec =
-    voiceName === "sarvam"
-      ? SARVAM_VOICE
-      : {
-          ...ELEVENLABS_VOICE,
-          model: process.env.BOLNA_ELEVENLABS_MODEL?.trim() || ELEVENLABS_VOICE.model,
-          hi: { ...ELEVENLABS_VOICE.hi, voiceId: process.env.BOLNA_ELEVENLABS_VOICE_ID?.trim() || ELEVENLABS_VOICE.hi.voiceId },
-          en: { ...ELEVENLABS_VOICE.en, voiceId: process.env.BOLNA_ELEVENLABS_VOICE_ID?.trim() || ELEVENLABS_VOICE.en.voiceId },
-        };
+  let voice: VoiceSpec = SARVAM_VOICE;
 
   const bolna = client ?? createBolnaClient({ apiKey, allow: SCRIPT_ENDPOINTS });
   const dryRun = args.flags.has("dry-run");

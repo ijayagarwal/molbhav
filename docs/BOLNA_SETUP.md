@@ -15,7 +15,7 @@ How the four phone agents get into Bolna, what the founders do in Bolna's dashbo
    secret now rides in the webhook URL as `?token=…`, which `pnpm bolna:sync` sets; `convex/bolnaHttp.ts` accepts
    the header or the token (constant time). `pnpm bolna:check` prints `token=<set>`, never the value. Headers
    pasted in the dashboard earlier are harmless; a sync replaces them.
-5. **Optional: your own provider keys.** Bolna bills its own Sarvam and ElevenLabs usage to the wallet. To use the team's credits instead, connect the key under **Settings → Integrations** ([providers](https://www.bolna.ai/docs/providers)): ElevenLabs asks for `ELEVENLABS` (your ElevenLabs API key), Sarvam can also be connected at [platform.bolna.ai/auth/sarvam](https://platform.bolna.ai/auth/sarvam). Usage on a connected key isn't billed by Bolna. Note: with a connected key, calls are routed through Bolna's US servers ([Indian servers](https://www.bolna.ai/docs/enterprise/indian-server-configuration)), which doesn't matter on the trial (it runs in the US anyway).
+5. **Optional: your own Sarvam key.** Bolna bills its own Sarvam usage to the wallet. To use the team's credits instead, connect the key under **Settings → Integrations** ([providers](https://www.bolna.ai/docs/providers)) or at [platform.bolna.ai/auth/sarvam](https://platform.bolna.ai/auth/sarvam). Usage on a connected key isn't billed by Bolna. Note: with a connected key, calls are routed through Bolna's US servers ([Indian servers](https://www.bolna.ai/docs/enterprise/indian-server-configuration)), which doesn't matter on the trial (it runs in the US anyway).
 6. **India data residency:** an **Enterprise** feature ([data residency](https://www.bolna.ai/docs/enterprise/data-residency); contact enterprise@bolna.ai). Not available on the trial. Indian-server routing also needs Plivo telephony, no connected provider keys and an Azure OpenAI or AWS Bedrock LLM. Until it is on, the privacy page must say call audio and transcripts are processed by Bolna in the US (R13). Revisit in Phase 10.
 7. **Check the telephony provider** of the trial's default number (any agent → **Call** tab). `bolna:sync` sets the agents' telephony to `plivo` unless told otherwise (`--telephony exotel|vobiz|twilio`). If the trial number is on another provider, Claude Code re-syncs with that flag.
 
@@ -40,14 +40,14 @@ How the four phone agents get into Bolna, what the founders do in Bolna's dashbo
 
 `HASH_SECRET` and `ADMIN_USER_IDS` already exist. Production stays untouched (`LIVE_CALLS_ENABLED`, `BOLNA_TRIAL`, `A2P_DECLARED`, `LIVE_STAGE` change there only with an explicit go-ahead, CLAUDE.md).
 
-**For the scripts on the laptop** (either way works): put `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` and optionally `CONVEX_SITE_URL` in `.env.local` (gitignored), or run the scripts with `--from-convex` so they read the key and secret with `npx convex env get` (nothing is printed). Without `CONVEX_SITE_URL`, the site URL is derived from `NEXT_PUBLIC_CONVEX_URL` (`.convex.cloud` → `.convex.site`). Script-only settings: `BOLNA_VOICE` (`sarvam` | `elevenlabs`), `BOLNA_TELEPHONY`, `BOLNA_ELEVENLABS_VOICE_ID`, `BOLNA_ELEVENLABS_MODEL`.
+**For the scripts on the laptop** (either way works): put `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` and optionally `CONVEX_SITE_URL` in `.env.local` (gitignored), or run the scripts with `--from-convex` so they read the key and secret with `npx convex env get` (nothing is printed). Without `CONVEX_SITE_URL`, the site URL is derived from `NEXT_PUBLIC_CONVEX_URL` (`.convex.cloud` → `.convex.site`). Script-only setting: `BOLNA_TELEPHONY`.
 
 **Vercel:** nothing. The Bolna key lives only in Convex.
 
 ## 3. The scripts
 
 - **`pnpm bolna:build`** (offline): writes `bolna/agents/{quote,haggle,match,confirm}.json` from `docs/CALL_SCRIPT.md` (`lib/bolna/agents.ts`). Welcomes, system prompts, cut-offs (`call_terminate`: 150, 90, 90, 90 s) and the shared settings (welcome delay 700 ms, interruption after 3 words, online check after 8 s with "जी, आप लाइन पे हैं?", silence hangup 20 s) are read from the doc, so **edit CALL_SCRIPT.md first, then run this**. A test fails if the committed JSON drifts from the doc, and the disclosure test reads these files too (every welcome's first sentence has "AI" and "रिकॉर्ड"; no gendered first-person verb in any fixed line). The files hold placeholders (`@@CONVEX_SITE_URL@@`, `@@BOLNA_WEBHOOK_SECRET@@`, `@@MOLBHAV_TARGET@@`), never a secret.
-- **`pnpm bolna:sync [--target dev] [--from-convex] [--voice sarvam|elevenlabs] [--telephony plivo] [--site-url https://….convex.site] [--dry-run] [--copy-webhook-secret]`**:
+- **`pnpm bolna:sync [--target dev] [--from-convex] [--telephony plivo] [--site-url https://….convex.site] [--dry-run] [--copy-webhook-secret]`**:
   1. rebuilds the JSON files;
   2. refuses to go on without `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET` and a `https://<deployment>.convex.site` URL;
   3. checks the voice against Bolna's catalogue and takes its exact display name (a Sarvam voice that isn't offered falls back, out loud, to the closest male conversational voice of the same language);
@@ -59,15 +59,10 @@ How the four phone agents get into Bolna, what the founders do in Bolna's dashbo
   `--dry-run` sends nothing. It never dials.
 - **`pnpm bolna:check [--target dev] [--from-convex]`** (read-only, GETs only): the key works; wallet and concurrency (`GET /user/me`); for each agent (by `BOLNA_*_AGENT_ID`, else by name): status, webhook URL, header **names** (never values), tools and their URLs, voice, transcriber, `call_terminate`, and a `PROBLEMS` line if anything that must stay off is on.
 
-### Voice sets and `pnpm bolna:voice` (18 Nov 2026)
-Each deployment can have two complete sets of the four agents, identical except for the voice (R20):
-`[dev]` (Sarvam Ashutosh) and `[dev-elevenlabs]` (ElevenLabs "Abhay – Smart BFSI Customer Care Agent",
-`E0XZpcnyzAqDnxXoA920`, `eleven_turbo_v2_5` since 2 Dec 2026, Hindi and English). The ids are in `bolna/voice-sets.json`.
-`pnpm bolna:voice elevenlabs|sarvam` switches by changing only the four `BOLNA_*_AGENT_ID` env vars: nothing is
-sent to Bolna, so the dashboard-only webhook header (set once on all eight agents) is never lost. `pnpm
-bolna:voice` alone shows the active set. To spend the founders' own ElevenLabs credits instead of the Bolna
-wallet, connect the ElevenLabs key under Bolna **Settings → Integrations**; disconnecting it (or switching to
-the Sarvam set) changes nothing in our code.
+### One set of agents per deployment (R49, 8 Dec 2026)
+Each deployment has one set of the four agents, all on the Sarvam voice: `[dev]` and `[prod]` (8 agents in the
+Bolna account). Their ids live only in each deployment's Convex env (`BOLNA_*_AGENT_ID`); `pnpm bolna:sync`
+finds an agent by its name and updates it in place, so the ids don't change.
 
 ## 4. What the agents are (and why)
 
@@ -76,7 +71,7 @@ the Sarvam set) changes nothing in our code.
 | Welcome, prompt | word for word from CALL_SCRIPT.md, plus a short shared footer (the call reference `{molbhav_call_id}`, the item keys `{item_keys}`, and how to fill `report_quote`) | C1, R1, hard rule 3 |
 | LLM | OpenAI `gpt-5.4-mini`, `reasoning_effort: none`, `temperature: 1` (required for GPT-5), `max_tokens: 250` | Bolna's recommended voice model; lowest latency |
 | Transcriber | Sarvam `saaras:v4`, `language: hi`, endpointing 500 ms, keyterms (trade words and the city's brands), a one-line context | CALL_SCRIPT "Transcriber"; pass the number test before changing |
-| Voice (R20) | Sarvam Bulbul v4 Flash `ashutosh_hi_conversational` ("Ashutosh (Conversational)"), English after an auto-switch `dev_en_conversational`; `--voice elevenlabs` swaps in "Raju - Natural Conversationalist" (`pzxut4zZz4GImZNlqQ3H`, Indian male) on `eleven_v4_turbo` | a calm male voice; ElevenLabs is the comparison on the same 5 test calls |
+| Voice (R20, R49) | Sarvam Bulbul v4 Flash `ashutosh_hi_conversational` ("Ashutosh (Conversational)"), the only voice | a calm male voice |
 | Languages | `multilingual_config`: Hindi first, English on request or auto-detect; the welcome is always the Hindi one | C7 |
 | Tools | `report_quote` only (custom function, POST, header secret) | C8; never `transfer_call` |
 | Retries | `auto_reschedule: false`, no `calling_guardrails`; every POST /call sends `retry_config: { enabled: false }` | R2: every retry is our own call through claimDial |
@@ -89,7 +84,7 @@ the Sarvam set) changes nothing in our code.
 
 Open each agent and check:
 - **Agent** tab: the welcome's first sentence says "AI" and "रिकॉर्ड"; the prompt is CALL_SCRIPT's; "Hangup using a prompt" is on.
-- **Languages** tab: Hindi (default) and English; voice Ashutosh (or Raju for the ElevenLabs comparison); transcriber Sarvam saaras:v4.
+- **Languages** tab: Hindi (default) and English; voice Ashutosh; transcriber Sarvam saaras:v4.
 - **Engine** tab: interruption after 3 words; user online detection after 8 s with "जी, आप लाइन पे हैं?"; hangup on user silence 20 s; total call timeout 150 s (Quote) or 90 s.
 - **Call** tab: telephony provider; **Auto Reschedule off**; **outbound call timing restrictions off** (our own call hours apply in `claimDial`).
 - **Tools** tab: exactly one custom function, `report_quote`, `POST https://<dev>.convex.site/bolna/report-quote`, header `x-molbhav-secret`. No Transfer Call, no calendar, no web search.
@@ -154,7 +149,6 @@ Once per deployment, after this code is deployed: `npx convex run dealerApps:imp
 | `{variable}` (canonical) and `{{variable}}` both work in prompts and welcomes | https://www.bolna.ai/docs/prompting/using-context |
 | Sarvam voice: Bulbul v4 Flash persona ids `<persona>_<lang>_<style>`, `voice` + `voice_id` + `model` + required `language`; the catalogue API | https://www.bolna.ai/docs/sarvam-voice, https://www.bolna.ai/docs/api-reference/voice/get_all, …/get_providers |
 | Sarvam transcriber `saaras:v4`, `language: "hi"`, `keywords` ≤ 50, `context` | https://www.bolna.ai/docs/sarvam-transcriber, https://www.bolna.ai/docs/customizations/hindi-voice-agent |
-| ElevenLabs: `eleven_v4_turbo` (74 languages incl. Hindi), example male Indian voice Raju; own key via Settings → Integrations | https://www.bolna.ai/docs/elevenlabs-voice, https://www.bolna.ai/docs/providers |
 | Multilingual config (hi + en, auto-switch) and per-language system messages | https://www.bolna.ai/docs/customizations/multilingual-config-reference, https://www.bolna.ai/docs/customizations/auto-switch-multilingual-messages |
 | Trial: 2 concurrent calls, verified numbers only | https://www.bolna.ai/docs/pricing/outbound-calling-concurrency |
 | Web Call SDK and the session mint | https://www.bolna.ai/docs/developer-resources/sdks/web-call, …/web-call-api, …/web-call-templates |
@@ -166,4 +160,4 @@ Once per deployment, after this code is deployed: `npx convex run dealerApps:imp
 - **The custom-function shape in the agent API is only partly documented** (the API schema shows the Transfer Call tool; the custom-function fields come from the tool docs and the `setup-tools` skill). `bolna:sync` reads the agent back and warns if `report_quote` didn't stick; then use the manual fallback for the tool. The same goes for `check_user_online_message`, which the docs show for the dashboard but not in the API schema.
 - **Bolna can't hang up a call in progress through the API**: "सब कॉल रोकिए" and an opt-out stop only calls Bolna still has queued; calls in progress end at their `call_terminate`.
 - **The LLM fills `report_quote`'s fields**: it is a provisional hint; extraction from the transcript decides the quote, and the Match agent's cite is decided in code from the figures it sends (anything unclear is `cite: false`).
-- **Number test**: run the 20-line number test (CALL_SCRIPT) on Sarvam first, then on the ElevenLabs voice, before trusting either with real dealers.
+- **Number test**: run the 20-line number test (CALL_SCRIPT) on the Sarvam voice before trusting it with real dealers.

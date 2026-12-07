@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 4 Dec 2026
+**Last updated:** 8 Dec 2026
 
 ---
 
@@ -102,13 +102,19 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 8 Dec 2026 (later): ElevenLabs removed (R49)
+- **Why:** the founders aren't using it ("remove all the things related to ElevenLabs"); Sarvam has been the only live voice since R45.
+- **Code:** the ElevenLabs voice, `pnpm bolna:sync --voice`, the voice-set switch (`bolna/voice-sets.json`, `pnpm bolna:voice`) and the Voice chips on /app/admin/agents are gone; the admin web call always talks to the deployment's own agent. /privacy no longer lists ElevenLabs. Docs updated (BOLNA_SETUP, ARCHITECTURE, CALL_SCRIPT).
+- **Bolna:** the eight `[dev-elevenlabs]` / `[prod-elevenlabs]` agents are deleted, after checking that dev and production both use the Sarvam `[dev]` / `[prod]` sets. The connected ElevenLabs key is removed from Bolna. The account now has 8 agents and no provider keys. The key is also out of `.env.local`.
+- **Checked:** 1,317 unit tests, typecheck and lint pass; the committed agent configs didn't change (the voice was already Sarvam), so no re-sync was needed.
+
 ### 8 Dec 2026: what the 4–6 Dec live calls got wrong, fixed (R48)
 - **Read:** all twelve production calls since 4 Dec (eleven Quote, one Confirm), turn by turn, against what the app stored (rates, flags, notes, outcomes).
 - **Found and fixed, by where it came from:**
   - *Speech-to-text:* it read our own keyword list back as the dealer's answer ("हमाली, कांटा, पक्का बिल, कच्चा बिल, अलग, मिलाके…"). The list is now only codes and company names.
   - *The agent:* ended a call as "abuse" on a garbled phrase; read the order over a dealer handing the phone to his manager and then ended on a bare "नहीं"; ignored "10% डिस्काउंट" and "उधार पे 10% ब्याज"; took "TMT" and "पक्की कंपनी" as brands; said "350" as "पैंतीस सौ"; re-asked units; skipped weighing or the best price; a follow-up call asked everything again; the Confirm call never said the rate it was confirming and took "हम्म" as yes. Each has a rule now, and the follow-up gate opens the Quote prompt.
   - *Code safety nets:* per-quintal/ton/bag charges are worked out for the order (a quote had stored "350 per quintal" as a flat 350 and still counted as comparable); an unpriced percentage flags the quote; a type word is never a brand; an answered call where nobody spoke gets a code-written note and "फ़ोन उठा, पर कोई नहीं बोला" (an LLM had invented a reason).
-- **Checked:** tests for every safety net; extraction eval 16/17 with three new cases from these calls; six new rehearsal dealers. After the fixes every new rehearsal dealer ends as it should, and the earlier ones still pass. Left: gpt-4.1-mini's occasional mid-call "सही है?" and a "सत्तावन" heard back as "पचहत्तर" (code flags it, so the quote can't win). Deployed to production (molbhav-f1wmvdhx6); all 16 agents synced and read back. Next live calls will show the follow-up routing and the new waits.
+- **Checked:** tests for every safety net; extraction eval 18/18 with four new cases from these calls; six new rehearsal dealers. After the fixes every new rehearsal dealer ends as it should, and the earlier ones still pass. Left: gpt-4.1-mini's occasional mid-call "सही है?" and a "सत्तावन" heard back as "पचहत्तर" (code flags it, so the quote can't win). Deployed to production (molbhav-f1wmvdhx6); all 16 agents synced and read back. Next live calls will show the follow-up routing and the new waits.
 
 ### 4 Dec 2026 (morning, later): the agent matches the dealer's pace (R47)
 - **The founders' ask:** "if the dealer is saying 'speak fast', then we need to make our agent speak fast". Bolna fixes the voice's own speed per agent (Sarvam's pace), and neither a graph node nor a custom voice server can change it mid-call, so the agent changes how much it says: on "जल्दी बोलो", "फटाफट", "टाइम नहीं है", two-word answers or cutting in it says "जी, बिल्कुल।" and then asks only short questions ("भाड़ा कितना?", "कब तक पहुँचेगा?") with no acknowledgments, and reads back in one part; on "धीरे बोलो" or "समझ नहीं आया" it uses simpler words, one thing per turn.
@@ -520,8 +526,8 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 | ~~Admin emails~~ (R26) | Production's only admin: gangescompany@gmail.com (`ADMIN_EMAILS`, 20 Nov 2026) | Sign in with it on /app; Settings → "Open the admin panel" |
 | Later: phone-number login | So logging out doesn't lose the account | An SMS OTP provider (needs DLT registration in India) or WhatsApp OTP; founders choose and sign up |
 | Later: a lawyer's read of /privacy and the consent text | Before the landing link is shared publicly (Phase 1C, DPDP) | Claude drafts both; the lawyer reviews |
-| ~~ElevenLabs key (R20)~~ | Received 2 Dec 2026 (the startup-grant key, connected in Bolna; also in `.env.local`). The silent replies were our config, fixed the same day (R37) | Done. Rotate it later (it was pasted in chat) and paste the new one in Bolna → Settings → Integrations |
-| ~~ElevenLabs on Bolna: choose a way (R45)~~ | Bolna's Indian servers send our ElevenLabs key to ElevenLabs' India-residency service, which rejects it | Decided 4 Dec 2026: (c), Sarvam stays the voice |
+| ~~ElevenLabs key (R20)~~ | Removed 8 Dec 2026 (R49): disconnected from Bolna and deleted from `.env.local` | Optional: it was pasted in chat once, so revoke it in the ElevenLabs dashboard (API keys) if it's still active |
+| ~~ElevenLabs on Bolna: choose a way (R45)~~ | Bolna's Indian servers send our ElevenLabs key to ElevenLabs' India-residency service, which rejects it | Decided 4 Dec 2026: (c), Sarvam stays the voice; ElevenLabs removed 8 Dec 2026 (R49) |
 | **One live test call (R44 + R42)** | The new short opening and first reply, and "सब कॉल रोकिए" on an answered call, are not yet heard on a real call | Start a live order, answer as the dealer: let the agent finish the opening, ask "क्या चाहिए?", then tap "सब कॉल रोकिए" mid-call; tell Claude what you heard |
 | ~~Dealer consent wording (R38, legal)~~ (approved 4 Dec 2026; live on /dealer and /privacy) | The /dealer sign-up checkbox (what a dealer agrees to before AI calls) says the team may contact him and make recorded AI calls. Since R38 the contractor also sees the dealer's number after a call, which the dealer never agreed to (DPDP: a new use of his number needs his consent) | Approve a line such as "…and contractors whose orders I'm called about may see my number and call me." (hi: "…और जिन contractors के ऑर्डर के लिए मुझे कॉल आएगी, वे मेरा नंबर देखकर मुझे कॉल कर सकते हैं।"); Claude then updates /dealer and /privacy |
 | ~~Decide: does abuse count as an opt-out?~~ | Decided 2 Dec 2026 (R37): abuse alone is a decline and the recording stays; a clear "don't call again" is still an opt-out | Done |

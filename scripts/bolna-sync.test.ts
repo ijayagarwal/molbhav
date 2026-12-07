@@ -117,7 +117,7 @@ describe("bolna:sync", () => {
     vi.stubEnv("BOLNA_WEBHOOK_SECRET", SECRET);
     vi.stubEnv("CONVEX_SITE_URL", SITE);
     const fake = fakeBolna();
-    expect(await syncMain(["--dry-run", "--voice", "elevenlabs"], () => {}, fake.client)).toBe(0);
+    expect(await syncMain(["--dry-run"], () => {}, fake.client)).toBe(0);
     expect(fake.fetchImpl).not.toHaveBeenCalled();
   });
 

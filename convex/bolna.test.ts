@@ -6,7 +6,6 @@ import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import VOICE_SETS from "../bolna/voice-sets.json";
 import type { MakeCallBody } from "../lib/bolna/api";
 import type { OrderItem } from "../lib/domain";
 import { api, internal } from "./_generated/api";
@@ -742,17 +741,17 @@ describe("POST /bolna/web-call-session", () => {
     expect(bolna.posts).toHaveLength(0); // no phone call
   });
 
-  test("R20: the other voice's agent of the same deployment, by name; anything else is refused", async () => {
+  test("R49: one voice; the web call always talks to the deployment's own agent, and the status names no voice", async () => {
     const { t, userId } = await setup(["A"]);
-    setEnv({ ADMIN_USER_IDS: userId, BOLNA_QUOTE_AGENT_ID: VOICE_SETS.dev.sarvam.quote });
+    setEnv({ ADMIN_USER_IDS: userId });
     const ask = (body: unknown) =>
       t.withIdentity({ subject: `${userId}|s` }).fetch("/bolna/web-call-session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    expect((await ask({ agent: "quote", voice: "polly" })).status).toBe(400);
     bolna.fetch.mockImplementationOnce(async () => Response.json({ run_id: "r2" }));
-    expect((await ask({ agent: "haggle", voice: "elevenlabs" })).status).toBe(200);
-    expect(JSON.parse(String(bolna.fetch.mock.calls[0][1]?.body)).agent_id).toBe(VOICE_SETS.dev.elevenlabs.haggle);
+    expect((await ask({ agent: "haggle", voice: "other" })).status).toBe(200);
+    expect(JSON.parse(String(bolna.fetch.mock.calls[0][1]?.body)).agent_id).toBe(AGENTS.haggle);
     const status = await t.withIdentity({ subject: `${userId}|s` }).query(api.admin.agentsStatus, {});
-    expect(status).toMatchObject({ voice: "sarvam", voices: ["sarvam", "elevenlabs"] });
+    expect(status).not.toHaveProperty("voice");
+    expect(status).not.toHaveProperty("voices");
     expect(bolna.posts).toHaveLength(0);
   });
 });
