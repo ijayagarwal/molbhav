@@ -57,6 +57,9 @@ export type Flag =
   | "out_of_band"
   // R52: a rate more than 20% below the other dealers' rates in the same order; not cited, wins only after a check.
   | "below_market"
+  // R57: a rate no market has (a cement bag under ₹100, steel over ₹300 a kg): almost always a word the live
+  // transcriber dropped ("चार सौ पच्चीस" heard as "25"). Not cited; wins only after a check.
+  | "implausible_rate"
   | "stock_unknown"
   | "lump_sum_mismatch"
   // R48: a price change he said only as a percentage, never as a rupee figure (a surcharge or credit interest

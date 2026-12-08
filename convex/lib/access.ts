@@ -101,7 +101,7 @@ export async function isAdmin(ctx: Ctx, userId: Id<"users"> | null): Promise<boo
 export function accessOf(user: Doc<"users">): Access {
   if (isAdminUser(user)) return "approved";
   if (user.access !== undefined) return user.access;
-  // R56 (the founders, 9 Dec 2026: "let everyone sign in and run sample orders"): a Google sign-in is approved at
+  // R56 (the founders, 8 Dec 2026: "let everyone sign in and run sample orders"): a Google sign-in is approved at
   // once. Real calls still need a founder's "Allow real calls" (verified, 3 orders a day by default). An old
   // anonymous session (before R26) still has to sign in with Google first.
   return user.isAnonymous === true || user.email === undefined ? "pending" : "approved";

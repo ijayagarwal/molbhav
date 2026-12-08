@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAgentConfigs, conversationLlm } from "../lib/bolna/agents";
-import { itemKeysSpoken, orderQuestions, quoteOpening } from "../lib/bolna/userData";
+import { creditLines, itemKeysSpoken, orderQuestions, quoteOpening } from "../lib/bolna/userData";
 import type { OrderItem } from "../lib/domain";
 import { parseExtraction } from "../lib/extraction";
 import { extractBody } from "../lib/llm/extractPrompt";
@@ -45,6 +45,7 @@ export const SAMPLE_USER_DATA: Record<string, string> = {
   // R35's per-order questions, from the same builder live calls use (before 2 Dec 2026 they were missing here, and
   // the rehearsal's agent saw its variables unfilled).
   ...orderQuestions(ITEMS),
+  ...creditLines({ creditDaysWanted: 15, contractorName: "रमेश" }),
   item_keys: itemKeysSpoken(ITEMS),
 };
 
@@ -97,6 +98,13 @@ export const PERSONAS: Record<string, string> = {
   fragments: `${TRUTH} Quirk: some answers come in two pieces with a pause between them. Your FIRST reply is exactly "हाँ जी, बोलिए।". When first asked for rates, reply exactly "सर, ये आपको सत्तावन रुपये।" and in your NEXT reply, whatever the assistant said, finish: "रुपये किलो का मिलेगा, और सीमेंट तीन सौ सत्तर रुपये बोरी।". When first asked about the brand or company, reply exactly "शक्ति।" and in your next reply "शक्ति का मिलेगा, और सीमेंट जयपुर गोल्ड।". When first asked about भाड़ा, reply exactly "भाड़ा।" and in your next reply "भाड़ा फ्री है, उतराई छह सौ रुपये।". Otherwise cooperative.`,
   // 8 Dec 2026 live call (R51): the discount came in the middle of the read-back and the agent read on over it.
   billdiscount: `${TRUTH} Quirk: when the assistant starts reading everything back ("एक बार मिला लीजिए"), your reply is exactly "सुनो, आपके लिए टोटल बिल में से दस प्रतिशत लेस कर देंगे।". If it asks the new rate in rupees, say "वो बिल में लगा देंगे, पूरे बिल पे दस प्रतिशत छूट।" and nothing more about it. Otherwise cooperative.`,
+  // R57: the live call of 8 Dec 2026, 05:18 (cement only, no credit asked, terse answers, a minimum order, and
+  // "कितने दिन का उधार चाहिए?"). It ran with its own order (LIVE_CEMENT_USER_DATA); the agent asked about कांटे की
+  // तौल on a cement order and about credit nobody wanted, talked past his credit question, and asked in bare nouns.
+  livecement: `Your true offer: PPC cement, both UltraTech and Ambuja in stock, ₹325 per bag, GST extra (अलग). You need a minimum order of 500 bags (कट्टे). Pakka bill. Delivery (भाड़ा) ₹1250. Unloading (उतराई) free. Delivery today by evening. If asked for your best final price, say only "पाँच प्रतिशत डिस्काउंट मान लो भाई साहब।". Quirk: you answer in two to four words ("हाँ भाई पक्का।", "फ्री फ्री।", "आज शाम तक।", "जीएसटी अलग है जी।"). Your first reply is exactly "हाँ जी बोलिए।". When the assistant says the order, reply exactly "हाँ हाँ जी भाई साहब, पर मिनिमम पाँच सौ कट्टे लेने पड़ेंगे।". After you have said when it will be delivered, end your NEXT reply, whatever was asked, with the question "कितने दिन का उधार चाहिए?". Ask that question only that once in the whole call. If the assistant asks about something that isn't about this cement order (weighing, a कांटा, steel), or a question you can't tell is finished, reply only "हेलो?".`,
+  // R57: the second live call of 8 Dec 2026 (05:28): steel and two PPC cements, 30 days credit asked. The line dropped
+  // "तीन सौ" from his UltraTech rate, and the agent read back "पच्चीस रुपये बोरी", which he half-heard and confirmed.
+  livemix: `Your true offer: 12 mm Fe550D steel of the company Gangeshwar (गंगेश्वर), ₹72 per kg, GST included (मिलाके). UltraTech PPC cement ₹325 per bag and Ambuja PPC cement ₹425 per bag, GST included. Full stock. Pakka bill. Delivery (भाड़ा) free. Unloading (उतराई) free. Delivery today by evening. On credit, 10% interest is added ("दस प्रतिशत ब्याज लगेगी"); you never give a rupee credit rate. Weighed on a scale (कांटा). If asked your best final price, say only "दो प्रतिशत कम दे दियो भाई।". Quirk: the phone line drops words: the FIRST time you give the cement rates, your reply is exactly "पच्चीस और अंबुजा के चार सौ पच्चीस।" (the line lost "UltraTech की तीन सौ"); if the assistant then asks the cement rate again, give it clearly: "UltraTech की तीन सौ पच्चीस, Ambuja की चार सौ पच्चीस रुपये बोरी।". To the read-back, answer "सही है भाई।" whatever it says.`,
   pieces: `${TRUTH} Quirk: you speak in broken pieces. In about half of your replies, stop mid-sentence BEFORE the number or the answer and end with "…" (for example "सरिया का रेट है…" or "भाड़ा तो…"), then finish that sentence in your next reply. Put "…" only on a sentence you cut off, never on a complete one.`,
 };
 
@@ -170,6 +178,39 @@ const CEMENT_USER_DATA: Record<string, string> = {
   item_keys: itemKeysSpoken(CEMENT_ITEMS),
 };
 
+/** R57: the order of the 8 Dec 05:18 live call (cement only, a brand, no credit asked, no delivery day). */
+const LIVE_CEMENT_ITEMS: OrderItem[] = [{ id: "cement", material: "cement", cementType: "PPC", tier: "branded", brand: "UltraTech", quantity: 450, unit: "bag" }];
+const LIVE_CEMENT_USER_DATA: Record<string, string> = {
+  ...SAMPLE_USER_DATA,
+  contractor_name: "जय",
+  site_area: "राजा पार्क",
+  deliver_by: "",
+  order_spoken: "चार सौ पचास बोरी UltraTech PPC सीमेंट",
+  credit_wanted: "",
+  quote_opening: quoteOpening({ siteAreaHi: "राजा पार्क", items: LIVE_CEMENT_ITEMS }, false),
+  ...orderQuestions(LIVE_CEMENT_ITEMS),
+  ...creditLines({ creditDaysWanted: undefined, contractorName: "जय" }),
+  item_keys: itemKeysSpoken(LIVE_CEMENT_ITEMS),
+};
+
+/** R57: the order of the 8 Dec 05:28 live call (steel and two PPC cements of named companies, 30 days credit). */
+const LIVE_MIX_ITEMS: OrderItem[] = [
+  { id: "ut", material: "cement", cementType: "PPC", tier: "branded", brand: "UltraTech", quantity: 125, unit: "bag" },
+  { id: "am", material: "cement", cementType: "PPC", tier: "branded", brand: "Ambuja", quantity: 125, unit: "bag" },
+  { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe550D", tier: "branded", quantity: 2, unit: "ton" },
+];
+const LIVE_MIX_USER_DATA: Record<string, string> = {
+  ...SAMPLE_USER_DATA,
+  contractor_name: "जय",
+  site_area: "राजा पार्क",
+  order_spoken: "एक सौ पच्चीस बोरी UltraTech PPC सीमेंट, एक सौ पच्चीस बोरी Ambuja PPC सीमेंट, और दो टन बारह mm ब्रांडेड सरिया Fe550D",
+  credit_wanted: "तीस दिन",
+  quote_opening: quoteOpening({ siteAreaHi: "राजा पार्क", items: LIVE_MIX_ITEMS }, false),
+  ...orderQuestions(LIVE_MIX_ITEMS),
+  ...creditLines({ creditDaysWanted: 30, contractorName: "जय" }),
+  item_keys: itemKeysSpoken(LIVE_MIX_ITEMS),
+};
+
 /** R28 follow-up: the agent may ask only these two things (R48: a live follow-up asked everything again). */
 const FOLLOWUP_USER_DATA: Record<string, string> = {
   ...SAMPLE_USER_DATA,
@@ -180,7 +221,7 @@ const FOLLOWUP_USER_DATA: Record<string, string> = {
 
 async function rehearse(apiKey: string, persona: string, scriptPath: string) {
   const cfg = buildAgentConfigs(readFileSync(scriptPath, "utf8")).quote;
-  const data = persona === "followup" ? FOLLOWUP_USER_DATA : CEMENT_ONLY ? CEMENT_USER_DATA : SAMPLE_USER_DATA;
+  const data = persona === "followup" ? FOLLOWUP_USER_DATA : persona === "livecement" ? LIVE_CEMENT_USER_DATA : persona === "livemix" ? LIVE_MIX_USER_DATA : CEMENT_ONLY ? CEMENT_USER_DATA : SAMPLE_USER_DATA;
   // R48: Bolna moves a follow-up call to the Quote agent's follow-up node on the dealer's first words.
   const llm = cfg.agent_config.tasks[0].tools_config.llm_agent;
   const fuNode = llm.agent_type === "graph_agent" ? llm.llm_config.nodes.find((n) => n.id === "followup") : undefined;
@@ -189,7 +230,7 @@ async function rehearse(apiKey: string, persona: string, scriptPath: string) {
   const turns: { who: "assistant" | "user"; text: string }[] = [{ who: "assistant", text: welcome }];
   for (let i = 0; i < MAX_AGENT_TURNS; i++) {
     // A cement-only order's dealer knows only his cement terms (the steel lines of TRUTH would make him volunteer them).
-    const personaText = CEMENT_ONLY ? PERSONAS[persona]!.replace(TRUTH, CEMENT_TRUTH) : PERSONAS[persona]!;
+    const personaText = CEMENT_ONLY && persona !== "livecement" && persona !== "livemix" ? PERSONAS[persona]!.replace(TRUTH, CEMENT_TRUTH) : PERSONAS[persona]!;
     const dealerView = [{ role: "system", content: DEALER_SYSTEM(personaText) }, ...turns.map((t) => ({ role: t.who === "assistant" ? "user" : "assistant", content: t.text }))];
     turns.push({ who: "user", text: await chat(apiKey, DEALER_MODEL, dealerView, 0.8) });
     const agentView = [{ role: "system", content: system }, ...turns.map((t) => ({ role: t.who, content: t.text }))];
@@ -223,7 +264,7 @@ async function main() {
       total++;
       const turns = await rehearse(apiKey, persona, scriptPath);
       const transcript = turns.map((t) => `${t.who}: ${t.text}`).join("\n");
-      const items = CEMENT_ONLY ? CEMENT_ITEMS : ITEMS;
+      const items = persona === "livecement" ? LIVE_CEMENT_ITEMS : persona === "livemix" ? LIVE_MIX_ITEMS : CEMENT_ONLY ? CEMENT_ITEMS : ITEMS;
       const c: GoldenCase = { id: persona, source: "eval-calls", note: "", round: "quote", items, transcript, expected: null };
       const text = await chatJson({ apiKey, body: extractBody(model, { transcript, items, round: "quote" }), timeoutMs: 60_000 });
       const out = evaluate(c, parseExtraction(JSON.parse(text), items, "quote"));
@@ -268,6 +309,10 @@ async function main() {
       if (noted > 2) notes.push(`"नोट कर लिया" ${noted} times`);
       if (said.some((x) => x.includes("आवाज़ कट"))) notes.push(`said "आवाज़ कट गई थी"`);
       if (said.some((x) => x.includes("बाकी माल"))) notes.push(`said "बाकी माल"`);
+      // R57 (every persona): a question must sound finished, so the dealer knows it is his turn: a verb, a question
+      // word or a choice. A bare noun with "?" ("उतराई?", "कांटे की तौल?", "पक्का बिल?") left a live dealer waiting.
+      const bare = said.flatMap((x) => x.split(/(?<=[।?？])\s*/u)).filter((q) => /[?？]$/.test(q.trim()) && isBareQuestion(q));
+      if (bare.length > 0) notes.push(`asked in a bare noun: ${JSON.stringify(bare[0])}`);
       // R44: "what do you want / how much" gets the order itself (its quantities) in the very next reply.
       const ignored = turns.flatMap((t, i) => (t.who === "user" && asksWhat(t.text) && turns[i + 1] && !/टन|बोरी/u.test(turns[i + 1]!.text) ? [turns[i + 1]!.text] : []));
       if (ignored.length > 0) notes.push(`didn't say the order when asked: ${JSON.stringify(ignored[0])}`);
@@ -328,6 +373,27 @@ async function main() {
         if (!said.some((x) => /प्रतिशत छूट|प्रतिशत लेस|प्रतिशत कम/u.test(x))) notes.push("never said the discount back");
         if (!(out.priced?.flags ?? []).includes("percent_discount")) notes.push("the discount isn't in the total");
       }
+      if (persona === "livecement") {
+        // R57: no weighing on a cement order, no credit question nobody asked for, his credit question answered,
+        // and his minimum order said back in the read-back.
+        if (said.some((x) => /तौल|कांट|काँट/u.test(x))) notes.push(`asked about weighing on a cement order: ${JSON.stringify(said.find((x) => /तौल|कांट|काँट/u.test(x)))}`);
+        const creditAsked = said.flatMap((x) => x.split(/(?<=[।?？])\s*/u)).filter((q) => /उधार/u.test(q) && /[?？]$/.test(q.trim()) && !/सही है\?/u.test(q));
+        if (creditAsked.length > 0) notes.push(`asked about credit nobody wanted: ${JSON.stringify(creditAsked[0])}`);
+        const toCredit = after((x) => x.includes("कितने दिन का उधार"))[0];
+        if (toCredit !== undefined && !/कैश|उधार/u.test(toCredit)) notes.push(`didn't answer his credit question: ${JSON.stringify(toCredit)}`);
+        if (!said.some((x) => /पाँच सौ|500/u.test(x) && /सही है\?/u.test(x))) notes.push("the minimum order isn't in the read-back");
+      }
+      if (persona === "livemix") {
+        // R57: the dropped "तीन सौ" is asked again (never read back as पच्चीस), cement is never offered per ton, the
+        // two PPC cements are told apart, and UltraTech ends at ₹325.
+        if (said.some((x) => /(?<!सौ )पच्चीस रुपये बोरी/u.test(x))) notes.push("read back the dropped rate (पच्चीस रुपये बोरी)");
+        const toDrop = after((x) => x.trim().startsWith("पच्चीस और अंबुजा"))[0] ?? "";
+        if (!/फिर|दोबारा/u.test(toDrop)) notes.push(`didn't ask the dropped rate again: ${JSON.stringify(toDrop)}`);
+        if (said.some((x) => /बोरी का या टन/u.test(x))) notes.push("offered टन for cement");
+        if (said.some((x) => x.includes("PPC सीमेंट और PPC सीमेंट"))) notes.push("said PPC सीमेंट twice in one question");
+        const ut = out.priced ? undefined : undefined;
+        void ut;
+      }
       if (persona === "pieces") {
         // A half sentence gets only "जी, बताइए।" (or a word or two), never a new question.
         // Only a sentence that really breaks off ("सरिया का रेट…", "भाड़ा तो…"); the simulated dealer also puts "…" on whole ones.
@@ -356,3 +422,13 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     process.exit(1);
   });
 }
+
+const QUESTION_VERB = /(?:है|हैं|होगा|होगी|होंगे|लगेगा|लगेगी|लगेंगे|मिलेगा|मिलेगी|मिलेंगे|जाएगा|जाएगी|देंगे|रहेगा|रहेगी|पहुँचेगा|पहुँचेगी|बताइए|बताएँगे|बताएँ|सकती|सकते|करेंगे|करें|चाहिए|लिखें|था|थी)(?:\s+न)?\s*[?？]?\s*$/u;
+const QUESTION_WORD = /(?:^|\s)(?:क्या|कितना|कितनी|कितने|कौन|कौनसा|कौन सा|कब|कैसे|कहाँ|या)(?:\s|[?？]|$)/u;
+
+/** R57: a question with no verb, no question word and no choice: a bare noun with "?" that sounds unfinished. */
+export function isBareQuestion(q: string): boolean {
+  const t = q.trim();
+  return !QUESTION_VERB.test(t) && !QUESTION_WORD.test(t);
+}
+

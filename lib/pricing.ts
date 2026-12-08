@@ -128,6 +128,7 @@ const NOT_COMPARABLE: ReadonlySet<Flag> = new Set<Flag>([
   "lump_sum_mismatch",
   "out_of_band", // retired (R52); a quote stored with it before then still can't win
   "below_market", // R52: more than 20% below the other dealers' rates; wins only after a check
+  "implausible_rate", // R57: a rate no market has (a misheard number); wins only after a check
   "unpriced_surcharge", // R48: the real price is higher than any total we can compute
 ]);
 
@@ -295,6 +296,7 @@ export function priceQuote(facts: QuoteFacts, ctx: PricingContext, carried: read
     gst += m.gst;
     const cash = lineMath(item, line, false);
     cashSubtotalAndGst += cash.subtotal + cash.gst;
+    if (m.perUnitPaise !== null && !plausibleRate(item.material, m.perUnitPaise)) flags.add("implausible_rate");
   }
 
   const delivery = facts.deliveryCharge === undefined ? 0 : toPaise(facts.deliveryCharge);
@@ -370,6 +372,16 @@ export function sameLineRate(a: Pick<QuoteLine, "rate" | "rateUnit">, b: Pick<Qu
   return Math.abs(perBase(a) - perBase(b)) < 0.5;
 }
 
+/**
+ * R57, the mishearing guard: whether a per-unit rate before GST (paise per bag for cement, per kg for steel) is a
+ * rate any market has. Live calls heard "₹72 किलो" as "700 रुपये किलो" and "चार सौ पच्चीस" as "25"; a read-back
+ * the dealer half-listened to "confirmed" them. Generous on purpose (PRICING.plausiblePaise); not a band (R52).
+ */
+export function plausibleRate(material: Material, perUnitPaise: number): boolean {
+  const lim = material === "cement" ? PRICING.plausiblePaise.cementBag : PRICING.plausiblePaise.steelKg;
+  return perUnitPaise >= lim.min && perUnitPaise <= lim.max;
+}
+
 /** Whether a quote with these flags may win (§9): none of the exclusion flags. */
 export function comparableFlags(flags: readonly Flag[]): boolean {
   return !flags.some((f) => NOT_COMPARABLE.has(f));
@@ -396,7 +408,7 @@ function finish(landed: Landed, flags: Flag[], facts: QuoteFacts, totalSource: P
 const FLAG_ORDER: readonly Flag[] = [
   "gst_unclear", "delivery_unknown", "unloading_unknown", "missing_item", "partial_stock", "stock_unknown",
   "low_confidence", "tier_mismatch", "no_bill", "weight_unknown", "brand_unknown", "unit_mismatch",
-  "not_read_back", "rate_not_in_transcript", "out_of_band", "below_market", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount", "percent_discount",
+  "not_read_back", "rate_not_in_transcript", "out_of_band", "below_market", "implausible_rate", "lump_sum_mismatch", "outlier", "unpriced_surcharge", "unpriced_discount", "percent_discount",
 ];
 export function sortFlags(flags: Flag[]): Flag[] {
   return [...new Set(flags)].sort((a, b) => FLAG_ORDER.indexOf(a) - FLAG_ORDER.indexOf(b));
@@ -446,8 +458,11 @@ const farBelow = (value: number, reference: number) => value * 10000 < reference
  * his own all-in figure is set against the other dealers' comparable totals the same way. "unknown" when no other
  * dealer has a rate to compare with: such a quote can still win, but is never cited.
  * `reference` is the market now (each dealer's latest quote); `quotes` are the quotes to judge.
+ * R57 `kinds` (order item id → what it is, e.g. "cement:PPC"): an item more than 20% below another item of the same
+ * kind in the SAME quote ("UltraTech PPC 25, Ambuja PPC 425", a dropped "चार सौ") is "below" too. Siblings only ever
+ * make a quote "below"; they never make an unknown market known, so one dealer alone is still never cited.
  */
-export function marketVerdicts(quotes: readonly MarketQuote[], reference: readonly MarketQuote[]): Map<string, MarketVerdict> {
+export function marketVerdicts(quotes: readonly MarketQuote[], reference: readonly MarketQuote[], kinds?: Readonly<Record<string, string>>): Map<string, MarketVerdict> {
   const out = new Map<string, MarketVerdict>();
   for (const q of quotes) {
     const others = reference.filter((r) => r.dealerId !== q.dealerId && r.heard);
@@ -458,6 +473,16 @@ export function marketVerdicts(quotes: readonly MarketQuote[], reference: readon
     }
     const items = Object.keys(q.rates);
     let verdict: MarketVerdict = items.length === 0 ? "unknown" : "ok";
+    const siblingBelow = (id: string) => {
+      const kind = kinds?.[id];
+      if (kind === undefined) return false;
+      const siblings = items.filter((o) => o !== id && kinds?.[o] === kind).map((o) => q.rates[o]);
+      return siblings.length > 0 && farBelow(q.rates[id], lowerMedian(siblings));
+    };
+    if (items.some(siblingBelow)) {
+      out.set(q.quoteId, "below");
+      continue;
+    }
     for (const id of items) {
       const theirs = others.filter((r) => !r.stated && r.rates[id] !== undefined).map((r) => r.rates[id]);
       if (theirs.length === 0) {

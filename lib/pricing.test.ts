@@ -538,3 +538,35 @@ describe("the market from this order's own quotes (R52)", () => {
     expect(marketVerdicts([mq("s", "1", fair)], others).get("s")).toBe("ok");
   });
 });
+
+describe("the mishearing guard and same-kind items (R57)", () => {
+  test("a rate no market has is flagged, can't win plainly and is never cited (8 Dec live call: ₹72 heard as 700, ₹425 as 25)", () => {
+    for (const lines of [[steel(700, "kg", "extra"), cement(370, "extra")], [steel(57, "kg", "extra"), cement(25, "extra")], [steel(57, "kg", "extra"), cement(2000, "extra")], [steel(9, "kg", "extra"), cement(370, "extra")]]) {
+      const q = priceQuote(facts({ ...A, lines }), CTX);
+      expect(q.flags).toContain("implausible_rate");
+      expect(q).toMatchObject({ comparable: false, citable: false });
+    }
+  });
+
+  test("real rates pass, in any unit and GST mode: ₹72/kg, ₹67,000/ton incl., ₹425/bag incl., ₹120/bag", () => {
+    for (const lines of [[steel(72, "kg", "extra"), cement(425, "included")], [steel(67000, "ton", "included"), cement(120, "extra")]]) {
+      expect(priceQuote(facts({ ...A, lines }), CTX).flags).not.toContain("implausible_rate");
+    }
+  });
+
+  test("two PPC cements of one dealer, one far below the other (a dropped चार सौ): below, even with no other dealer", () => {
+    const items: OrderItem[] = [
+      { id: "ut", material: "cement", cementType: "PPC", tier: "branded", brand: "UltraTech", quantity: 125, unit: "bag" },
+      { id: "am", material: "cement", cementType: "PPC", tier: "branded", brand: "Ambuja", quantity: 125, unit: "bag" },
+    ];
+    const q = (ut: number, am: number): MarketQuote => ({
+      quoteId: "q", dealerId: "1", stated: false, total: 0, comparable: true, heard: true,
+      rates: marketRates(items, [{ ...cement(ut, "extra"), orderItemId: "ut" }, { ...cement(am, "extra"), orderItemId: "am" }], false),
+    });
+    const kinds = { ut: "cement:PPC", am: "cement:PPC" };
+    expect(marketVerdicts([q(25, 425)], [q(25, 425)], kinds).get("q")).toBe("below");
+    // Brands a little apart are fine, and siblings never make a lone dealer citable.
+    expect(marketVerdicts([q(425, 410)], [q(425, 410)], kinds).get("q")).toBe("unknown");
+  });
+});
+

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { citedTermsSpoken } from "../../convex/sim/script";
 import type { OrderItem } from "../domain";
 import type { QuoteFacts } from "../pricing";
-import { buildUserData, finalSummarySpoken, itemKeysSpoken, linesSpoken, orderQuestions, phoneSpoken, termsSpoken, USER_DATA_KEYS, UserDataError, type UserDataInput } from "./userData";
+import { buildUserData, creditLines, finalSummarySpoken, itemKeysSpoken, linesSpoken, orderQuestions, phoneSpoken, termsSpoken, USER_DATA_KEYS, UserDataError, type UserDataInput } from "./userData";
 
 const ITEMS: OrderItem[] = [
   { id: "steel", material: "tmt_steel", diameterMm: 12, grade: "Fe500D", tier: "local_isi", quantity: 2, unit: "ton" },
@@ -156,9 +156,24 @@ describe("orderQuestions (R35): only the ordered materials are ever named", () =
     expect(orderQuestions(ITEMS)).toEqual({
       items_list: "सरिया और सीमेंट",
       rate_question: "बारह mm सरिया किलो या टन के हिसाब से, और PPC सीमेंट बोरी का क्या रेट है?",
-      brand_question: "सरिया किस कंपनी का होगा, और सीमेंट कौन सा?",
+      brand_question: "सरिया किस कंपनी का होगा, और सीमेंट कौन सा होगा?",
       weight_question: "तौल कांटे की होगी?",
     });
+  });
+
+  test("R57: two PPC cements get their brands in the rate question; named brands are only confirmed", () => {
+    const q = orderQuestions([
+      { id: "ut", material: "cement", cementType: "PPC", tier: "branded", brand: "UltraTech", quantity: 125, unit: "bag" },
+      { id: "am", material: "cement", cementType: "PPC", tier: "branded", brand: "Ambuja", quantity: 125, unit: "bag" },
+      ITEMS[0],
+    ]);
+    expect(q.rate_question).toBe("बारह mm सरिया किलो या टन के हिसाब से, और UltraTech PPC सीमेंट और Ambuja PPC सीमेंट बोरी का क्या रेट है?");
+    expect(q.brand_question).toBe("सरिया किस कंपनी का होगा, और सीमेंट UltraTech और Ambuja ही होगा न?");
+  });
+
+  test("R57: credit lines only when credit was asked for; otherwise the cash rate, credit left to the buyer", () => {
+    expect(creditLines({ creditDaysWanted: 15, contractorName: "रमेश" })).toEqual({ credit_question: "पंद्रह दिन उधार पे भी यही रेट रहेगा?", credit_answer: "जी, पंद्रह दिन का उधार चाहिए" });
+    expect(creditLines({ creditDaysWanted: undefined, contractorName: "रमेश" })).toEqual({ credit_question: "", credit_answer: "जी, अभी कैश का रेट बता दीजिए, उधार की बात रमेश जी खुद कर लेंगे" });
   });
 
   test("cement only: no सरिया anywhere, no weighing question", () => {

@@ -740,6 +740,7 @@ export const hi = {
   "offer.flag.rate_not_in_transcript": "कॉल में रेट साफ़ नहीं मिला",
   "offer.flag.out_of_band": "रेट आज के बाज़ार भाव से बहुत अलग",
   "offer.flag.below_market": "रेट बाकी dealers से 20% से ज़्यादा कम: शायद ग़लत सुना गया",
+  "offer.flag.implausible_rate": "ये रेट किसी बाज़ार में नहीं होता: शायद कॉल पे ग़लत सुना गया",
   "offer.flag.stock_unknown": "माल स्टॉक में है या नहीं, पक्का नहीं",
   "offer.flag.lump_sum_mismatch": "dealer की कुल रकम रेट से मेल नहीं खाती",
   "offer.flag.unpriced_surcharge": "बढ़ोतरी सिर्फ़ % में बताई, रुपये में नहीं",

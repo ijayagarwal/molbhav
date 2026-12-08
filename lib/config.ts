@@ -27,6 +27,11 @@ export const PRICING = {
    * other dealers' rates for the same item is never cited, and can win only after a check (the confirm call).
    */
   belowMarketBps: 2000, // 20%
+  /**
+   * R57: the mishearing guard, per unit before GST, in paise. Not a market band (R52): about four times wider than any
+   * real rate, never updated, there only for a dropped or added word ("चार सौ पच्चीस" heard as "25", "बहत्तर" as "700").
+   */
+  plausiblePaise: { cementBag: { min: 10_000, max: 150_000 }, steelKg: { min: 1_500, max: 30_000 } },
 } as const;
 
 export const CALLS = {

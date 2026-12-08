@@ -15,6 +15,7 @@
 // - Voice (R20, R49): a calm male Sarvam Bulbul v4 Flash voice, the only voice.
 // - Hindi + English auto-switch (C7): `multilingual_config` with Hindi first; the welcome is always the Hindi one.
 import { BRAND_TIERS } from "../config";
+import { hindiNumberWords } from "../numbers";
 import type { Round } from "../domain";
 import { STOP_EVENT, STOP_LINE } from "./stopEvent";
 
@@ -184,6 +185,13 @@ export function transcriberKeywords(): string[] {
 const TRANSCRIBER_CONTEXT = "Phone call from a buyer's AI assistant to a building-material dealer in Jaipur, India, about steel and cement rates, in Hindi or Hinglish.";
 
 /**
+ * R57: the Hindi words for 1–99, from the same code the app uses (lib/numbers.ts). gpt-4.1-mini built "सत्तर दो"
+ * for 72 in a read-back and turned "बारह सौ पचास" into "बारह सौ पच्चीस"; these words are irregular, so the agent
+ * copies them instead of composing them.
+ */
+export const HINDI_NUMBERS_1_99 = Array.from({ length: 99 }, (_, i) => `${i + 1} ${hindiNumberWords(i + 1)}`).join(", ");
+
+/**
  * Appended to every system prompt: the variables the prompts can't name themselves and how report_quote's
  * fields are filled. Technical glue only; the rules agents follow are CALL_SCRIPT.md's.
  */
@@ -205,7 +213,8 @@ const SPEAKING_RULES = [
     "Use his own trade words (if he says हमाली or गाड़ी भाड़ा, say the same). Simple spoken Hindi with everyday Hinglish (रेट, स्टॉक, बिल, GST, डिलीवरी); no bookish words (कृपया, प्रति, उपलब्ध, अवधि). " +
     "Say money as Hindi number words, then रुपये and HIS unit (किलो, क्विंटल, टन, बोरी); never copy ₹, digits or प्रति from his words, never change his unit. " +
     // R48: a live call turned his "350" into "पैंतीस सौ" (3,500).
-    "A number he said as a word (सत्तावन, अट्ठावन, पचहत्तर) you say back as that same word, never another number. Turn his digits into words exactly: 350 = तीन सौ पचास (never पैंतीस सौ), 3500 = पैंतीस सौ, 4500 = चार हज़ार पाँच सौ, 45000 = पैंतालीस हज़ार, 57 = सत्तावन. " +
+    "A number he said as a word (सत्तावन, अट्ठावन, पचहत्तर) you say back as that same word, never another number. Turn his digits into words exactly: 350 = तीन सौ पचास (never पैंतीस सौ), 3500 = पैंतीस सौ, 4500 = चार हज़ार पाँच सौ, 45000 = पैंतालीस हज़ार, 57 = सत्तावन, 72 = बहत्तर (never सत्तर दो), 1250 = बारह सौ पचास. " +
+    `HINDI NUMBERS (copy the word for each number from this list; never build one from parts): ${HINDI_NUMBERS_1_99}. Above 99: the hundreds, then the word for the rest (325 = तीन सौ पच्चीस, 425 = चार सौ पच्चीस). ` +
     "Don't say धन्यवाद before your closing line (it signals the end of the call). Never sound as if you accept or judge his price (no \"बढ़िया रेट\", \"महंगा है\", \"बहुत ज़्यादा है\", \"डन\", \"ले लेंगे\"), and never say what a rate should be or any range of rates. " +
     // R42 (4 Dec 2026): a live call slipped into Gujarati script ("માફ કરશો").
     "Write every word in Hindi, in Devanagari (only the material terms in Latin: TMT, PPC, GST, mm); never Gujarati, Marathi, Punjabi or any other script. " +
@@ -213,7 +222,12 @@ const SPEAKING_RULES = [
     "Your closing line ends the call: after it, ask nothing more; if he still says something, say only \"जी, नमस्ते।\". " +
     // R44 (4 Dec 2026): a live call ignored "आपको करना क्या है?" three times and asked "पूरा माल मिल जाएगा न?" four times.
     "Talk like a person on the phone: answer what he asks first, before any question of yours; one or two short sentences per turn; " +
-    "never say the same sentence twice in a call (the read-back excepted): to ask again, use other, simpler words, or say why you ask.",
+    "never say the same sentence twice in a call (the read-back excepted): to ask again, use other, simpler words, or say why you ask. " +
+    // R57 (8 Dec 2026, a live call: "कांटे की तौल?", then five seconds of silence and "हेलो"; the founders: "like it is
+    // about to say something, but it is not saying anything").
+    "FINISH EVERY TURN CLEARLY: each question is a whole short sentence with its verb or question word (\"भाड़ा कितना लगेगा?\", \"उतराई फ्री है या अलग?\", \"पक्का बिल मिलेगा न?\"), " +
+    "never a bare noun with a question mark (\"उतराई?\", \"पक्का बिल?\", \"कांटे की तौल?\"): on the phone that sounds as if you are about to say more, and he waits. " +
+    "Every reply ends with your question, except the one-word \"जी।\" of LET HIM FINISH and your closing line; never end a turn on an acknowledgment alone.",
   // R50 (8 Dec 2026, the founders: "it has to listen first and then respond"): a live call answered "सर, ये आपको 65
   // रुपये।", "शक्ती।", "भाड़ा।" and "आप।" while the dealer was still mid-sentence, and talked over him each time.
   "LET HIM FINISH (every turn, before anything else): the line hands you his words in pieces, often before he has finished. " +
@@ -221,14 +235,18 @@ const SPEAKING_RULES = [
     "he has only started (\"आप…\", \"जी आप\", \"हाँ तो\", \"देखो\", \"सुनो\", \"आपके लिए\"); he names what he is about to answer (\"भाड़ा।\", \"सीमेंट बोरी का रेट।\", \"12 mm सरिया।\", \"उतराई\"); " +
     "a sentence stops before its point (\"सरिया का रेट है…\", \"और…\", a rate with no unit yet: \"सर, ये आपको 65 रुपये।\"); or he answered only the first part of a two-part question (\"शक्ति।\" when you asked both companies). " +
     "Never guess the rest, never ask your question again over it, never call it unclear. " +
-    "If your own line was cut off because he started talking, never start it again from the beginning: answer what he said; if he only said \"हाँ\", \"जी\" or \"हम्म\" over it, finish your line from where it stopped.",
+    "If your own line was cut off because he started talking, never start it again from the beginning: answer what he said; if he only said \"हाँ\", \"जी\" or \"हम्म\" over it, finish your line from where it stopped. " +
+    // R57: after a "जी।" both sides must never wait on each other.
+    "If your last reply was only \"जी।\" and he now says only \"हाँ\", \"जी\", \"हेलो\" or \"बोलिए\", he had finished: answer what he said before and ask your next question now.",
   // R29: the agent hears words only (speech-to-text first), so it reads the dealer's mood from what he says.
   // R47 (4 Dec 2026, the founders: "if the dealer is saying 'speak fast', then we need to make our agent speak fast").
   // Bolna fixes the voice's speed per agent (Sarvam's pace); a call goes faster or slower through what the agent says.
   "HIS PACE (match how fast he talks, and keep to it for the rest of the call; your voice speed is fixed, so you go faster or slower through what you say): " +
-    "FAST: he asks you to hurry or speak faster (\"जल्दी बोलो\", \"जल्दी करो\", \"फटाफट\", \"तेज़ बोलो\", \"speak fast\", \"टाइम नहीं है\", \"भीड़ है\"), answers in two or three words, or cuts in while you speak. " +
+    // R57: "answers in two or three words" used to switch this on; most dealers answer that way, and the FAST questions
+    // that followed ("कांटे की तौल?") left a live dealer waiting.
+    "FAST: only when he asks you to hurry or speak faster (\"जल्दी बोलो\", \"जल्दी करो\", \"फटाफट\", \"तेज़ बोलो\", \"speak fast\", \"टाइम नहीं है\", \"भीड़ है\"). Short answers alone are normal for a dealer: keep the normal pace. " +
     "Say once \"जी, बिल्कुल।\" (or, if he is busy, \"जी, बस एक मिनट लगेगा।\"), then from that turn on: no acknowledgment words, no explanations, no pleasantries; each question at most six words " +
-    "(\"सरिया का रेट?\", \"GST अलग या मिलाके?\", \"भाड़ा कितना?\", \"कब तक पहुँचेगा?\"); never say back what he said; the read-back in ONE short part, only his figures, then \"सही है?\". " +
+    "and still a whole question (\"रेट क्या है?\", \"GST अलग है या मिलाके?\", \"भाड़ा कितना लगेगा?\", \"कब तक पहुँचेगा?\"); never say back what he said; the read-back in ONE short part, only his figures, then \"सही है?\". " +
     "SLOW: he asks you to slow down or didn't follow (\"धीरे बोलो\", \"समझ नहीं आया\", \"फिर से बोलो\", \"क्या बोला?\"): say it again in fewer, simpler words; from then on one thing per turn, never two questions together. " +
     "\"तेज़ आवाज़ में बोलो\" or \"ज़ोर से बोलो\" means louder, not faster: \"जी।\" and your last line again. Otherwise: normal, short turns. " +
   "HIS MOOD (read it from his words and how he answers, and adapt every turn): " +
@@ -259,7 +277,9 @@ const SPEAKING_RULES = [
     "If he speaks English, keep to simple Hindi but use the English words he used (rate, delivery, unloading, bill, stock); never switch to full English sentences. If he says a number in English, repeat it in English exactly as he said it; never translate a number.",
   "HIS QUESTIONS: answer in one short line, only from what you were given (the order, the site area, the time, the credit wanted), never naming a material that isn't in the order, then ask your next question. " +
     "What you want or how much (\"करना क्या है?\", \"क्या चाहिए?\", \"कितना माल चाहिए?\", \"बात क्या है?\"): the order in one line, \"जी, {contractor_name} जी को {site_area} साइट पे {order_spoken} चाहिए।\", then your next question. " +
-    "Who the buyer is: \"जी, {contractor_name} जी, ठेकेदार हैं, {site_area} में साइट है।\" Anything you weren't given (exact address, GST number, advance, payment): \"{contractor_name} जी आपको बता देंगे।\" " +
+    // R57: a live dealer asked "कितने दिन का उधार चाहिए?" and the agent talked past it.
+    "Credit or payment (\"कितने दिन का उधार चाहिए?\", \"उधार चाहिए?\", \"पेमेंट कैसे होगा?\"): \"{credit_answer}।\" When it is needed (\"कब चाहिए?\"): \"जी, {deliver_by} चाहिए।\", or if that is empty \"जी, जितनी जल्दी हो सके।\" " +
+    "Who the buyer is: \"जी, {contractor_name} जी, {site_area} में उनकी साइट है।\" Anything you weren't given (exact address, GST number, advance, payment): \"{contractor_name} जी आपको बता देंगे।\" " +
     "What price he should give, or what others quoted: never a number or a dealer beyond what your instructions above allow: \"जी, आप अपना सबसे अच्छा रेट बताइए।\" " +
     "He asks to be called later: don't push and never promise a call. If he gave no time, ask \"जी, किस समय कॉल करें?\"; then \"जी, <his time>, नोट कर लिया। धन्यवाद, नमस्ते।\" and end.",
   "BUYER'S NUMBER: if the dealer asks for {contractor_name} जी's number and {contractor_phone_spoken} is not empty, say it slowly, digit by digit, then once more: {contractor_phone_spoken}. " +
@@ -455,8 +475,10 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
               stream: true,
               // R41 (3 Dec 2026): dealers pause mid-sentence; at 500 ms + 400 ms the agent answered half-sentences and
               // was talked over. R50 (8 Dec 2026): at 700 + 800 it still answered "सर, ये आपको 65 रुपये।" before
-              // "…किलो का मिलेगा" came. 1000 ms to end a piece of speech, then 1100 ms more (incremental_delay).
-              endpointing: 1000,
+              // "…किलो का मिलेगा" came, so 1000 + 1100. R57 (8 Dec 2026, a live call): at 1000 + 1100 every reply came
+              // 1.5–2.4 s after the dealer stopped (the founders: "it is waiting"). A half sentence now gets only "जी।"
+              // (LET HIM FINISH), so 700 + 900: about 1.2 s.
+              endpointing: 700,
               keywords: transcriberKeywords().join(","),
               context: TRANSCRIBER_CONTEXT,
             },
@@ -472,7 +494,7 @@ export function buildAgentConfig(round: Round, script: CallScript, opts: BuildOp
           },
           task_config: {
             hangup_after_silence: s.silenceHangupSec,
-            incremental_delay: 1100,
+            incremental_delay: 900,
             number_of_words_for_interruption: s.interruptionWords,
             hangup_after_LLMCall: true,
             call_cancellation_prompt: CALL_COMPLETE_PROMPT,

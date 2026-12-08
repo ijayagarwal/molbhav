@@ -20,7 +20,7 @@ const flag = v.union(
   v.literal("outlier"), v.literal("low_confidence"), v.literal("partial_stock"),
   v.literal("missing_item"), v.literal("unit_mismatch"), v.literal("tier_mismatch"),
   v.literal("no_bill"), v.literal("weight_unknown"), v.literal("brand_unknown"),
-  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"), v.literal("below_market"),
+  v.literal("not_read_back"), v.literal("rate_not_in_transcript"), v.literal("out_of_band"), v.literal("below_market"), v.literal("implausible_rate"),
   v.literal("stock_unknown"), v.literal("lump_sum_mismatch"),
   v.literal("unpriced_surcharge"), v.literal("unpriced_discount"), v.literal("percent_discount"), // R48
 );

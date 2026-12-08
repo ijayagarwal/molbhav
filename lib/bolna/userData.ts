@@ -37,6 +37,10 @@ export const USER_DATA_KEYS = [
   "rate_question",
   "brand_question",
   "weight_question",
+  // R57: the credit question exists only when credit was asked for (a live call asked "उधार पे भी यही रेट रहेगा?" on
+  // an order without credit), and the line that answers "कितने दिन का उधार चाहिए?".
+  "credit_question",
+  "credit_answer",
 ] as const;
 export type UserDataKey = (typeof USER_DATA_KEYS)[number];
 export type UserData = Record<UserDataKey, string>;
@@ -146,6 +150,16 @@ function itemNameSpoken(i: OrderItem): string {
     : join([i.cementType, "सीमेंट"], " ");
 }
 
+/**
+ * R57: the names of these items as the questions say them, each one different. Two items that would sound the same
+ * (an 8 Dec live call asked "PPC सीमेंट और PPC सीमेंट बोरी का क्या रेट है?" for UltraTech and Ambuja PPC) get
+ * their brand in front ("UltraTech PPC सीमेंट और Ambuja PPC सीमेंट").
+ */
+function distinctNames(items: readonly OrderItem[]): string[] {
+  const base = items.map(itemNameSpoken);
+  return items.map((i, k) => (base.filter((b) => b === base[k]).length > 1 && i.brand ? `${i.brand} ${base[k]}` : base[k]));
+}
+
 export interface OrderQuestions {
   items_list: string;
   rate_question: string;
@@ -157,18 +171,45 @@ export interface OrderQuestions {
  * The questions that depend on what was ordered (R35). Only the ordered materials are ever named: a cement-only
  * order gets "PPC सीमेंट बोरी का क्या रेट है?", no steel question, no weighing question.
  */
+/**
+ * R57: the brand question. A material whose every item names its company in the order is only confirmed ("सीमेंट
+ * UltraTech और Ambuja ही होगा न"); an 8 Dec live call asked "सीमेंट कौन सा?" for an order that named both, then
+ * asked again after "जो आपने मांगा, दोनों".
+ */
+function brandQuestion(steel: readonly OrderItem[], cement: readonly OrderItem[]): string {
+  const named = (xs: readonly OrderItem[]) => (xs.length > 0 && xs.every((i) => i.brand) ? [...new Set(xs.map((i) => i.brand!))] : null);
+  const sb = named(steel);
+  const cb = named(cement);
+  const steelQ = steel.length === 0 ? undefined : sb ? `सरिया ${joinHi(sb)} का ही होगा न` : "सरिया किस कंपनी का होगा";
+  const cementQ = cement.length === 0 ? undefined : cb ? `सीमेंट ${joinHi(cb)} ही होगा न` : steel.length > 0 ? "सीमेंट कौन सा होगा" : "सीमेंट किस कंपनी का होगा";
+  return `${[steelQ, cementQ].filter(Boolean).join(", और ")}?`;
+}
+
 export function orderQuestions(items: readonly OrderItem[]): OrderQuestions {
   const steel = items.filter((i) => i.material === "tmt_steel");
   const cement = items.filter((i) => i.material === "cement");
   const both = steel.length > 0 && cement.length > 0;
-  const steelPart = steel.length > 0 ? `${joinHi(steel.map(itemNameSpoken))} किलो या टन के हिसाब से` : undefined;
-  const cementPart = cement.length > 0 ? `${joinHi(cement.map(itemNameSpoken))} बोरी का` : undefined;
+  const steelPart = steel.length > 0 ? `${joinHi(distinctNames(steel))} किलो या टन के हिसाब से` : undefined;
+  const cementPart = cement.length > 0 ? `${joinHi(distinctNames(cement))} बोरी का` : undefined;
   return {
     items_list: both ? "सरिया और सीमेंट" : steel.length > 0 ? "सिर्फ़ सरिया" : "सिर्फ़ सीमेंट",
     rate_question: both ? `${steelPart}, और ${cementPart} क्या रेट है?` : `${steelPart ?? cementPart} क्या रेट है?`,
-    brand_question: both ? "सरिया किस कंपनी का होगा, और सीमेंट कौन सा?" : steel.length > 0 ? "सरिया किस कंपनी का होगा?" : "सीमेंट किस कंपनी का होगा?",
+    brand_question: brandQuestion(steel, cement),
     weight_question: steel.length > 0 ? "तौल कांटे की होगी?" : "",
   };
+}
+
+/**
+ * R57: `credit_question` (only when the contractor asked for credit; empty otherwise, so no agent asks about credit
+ * nobody wanted) and `credit_answer`, the agent's reply when the dealer asks how much credit is wanted. Without a
+ * credit wish the agent asks for the cash rate and leaves credit to the contractor (it never commits a term).
+ * Values carry no "।" (SAFE_VALUE); the prompt ends the sentence.
+ */
+export function creditLines(i: { creditDaysWanted: number | undefined; contractorName: string }): { credit_question: string; credit_answer: string } {
+  const days = i.creditDaysWanted !== undefined && i.creditDaysWanted > 0 ? daysSpoken(i.creditDaysWanted) : undefined;
+  return days !== undefined
+    ? { credit_question: `${days} उधार पे भी यही रेट रहेगा?`, credit_answer: `जी, ${days} का उधार चाहिए` }
+    : { credit_question: "", credit_answer: `जी, अभी कैश का रेट बता दीजिए, उधार की बात ${i.contractorName} जी खुद कर लेंगे` };
 }
 
 /**
@@ -252,6 +293,7 @@ export function buildUserData(i: UserDataInput): UserData {
     final_summary_spoken: i.round === "confirm" && i.approved !== undefined ? finalSummarySpoken(i.approved.facts, i.approved.totalPaise, i.items, i.city) : "",
     contractor_phone_spoken: i.contractorPhoneE164 !== undefined ? phoneSpoken(i.contractorPhoneE164) : "",
     ...orderQuestions(i.items),
+    ...creditLines({ creditDaysWanted: wantsCredit ? i.creditDaysWanted : undefined, contractorName: name }),
   };
   for (const key of USER_DATA_KEYS) {
     const value = data[key];

@@ -727,6 +727,7 @@ export const en: Record<DictKey, string> = {
   "offer.flag.rate_not_in_transcript": "The rate isn't clear in the call",
   "offer.flag.out_of_band": "Rate far from today's market price",
   "offer.flag.below_market": "Rate over 20% below the other dealers' rates: may be misheard",
+  "offer.flag.implausible_rate": "No market has this rate: probably misheard on the call",
   "offer.flag.stock_unknown": "Stock not confirmed",
   "offer.flag.lump_sum_mismatch": "The dealer's total doesn't match the rates",
   "offer.flag.unpriced_surcharge": "An extra charge said only in %",

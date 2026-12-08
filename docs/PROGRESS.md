@@ -4,7 +4,7 @@ This is the living record of what we are building, what is done, and what comes 
 as work happens, so a person or an AI agent can pick up the project from this page. Git history has the
 detail; this page has the story. Newest entries are at the top of each section.
 
-**Last updated:** 9 Dec 2026
+**Last updated:** 8 Dec 2026
 
 ---
 
@@ -102,11 +102,11 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
-### 9 Dec 2026 (morning): pushed; everyone can try sample orders (R56)
+### 8 Dec 2026 (05:00): pushed; everyone can try sample orders (R56)
 - **Pushed** R52–R55 and the docs (`7c3cc81..df575d5`), at the founders' word.
 - **R56:** a Google sign-in is approved at once, so anyone can run sample orders without waiting. Real calls still need the founders' "Allow real calls" (3 real orders a day by default). The founders chose this over letting unverified people make real calls. 1,345 unit tests, and the e2e access, sim and admin flows, pass.
 
-### 9 Dec 2026 (overnight): the market from the calls, a fast app, for everyone across India (R52–R55)
+### 8 Dec 2026 (night to 05:00): the market from the calls, a fast app, for everyone across India (R52–R55)
 The founders' word before sleeping (8 Dec): no price bands (bargain on the rates the calls bring back), make the current flow excellent before any new market, the product is for everyday buyers across India, no "demo" on the site, the app opens slowly, and users struggle with reading the result and with what happens after confirming. They chose the 20% rule.
 - **R52, the market is the order's own quotes.** Each rate is judged against the other dealers' rates in the same order (per kg or bag, before GST). More than 20% below them gets `below_market`: never cited, and confirmable only "जाँच के साथ". A single quote is never cited; two within 20% let the dearer dealer hear the cheaper total. The band checks, `admin:setPriceBand` and the admin bands are gone. This fixes "0 of 31 live quotes citable".
 - **R53, "Open the app" is fast.** The skeleton shows the moment it is tapped. Home's data comes in one first batch, its code downloads in parallel, there is no token refresh on every open, and signed-out visitors get sign-in at once. Phone profile: Home at about 1.3–1.5 s (was about 2.4 s, with 0.85 s of a frozen page first).

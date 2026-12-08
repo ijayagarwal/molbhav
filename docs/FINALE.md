@@ -106,7 +106,7 @@ gendered first-person verb and speaks with a male voice (R20). On stage, use the
 
 Decided 8 Dec: no new market before the finale. Make the current one excellent and get real people using it. Engineering runs at night; the founders' days go to people.
 
-1. **Done on the night of 8–9 Dec (R52–R55):**
+1. **Done in the early hours of 8 Dec (R52–R57):**
    - bargaining from the order's own market (no price table);
    - "Open the app" fast;
    - the site for anyone, across India, with no "demo";

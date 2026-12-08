@@ -199,7 +199,11 @@ export async function applyMarket(ctx: MutationCtx, order: Doc<"orders">, quotes
   // The market now: each dealer's latest quote (quotes come oldest first).
   const latest = new Map<string, Doc<"quotes">>();
   for (const q of judged) latest.set(q.dealerId, q);
-  const verdicts = marketVerdicts(judged.map(asMarket), [...latest.values()].map(asMarket));
+  // R57: items of the same kind in one quote check each other ("UltraTech PPC 25, Ambuja PPC 425").
+  const kinds = Object.fromEntries(
+    order.items.map((i) => [i.id, i.material === "cement" ? `cement:${i.cementType ?? ""}` : `steel:${i.diameterMm ?? ""}:${i.grade ?? ""}`]),
+  );
+  const verdicts = marketVerdicts(judged.map(asMarket), [...latest.values()].map(asMarket), kinds);
   const out: Doc<"quotes">[] = [];
   for (const q of quotes) {
     const verdict = verdicts.get(q._id);
