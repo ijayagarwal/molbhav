@@ -118,6 +118,10 @@ The founders made two live quote calls (05:18, cement only; 05:28, steel and two
   - Code flags `implausible_rate` (a mishearing guard) and same-kind items within one quote, so a misheard rate can't win or be cited.
   - Endpointing 700 + 900 ms.
 - **Rehearsed:** the first call went from 0/3 to the right total with no wrong questions in every run. The second call never read ₹25 back; when the right figure never came, the guard flagged it.
+- **Then:**
+  - The fixed replies (abuse and vulgar-word line, "जी।") are kept exact; the new rule had made the agent read a vulgar brand back, which a side-by-side rehearsal of the old code proved.
+  - Extraction prompt v7: a minimum order is not partial stock. The 05:18 quote was stored `partial_stock` and blocked; its transcript is now a golden case.
+  - Deployed, and synced to all 8 Bolna agents. Production's Quote agent was read back: endpointing 700, incremental delay 900, the new rules present.
 - **Still open:** the live transcriber's number errors themselves (the same Sarvam model on the whole passage was right). Next: re-transcribe the dealer's side after each call and extract from that (needs a channel split outside Convex), or try another streaming setting in a test call.
 
 ### 8 Dec 2026 (05:00): pushed; everyone can try sample orders (R56)
