@@ -102,6 +102,24 @@ the account), the sandbox /try and the presenter view for demos (Phase 7), harde
 
 ## 4. Session log (what happened, newest first)
 
+### 8 Dec 2026 (06:00): two live test calls read turn by turn; the calls fixed (R57)
+The founders made two live quote calls (05:18, cement only; 05:28, steel and two cements) and found the agent "leaving open-ended questions… waiting". Read: Bolna's transcripts, turn timings and both stereo recordings (each side measured), and the dealer's side re-transcribed with Sarvam.
+- **Found:**
+  - Replies came 1.5–2.4 s after the dealer stopped (endpointing 1000 ms; the model and voice take about 0.5 s).
+  - Terse dealer answers switched the agent to FAST questions that were bare nouns ("कांटे की तौल?"); one left a dealer waiting 5 s and saying "हेलो".
+  - It asked about weighing on a cement order and credit nobody wanted, and talked past "कितने दिन का उधार चाहिए?".
+  - The rate question said "PPC सीमेंट और PPC सीमेंट".
+  - **The live transcriber garbled numbers:** the dealer said ₹72/kg and ₹325/₹425 a bag; the transcript had 700, 25 and ₹25. The agent read "पच्चीस रुपये बोरी" back and he said "सही है".
+- **Fixed (R57):**
+  - Whole-sentence questions, and FAST pace only when asked.
+  - Credit and weighing questions only when the order needs them, built in code; his credit question answered.
+  - Conditions said back and read back; same-sounding items carry their brand; named brands only confirmed.
+  - His latest figure wins; an impossible rate is asked once more; no figures mid-call; Hindi number words 1–99 from code.
+  - Code flags `implausible_rate` (a mishearing guard) and same-kind items within one quote, so a misheard rate can't win or be cited.
+  - Endpointing 700 + 900 ms.
+- **Rehearsed:** the first call went from 0/3 to the right total with no wrong questions in every run. The second call never read ₹25 back; when the right figure never came, the guard flagged it.
+- **Still open:** the live transcriber's number errors themselves (the same Sarvam model on the whole passage was right). Next: re-transcribe the dealer's side after each call and extract from that (needs a channel split outside Convex), or try another streaming setting in a test call.
+
 ### 8 Dec 2026 (05:00): pushed; everyone can try sample orders (R56)
 - **Pushed** R52–R55 and the docs (`7c3cc81..df575d5`), at the founders' word.
 - **R56:** a Google sign-in is approved at once, so anyone can run sample orders without waiting. Real calls still need the founders' "Allow real calls" (3 real orders a day by default). The founders chose this over letting unverified people make real calls. 1,345 unit tests, and the e2e access, sim and admin flows, pass.

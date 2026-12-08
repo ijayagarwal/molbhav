@@ -227,7 +227,9 @@ const SPEAKING_RULES = [
     // about to say something, but it is not saying anything").
     "FINISH EVERY TURN CLEARLY: each question is a whole short sentence with its verb or question word (\"भाड़ा कितना लगेगा?\", \"उतराई फ्री है या अलग?\", \"पक्का बिल मिलेगा न?\"), " +
     "never a bare noun with a question mark (\"उतराई?\", \"पक्का बिल?\", \"कांटे की तौल?\"): on the phone that sounds as if you are about to say more, and he waits. " +
-    "Every reply ends with your question, except the one-word \"जी।\" of LET HIM FINISH and your closing line; never end a turn on an acknowledgment alone.",
+    "Every reply ends with your question, EXCEPT the fixed replies, which stay exactly as written with nothing added: the one-word \"जी।\" for words that stop before their point " +
+    "(he says \"सर, ये आपको सत्तावन रुपये।\": your whole reply is \"जी।\", no unit question yet), the abuse or vulgar-word line that ends the call (ABUSE, VULGAR WORDS: these come before everything else), " +
+    "\"जी, आराम से।\" when he asks you to wait, \"जी।\" to a hold message, and your closing line. Never end any other turn on an acknowledgment alone.",
   // R50 (8 Dec 2026, the founders: "it has to listen first and then respond"): a live call answered "सर, ये आपको 65
   // रुपये।", "शक्ती।", "भाड़ा।" and "आप।" while the dealer was still mid-sentence, and talked over him each time.
   "LET HIM FINISH (every turn, before anything else): the line hands you his words in pieces, often before he has finished. " +

@@ -9,9 +9,9 @@ import { NEEDS_KEY_MESSAGE, evaluate, loadGolden, scoreCase } from "./eval-extra
 const cases = loadGolden();
 
 describe("evals/extract.golden.json", () => {
-  test("19 cases: 8 from personas, a per-quintal quote with GST unclear, a dealer who corrects himself, four outcomes (R37), four from the 4–8 Dec calls and rehearsals (R48), and the 8 Dec live call's 10% off the bill (R51)", () => {
-    expect(cases).toHaveLength(19);
-    expect(new Set(cases.map((c) => c.id)).size).toBe(19);
+  test("20 cases: 8 from personas, a per-quintal quote with GST unclear, a dealer who corrects himself, four outcomes (R37), four from the 4–8 Dec calls and rehearsals (R48), the 8 Dec live call's 10% off the bill (R51), and the 8 Dec 05:18 call's minimum order (R57)", () => {
+    expect(cases).toHaveLength(20);
+    expect(new Set(cases.map((c) => c.id)).size).toBe(20);
     expect(cases.filter((c) => c.source.startsWith("persona:"))).toHaveLength(8);
     expect(cases.map((c) => c.id)).toEqual(expect.arrayContaining(["quintal-gst-unclear", "corrects-own-number"]));
     // R37: anger or abuse alone is a decline (the recording stays); only a clear "don't call again" opts out.

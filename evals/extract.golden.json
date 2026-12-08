@@ -1071,6 +1071,49 @@
         "saidFinal": true,
         "confidence": 0.85
       }
+    },
+    {
+      "id": "minimum-order-is-not-partial-stock",
+      "source": "live-2026-12-08-0518",
+      "note": "R57: the 8 Dec 05:18 live call. 'हाँ हाँ जी भाई साहब, पर मिनिमम 500 कट्टे लेने पड़ेंगे' on a 450-bag order is the full stock with a minimum-order condition, not partial stock (production stored partial_stock, which blocked the offer). He offered 'अंबुजा और अल्ट्राटेक दोनों': the ordered UltraTech is his brand. 325/bag GST extra, भाड़ा 1250, उतराई free, 5% off the bill.",
+      "round": "quote",
+      "items": [
+        {
+          "id": "cement",
+          "material": "cement",
+          "cementType": "PPC",
+          "tier": "branded",
+          "brand": "UltraTech",
+          "quantity": 450,
+          "unit": "bag"
+        }
+      ],
+      "transcript": "assistant: नमस्ते जी, रमेश जी की तरफ़ से मोलभाव की AI कॉल है, और कॉल रिकॉर्ड हो रही है। राजा पार्क साइट के लिए सीमेंट का रेट चाहिए था, अभी दो मिनट बात हो सकती है?\nuser: हाँ जी बोलिए।\nassistant: जी, राजा पार्क साइट पे चार सौ पचास बोरी UltraTech PPC सीमेंट चाहिए। पूरा माल मिल जाएगा?\nuser: हाँ हाँ जी भाई साहब, पर मिनिमम 500 कट्टे लेने पड़ेंगे।\nassistant: जी, नोट कर लिया। PPC सीमेंट बोरी का क्या रेट है?\nuser: 325 रुपये पड़ जाएगा आपको। आपको।\nassistant: जी, 325 रुपये बोरी का। सीमेंट किस कंपनी का होगा?\nuser: अंबुजा और अल्ट्राटेक दोनों अवेलेबल हैं।\nassistant: जी, ठीक है। GST मिलाके है या अलग?\nuser: जीएसटी अलग है जी।\nassistant: अच्छा जी। पक्का बिल मिलेगा न?\nuser: हाँ भाई पक्का।\nuser: पक्का वेला है।\nassistant: जी। भाड़ा कितना लगेगा, साइट तक?\nuser: हाँ।\nassistant: जी, बस इतना बता दीजिए, भाड़ा कितने रुपये, या फ्री?\nuser: 1250 रुपये भाड़ा है, उससे नीचे फ्री है।\nassistant: अच्छा जी। और उतराई कितनी लगेगी?\nuser: फ्री फ्री।\nassistant: जी, कब तक पहुँचा देंगे?\nuser: आज शाम तक।\nassistant: जी, उधार पे भी यही रेट रहेगा?\nuser: हाँ जी, यही रेट जाएगा। कितने दिन का उधार चाहिए?\nassistant: जी, नोट कर लिया। कांटे की तौल?\nuser: हेलो।\nassistant: जी, कांटे की तौल?\nuser: हाँ हाँ, काँटे की तोल है।\nassistant: जी, ठीक है। हम कुछ dealers से रेट ले रहे हैं। पक्के बिल पे, सब मिलाके, आपका सबसे कम आखिरी रेट क्या होगा?\nuser: 5% डिस्काउंट मान लो भाई साहब।\nassistant: जी, ठीक है। एक बार मिला लीजिए: सीमेंट अंबुजा और अल्ट्राटेक, 325 रुपये बोरी का, GST अलग। सही है?\nuser: सही है।\nassistant: और, पक्का बिल मिलेगा, भाड़ा एक हज़ार दो सौ पचास रुपये, उतराई फ्री, आज शाम तक पहुँचेगा, उधार पे यही रेट रहेगा, कांटे की तौल है, पूरे बिल पे पाँच प्रतिशत छूट। सही है?\nuser: हाँ भाई, सही है।\nassistant: रेट के लिए धन्यवाद जी, नमस्ते।",
+      "expected": {
+        "outcome": "quoted",
+        "lines": [
+          {
+            "orderItemId": "cement",
+            "rate": 325,
+            "rateUnit": "bag",
+            "gstMode": "extra",
+            "brandOffered": "UltraTech",
+            "inStock": "yes"
+          }
+        ],
+        "deliveryCharge": 1250,
+        "deliveryChargeBasis": "total",
+        "unloadingCharge": 0,
+        "unloadingChargeBasis": "total",
+        "deliveryBy": "today",
+        "creditDays": null,
+        "billType": "pakka",
+        "weightBasis": "kanta",
+        "discountPercent": 5,
+        "unpricedTerms": [],
+        "saidFinal": false,
+        "confidence": 0.85
+      }
     }
   ]
 }
